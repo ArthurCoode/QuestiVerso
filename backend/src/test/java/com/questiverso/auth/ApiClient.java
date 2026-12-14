@@ -8,7 +8,7 @@ import java.net.http.HttpResponse;
 
 import com.jayway.jsonpath.JsonPath;
 
-class ApiClient {
+public class ApiClient {
 
 	private final CookieManager cookies = new CookieManager();
 
@@ -18,20 +18,20 @@ class ApiClient {
 
 	private String csrfToken;
 
-	ApiClient(int port) {
+	public ApiClient(int port) {
 		this.baseUrl = "http://localhost:" + port;
 	}
 
-	ApiClient fetchCsrf() {
+	public ApiClient fetchCsrf() {
 		csrfToken = JsonPath.read(get("/api/auth/csrf").body(), "$.token");
 		return this;
 	}
 
-	HttpResponse<String> get(String path) {
+	public HttpResponse<String> get(String path) {
 		return send(request(path).GET());
 	}
 
-	HttpResponse<String> post(String path, String json) {
+	public HttpResponse<String> post(String path, String json) {
 		HttpRequest.Builder request = request(path).header("Content-Type", "application/json")
 			.POST(HttpRequest.BodyPublishers.ofString(json));
 		if (csrfToken != null) {
@@ -40,7 +40,7 @@ class ApiClient {
 		return send(request);
 	}
 
-	String sessionCookie() {
+	public String sessionCookie() {
 		return cookies.getCookieStore()
 			.getCookies()
 			.stream()
