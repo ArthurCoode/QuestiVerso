@@ -83,6 +83,9 @@
 - **Alvo de denúncia e de moderação precisa existir** (relação polimórfica, sem chave estrangeira).
 - **Cadastro só para maiores de 18 anos**, até existirem consentimento dos responsáveis e perfil privado.
 - **Conta suspensa** (`suspended_until` no futuro) não entra e perde a sessão aberta no pedido seguinte.
+- **Quest:** título de 10 a 200 caracteres, contexto de até 5.000 e de 1 a 3 áreas.
+- **Selo da quest** (`status_badge`) não é escolhido por quem cria.
+- **Quest escondida** (`hidden_at` preenchido) some da lista e responde 404.
 - **Regras de menores:** perfil privado por padrão e sem mensagem direta com adultos.
 - **Contador `think_count`** é atualizado na mesma transação que cria a reação.
 
