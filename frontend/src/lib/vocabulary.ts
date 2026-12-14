@@ -1,0 +1,28 @@
+import type { Angle, DepthLevel, QuestType } from "./types";
+
+export const LEVELS: Record<DepthLevel, { name: string; description: string; sourceRequired: boolean }> = {
+  surface: { name: "Superfície", description: "Para qualquer pessoa, com analogias.", sourceRequired: false },
+  orbit: { name: "Órbita", description: "Os conceitos corretos, sem exigir formação.", sourceRequired: false },
+  deep_dive: { name: "Mergulho", description: "Para quem estuda a área. Pede fontes.", sourceRequired: true },
+  abyss: { name: "Abismo", description: "Para especialistas. Pede fontes.", sourceRequired: true },
+};
+
+export const TYPES: Record<QuestType, { name: string; example: string }> = {
+  how_why: { name: "Como e por quê", example: "Como a matéria surge do nada?" },
+  paradox: { name: "Paradoxo", example: "Como 0 pode ser nada, se nada não existe?" },
+  what_if: { name: "E se...?", example: "E se a gravidade dobrasse amanhã?" },
+  counterfactual: { name: "Contrafactual", example: "E se Einstein não tivesse existido?" },
+  what_breaks: { name: "O que quebraria", example: "E se a luz andasse a 100 km/h?" },
+  steelman: { name: "Defenda a teoria errada", example: "Qual é o melhor argumento a favor do éter?" },
+  frontier: { name: "Fronteira", example: "Por que existe mais matéria que antimatéria?" },
+};
+
+export const ANGLE_NAMES: Record<Angle, string> = {
+  physics: "Física",
+  math: "Matemática",
+  philosophy: "Filosofia",
+  history: "História",
+  analogy: "Analogia",
+  simulation: "Simulação",
+  other: "Outro ângulo",
+};
