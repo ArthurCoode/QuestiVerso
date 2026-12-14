@@ -1,8 +1,8 @@
 # Banco de dados do QuestiVerso
 
 **Banco:** PostgreSQL 18
-**Migrações:** Flyway (`backend/src/main/resources/db/migration/V1__init.sql`)
-**Tabelas:** 18
+**Migrações:** Flyway (`backend/src/main/resources/db/migration/`)
+**Tabelas:** 20 (18 do produto e 2 de sessão)
 **Acessos:** no arquivo `.env` da raiz, que não vai para o Git (modelo em `.env.example`)
 
 
@@ -58,6 +58,8 @@
 | `reports` | Denúncias de usuários |
 | `moderation_actions` | Histórico de auditoria de toda ação de moderação |
 | `notifications` | Notificações de cada usuário |
+| `spring_session` | Sessões de login. Estrutura definida pelo Spring Session, fora das convenções acima |
+| `spring_session_attributes` | Dados de cada sessão (quem está logado, token CSRF) |
 
 ---
 
@@ -79,6 +81,8 @@
 ### Garantidas pela aplicação (Java)
 - **Contribuições nos níveis Mergulho e Abismo precisam de fonte.**
 - **Alvo de denúncia e de moderação precisa existir** (relação polimórfica, sem chave estrangeira).
+- **Cadastro só para maiores de 18 anos**, até existirem consentimento dos responsáveis e perfil privado.
+- **Conta suspensa** (`suspended_until` no futuro) não entra e perde a sessão aberta no pedido seguinte.
 - **Regras de menores:** perfil privado por padrão e sem mensagem direta com adultos.
 - **Contador `think_count`** é atualizado na mesma transação que cria a reação.
 
