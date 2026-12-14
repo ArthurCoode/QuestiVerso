@@ -1,0 +1,131 @@
+# Banco de dados do QuestiVerso
+
+**Banco:** PostgreSQL 18
+**Migrações:** Flyway (`backend/src/main/resources/db/migration/V1__init.sql`)
+**Tabelas:** 18
+**Acessos:** no arquivo `.env` da raiz, que não vai para o Git (modelo em `.env.example`)
+
+
+---
+
+## Convenções
+
+| Convenção | Regra | Por quê |
+|---|---|---|
+| IDs | `UUID` com `uuidv7()` | Não revela quantidade de registros e já vem ordenado pelo tempo |
+| Datas | Sempre `TIMESTAMPTZ` | Guarda o fuso horário |
+| Listas de valores | `VARCHAR` + `CHECK` (não `ENUM`) | Mais fácil de alterar em migrações futuras |
+| Nomes | Tabelas e colunas em inglês, no plural (`users`, `quests`) | Padrão do código Java |
+| Exclusão de conteúdo | `hidden_at` (exclusão lógica), nunca `DELETE` | Moderação pode desfazer e manter evidência |
+| Unicidade de texto | Índice único com `lower(...)` | "Arthur" e "arthur" contam como iguais |
+| Dados que mudam com o tempo | Não são guardados (ex.: idade é calculada de `birth_date`) | Evita dados desatualizados |
+| `updated_at` | Atualizado por trigger (`set_updated_at`) | Funciona mesmo em alterações feitas fora do Java |
+
+---
+
+## Tabelas
+
+### Usuários e relações
+| Tabela | O que guarda |
+|---|---|
+| `users` | Questinautas: login, perfil, papel (`user`, `moderator`, `admin`) e suspensão |
+| `follows` | Quem segue quem |
+| `user_blocks` | Quem bloqueou quem |
+| `guardian_consents` | Consentimento dos responsáveis para menores de idade |
+
+### Conteúdo
+| Tabela | O que guarda |
+|---|---|
+| `quests` | As perguntas, com tipo e selo |
+| `areas` | Áreas fixas do Explorar (Universo, Matéria, Tempo, Mente, Matemática, História da ciência) |
+| `quest_areas` | Ligação muitos-para-muitos entre quests e áreas |
+| `contributions` | Respostas a uma quest, por nível de profundidade e ângulo |
+| `sources` | Links de fonte de cada contribuição |
+| `reactions` | "Me fez pensar" em contribuições |
+| `quest_links` | Buracos de minhoca: ligações entre quests (o grafo) |
+| `daily_quests` | A quest do dia |
+
+### Laboratórios
+| Tabela | O que guarda |
+|---|---|
+| `labs` | Salas ao vivo, com tipo, status e moderador |
+| `lab_participants` | Quem participou e com qual papel |
+| `lab_events` | Eventos binários do Yjs, base do replay |
+
+### Moderação e sistema
+| Tabela | O que guarda |
+|---|---|
+| `reports` | Denúncias de usuários |
+| `moderation_actions` | Histórico de auditoria de toda ação de moderação |
+| `notifications` | Notificações de cada usuário |
+
+---
+
+## Regras principais
+
+### Garantidas pelo banco
+- **Usernames e e-mails únicos**, sem diferenciar maiúsculas e minúsculas.
+- **Ninguém segue ou bloqueia a si mesmo** (`CHECK` em `follows` e `user_blocks`).
+- **Uma reação por pessoa por contribuição** (chave primária composta em `reactions`).
+- **Um follow por par de usuários** (chave primária composta em `follows`).
+- **Uma ligação por par de quests**, e nenhuma quest ligada a ela mesma (`quest_links`).
+- **Uma quest do dia por dia** (data como chave primária em `daily_quests`).
+- **Laboratório que aceita menores precisa ter moderador** (`CHECK` em `labs`).
+- **Laboratório não pode terminar antes de começar** (`CHECK` em `labs`).
+- **Fontes só aceitam links `http://` ou `https://`**, bloqueando `javascript:` e similares.
+- **Tipos, níveis, ângulos e status só aceitam valores da lista** (`CHECK` em cada coluna).
+- **Eventos de laboratório têm ordem única** (chave `(lab_id, seq)` em `lab_events`).
+
+### Garantidas pela aplicação (Java)
+- **Contribuições nos níveis Mergulho e Abismo precisam de fonte.**
+- **Alvo de denúncia e de moderação precisa existir** (relação polimórfica, sem chave estrangeira).
+- **Regras de menores:** perfil privado por padrão e sem mensagem direta com adultos.
+- **Contador `think_count`** é atualizado na mesma transação que cria a reação.
+
+---
+
+## Níveis de profundidade
+
+| Nível na interface | Valor no banco |
+|---|---|
+| Superfície | `surface` |
+| Órbita | `orbit` |
+| Mergulho | `deep_dive` |
+| Abismo | `abyss` |
+
+---
+
+## O que acontece ao apagar
+
+| Ao apagar... | Acontece com... |
+|---|---|
+| Um usuário | `follows`, `user_blocks`, `reactions`, `lab_participants`, `notifications` e `guardian_consents` dele são apagados (`CASCADE`) |
+| Um usuário | Notificações que ele gerou para outros ficam sem autor (`SET NULL`) |
+| Um usuário | Quests e contribuições dele **impedem** a exclusão: devem ser escondidas ou tratadas antes |
+| Uma contribuição | Suas fontes e reações são apagadas |
+| Uma quest | Suas ligações e áreas são apagadas |
+| Um laboratório | Seus participantes e eventos são apagados |
+
+---
+
+## Índices importantes
+
+| Índice | Atende |
+|---|---|
+| `quests (author_id, id DESC)` | Feed: quests mais recentes de quem você segue |
+| `contributions (quest_id, depth_level, think_count DESC)` parcial | Página da quest: melhores contribuições visíveis por nível |
+| `follows (followed_id)` | "Quem me segue" |
+| `quest_links (to_quest_id)` | "Quais quests levam até esta" |
+| `labs (created_at)` parcial, só `live` | Laboratórios ao vivo agora |
+| `reports (created_at)` parcial, só pendentes | Fila de moderação |
+| `notifications (user_id, created_at DESC)` parcial, só não lidas | Contador do sininho |
+
+---
+
+## Cuidados
+
+- **Nunca editar o banco direto em produção.** Toda mudança de estrutura entra por uma nova migração do Flyway (`V2__...`, `V3__...`).
+- **Nunca alterar uma migração que já rodou.** Crie uma nova.
+- **No `V1__init.sql`, não usar `IF NOT EXISTS`:** o Flyway já controla o que rodou.
+- **`TRUNCATE` só no banco local**, e sem incluir a tabela `areas`.
+- **`lab_events` é a tabela que mais vai crescer.** Quando ficar grande, a solução é particionar por período.
