@@ -1,0 +1,147 @@
+.form {
+  display: grid;
+  gap: 1.75rem;
+  max-width: 44rem;
+}
+
+.narrow {
+  max-width: 26rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.field > label,
+.group > legend {
+  font-family: var(--font-title);
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.hint {
+  color: var(--chalk-soft);
+  font-size: 0.95rem;
+}
+
+.error,
+.message:not(:empty) {
+  color: var(--danger);
+}
+
+.message:empty {
+  display: none;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--chalk);
+  transition: border-color 160ms;
+}
+
+.field textarea {
+  min-height: 9rem;
+  resize: vertical;
+}
+
+.field input:hover,
+.field select:hover,
+.field textarea:hover {
+  border-color: var(--chalk-soft);
+}
+
+.field [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.group {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0 1.5rem;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0 0.75rem;
+  padding-block: 0.65rem;
+  cursor: pointer;
+}
+
+.option input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.22rem;
+  accent-color: var(--amber);
+}
+
+.option small {
+  display: block;
+  color: var(--chalk-soft);
+  font-size: 0.92rem;
+}
+
+.option:has(input:disabled) {
+  color: var(--chalk-soft);
+  cursor: not-allowed;
+}
+
+.source {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.source > button {
+  margin-top: 2.05rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.preview {
+  padding: 1rem 1.15rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.footnote {
+  color: var(--chalk-soft);
+}
+
+.footnote a {
+  color: var(--amber);
+}
+
+@media (max-width: 44rem) {
+  .source {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .source > button {
+    justify-self: start;
+    margin-top: 0;
+  }
+}
