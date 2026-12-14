@@ -1,15 +1,26 @@
 package com.questiverso.quest;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
-record QuestResponse(UUID id, String title, String context, QuestType type, List<AreaResponse> areas,
-		AuthorResponse author, Instant createdAt) {
+import com.questiverso.quest.QuestRepository.LevelCount;
+import com.questiverso.user.AuthorResponse;
 
-	static QuestResponse from(Quest quest) {
+record QuestResponse(UUID id, String title, String context, QuestType type, List<AreaResponse> areas,
+		AuthorResponse author, Map<String, Long> contributionCounts, Instant createdAt) {
+
+	static QuestResponse from(Quest quest, List<LevelCount> counts) {
+		Map<String, Long> contributionCounts = new LinkedHashMap<>();
+		for (DepthLevel level : DepthLevel.values()) {
+			contributionCounts.put(level.value(), 0L);
+		}
+		counts.forEach(count -> contributionCounts.put(count.getLevel().value(), count.getTotal()));
 		return new QuestResponse(quest.getId(), quest.getTitle(), quest.getContext(), quest.getType(),
-				AreaResponse.from(quest.getAreas()), AuthorResponse.from(quest.getAuthor()), quest.getCreatedAt());
+				AreaResponse.from(quest.getAreas()), AuthorResponse.from(quest.getAuthor()), contributionCounts,
+				quest.getCreatedAt());
 	}
 
 }

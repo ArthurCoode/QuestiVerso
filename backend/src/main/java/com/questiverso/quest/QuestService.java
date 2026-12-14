@@ -48,13 +48,13 @@ class QuestService {
 			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
 		Quest quest = new Quest(author, request.title(), request.context(), request.type(),
 				findAreas("areas", request.areas()), clock.instant().truncatedTo(ChronoUnit.MICROS));
-		return QuestResponse.from(quests.save(quest));
+		return QuestResponse.from(quests.save(quest), List.of());
 	}
 
 	@Transactional(readOnly = true)
 	QuestResponse get(UUID id) {
 		return quests.findByIdAndHiddenAtIsNull(id)
-			.map(QuestResponse::from)
+			.map(quest -> QuestResponse.from(quest, quests.countContributionsByLevel(id)))
 			.orElseThrow(() -> new NotFoundException("Quest não encontrada"));
 	}
 

@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.questiverso.user.AuthorResponse;
+
 record QuestPageResponse(List<Item> items, UUID nextCursor) {
 
 	record Item(UUID id, String title, QuestType type, List<AreaResponse> areas, AuthorResponse author,

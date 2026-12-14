@@ -1,0 +1,107 @@
+package com.questiverso.contribution;
+
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.questiverso.config.InvalidFieldException;
+import com.questiverso.config.NotFoundException;
+import com.questiverso.quest.DepthLevel;
+import com.questiverso.quest.Quest;
+import com.questiverso.quest.QuestRepository;
+import com.questiverso.user.User;
+import com.questiverso.user.UserRepository;
+
+import jakarta.persistence.criteria.Predicate;
+
+@Service
+class ContributionService {
+
+	private static final int PAGE_SIZE = 20;
+
+	private static final Sort BEST_FIRST = Sort.by(Sort.Direction.DESC, "thinkCount", "id");
+
+	private final ContributionRepository contributions;
+
+	private final ReactionRepository reactions;
+
+	private final QuestRepository quests;
+
+	private final UserRepository users;
+
+	private final Clock clock;
+
+	ContributionService(ContributionRepository contributions, ReactionRepository reactions, QuestRepository quests,
+			UserRepository users, Clock clock) {
+		this.contributions = contributions;
+		this.reactions = reactions;
+		this.quests = quests;
+		this.users = users;
+		this.clock = clock;
+	}
+
+	@Transactional
+	ContributionResponse create(UUID authorId, UUID questId, CreateContributionRequest request) {
+		Quest quest = findQuest(questId);
+		User author = users.findById(authorId)
+			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
+		if (request.depthLevel().isSourceRequired() && request.sources().isEmpty()) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "sources",
+					"Este nível exige pelo menos uma fonte");
+		}
+
+		Contribution contribution = new Contribution(quest, author, request.depthLevel(), request.angle(),
+				request.body(), clock.instant().truncatedTo(ChronoUnit.MICROS));
+		request.sources().forEach(source -> contribution.addSource(source.url(), source.title()));
+		return ContributionResponse.from(contributions.save(contribution), false);
+	}
+
+	@Transactional(readOnly = true)
+	ContributionPageResponse list(UUID questId, DepthLevel level, ContributionCursor cursor, UUID readerId) {
+		Quest quest = findQuest(questId);
+		List<Contribution> found = contributions.findBy(visible(quest, level, cursor),
+				query -> query.sortBy(BEST_FIRST).limit(PAGE_SIZE + 1).all());
+
+		boolean hasMore = found.size() > PAGE_SIZE;
+		List<Contribution> page = hasMore ? found.subList(0, PAGE_SIZE) : found;
+		Set<UUID> reacted = reactions.findReacted(readerId, page.stream().map(Contribution::getId).toList());
+		return new ContributionPageResponse(
+				page.stream()
+					.map(contribution -> ContributionResponse.from(contribution,
+							reacted.contains(contribution.getId())))
+					.toList(),
+				hasMore ? ContributionCursor.after(page.getLast()) : null);
+	}
+
+	private Quest findQuest(UUID id) {
+		return quests.findByIdAndHiddenAtIsNull(id)
+			.orElseThrow(() -> new NotFoundException("Quest não encontrada"));
+	}
+
+	private static Specification<Contribution> visible(Quest quest, DepthLevel level, ContributionCursor cursor) {
+		return (contribution, query, criteria) -> {
+			List<Predicate> conditions = new ArrayList<>();
+			conditions.add(criteria.equal(contribution.get("quest"), quest));
+			conditions.add(criteria.equal(contribution.get("depthLevel"), level));
+			conditions.add(criteria.isNull(contribution.get("hiddenAt")));
+			if (cursor != null) {
+				conditions.add(criteria.or(
+						criteria.lessThan(contribution.<Integer>get("thinkCount"), cursor.thinkCount()),
+						criteria.and(criteria.equal(contribution.get("thinkCount"), cursor.thinkCount()),
+								criteria.lessThan(contribution.<UUID>get("id"), cursor.id()))));
+			}
+			return criteria.and(conditions.toArray(Predicate[]::new));
+		};
+	}
+
+}
