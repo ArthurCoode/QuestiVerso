@@ -1,0 +1,80 @@
+package com.questiverso.config;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+@RestControllerAdvice
+class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+	@Override
+	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		Map<String, String> errors = new LinkedHashMap<>();
+		for (FieldError error : ex.getBindingResult().getFieldErrors()) {
+			errors.putIfAbsent(error.getField(), error.getDefaultMessage());
+		}
+		return handleExceptionInternal(ex, fieldProblem(status, errors), headers, status, request);
+	}
+
+	@ExceptionHandler
+	ProblemDetail handleInvalidField(InvalidFieldException ex) {
+		return fieldProblem(ex.getStatus(), Map.of(ex.getField(), ex.getMessage()));
+	}
+
+	@ExceptionHandler
+	ProblemDetail handleBadCredentials(BadCredentialsException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos");
+	}
+
+	@ExceptionHandler
+	ProblemDetail handleSuspended(LockedException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Esta conta está suspensa");
+	}
+
+	@ExceptionHandler
+	ProblemDetail handleUnauthenticated(AuthenticationException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Entre na sua conta para continuar");
+	}
+
+	@ExceptionHandler
+	ProblemDetail handleAuthenticationFailure(InternalAuthenticationServiceException ex) {
+		logger.error("Authentication could not be processed", ex);
+		return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+				"Não foi possível entrar agora. Tente de novo em instantes");
+	}
+
+	@ExceptionHandler
+	ProblemDetail handleCsrf(CsrfException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Token CSRF ausente ou inválido");
+	}
+
+	@ExceptionHandler
+	ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Você não tem permissão para isso");
+	}
+
+	private ProblemDetail fieldProblem(HttpStatusCode status, Map<String, String> errors) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "Confira os campos informados");
+		problem.setProperty("errors", errors);
+		return problem;
+	}
+
+}
