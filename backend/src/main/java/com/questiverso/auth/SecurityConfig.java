@@ -37,7 +37,7 @@ class SecurityConfig {
 		return http
 			.authorizeHttpRequests(requests -> requests
 				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-				.requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/areas", "/api/quests", "/api/quests/*").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
 				.anyRequest().authenticated())
 			.csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))

@@ -1,0 +1,103 @@
+package com.questiverso.quest;
+
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.questiverso.config.InvalidFieldException;
+import com.questiverso.config.NotFoundException;
+import com.questiverso.user.User;
+import com.questiverso.user.UserRepository;
+
+import jakarta.persistence.criteria.Predicate;
+
+@Service
+class QuestService {
+
+	private static final int PAGE_SIZE = 20;
+
+	private final QuestRepository quests;
+
+	private final AreaRepository areas;
+
+	private final UserRepository users;
+
+	private final Clock clock;
+
+	QuestService(QuestRepository quests, AreaRepository areas, UserRepository users, Clock clock) {
+		this.quests = quests;
+		this.areas = areas;
+		this.users = users;
+		this.clock = clock;
+	}
+
+	@Transactional
+	QuestResponse create(UUID authorId, CreateQuestRequest request) {
+		User author = users.findById(authorId)
+			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
+		Quest quest = new Quest(author, request.title(), request.context(), request.type(),
+				findAreas("areas", request.areas()), clock.instant().truncatedTo(ChronoUnit.MICROS));
+		return QuestResponse.from(quests.save(quest));
+	}
+
+	@Transactional(readOnly = true)
+	QuestResponse get(UUID id) {
+		return quests.findByIdAndHiddenAtIsNull(id)
+			.map(QuestResponse::from)
+			.orElseThrow(() -> new NotFoundException("Quest não encontrada"));
+	}
+
+	@Transactional(readOnly = true)
+	QuestPageResponse list(String areaSlug, QuestType type, UUID cursor) {
+		Area area = areaSlug == null ? null : findAreas("area", Set.of(areaSlug)).iterator().next();
+		List<Quest> found = quests.findBy(visible(area, type, cursor),
+				query -> query.sortBy(Sort.by(Sort.Direction.DESC, "id")).limit(PAGE_SIZE + 1).all());
+
+		boolean hasMore = found.size() > PAGE_SIZE;
+		List<Quest> page = hasMore ? found.subList(0, PAGE_SIZE) : found;
+		return new QuestPageResponse(page.stream().map(QuestPageResponse.Item::from).toList(),
+				hasMore ? page.getLast().getId() : null);
+	}
+
+	private Set<Area> findAreas(String field, Set<String> slugs) {
+		Set<Area> found = new HashSet<>();
+		for (Area area : areas.findAll()) {
+			if (slugs.contains(area.getSlug())) {
+				found.add(area);
+			}
+		}
+		if (found.size() != slugs.size()) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, field, "Área desconhecida");
+		}
+		return found;
+	}
+
+	private static Specification<Quest> visible(Area area, QuestType type, UUID cursor) {
+		return (quest, query, criteria) -> {
+			List<Predicate> conditions = new ArrayList<>();
+			conditions.add(criteria.isNull(quest.get("hiddenAt")));
+			if (area != null) {
+				conditions.add(criteria.isMember(area, quest.<Set<Area>>get("areas")));
+			}
+			if (type != null) {
+				conditions.add(criteria.equal(quest.get("type"), type));
+			}
+			if (cursor != null) {
+				conditions.add(criteria.lessThan(quest.<UUID>get("id"), cursor));
+			}
+			return criteria.and(conditions.toArray(Predicate[]::new));
+		};
+	}
+
+}

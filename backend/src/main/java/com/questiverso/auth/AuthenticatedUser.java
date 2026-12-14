@@ -10,7 +10,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import com.questiverso.user.User;
 
-class AuthenticatedUser implements UserDetails, CredentialsContainer {
+public class AuthenticatedUser implements UserDetails, CredentialsContainer {
 
 	private static final long serialVersionUID = 1L;
 
@@ -23,7 +23,7 @@ class AuthenticatedUser implements UserDetails, CredentialsContainer {
 		this.passwordHash = user.getPasswordHash();
 	}
 
-	UUID getId() {
+	public UUID getId() {
 		return id;
 	}
 

@@ -1,0 +1,19 @@
+package com.questiverso.quest;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+record QuestPageResponse(List<Item> items, UUID nextCursor) {
+
+	record Item(UUID id, String title, QuestType type, List<AreaResponse> areas, AuthorResponse author,
+			Instant createdAt) {
+
+		static Item from(Quest quest) {
+			return new Item(quest.getId(), quest.getTitle(), quest.getType(), AreaResponse.from(quest.getAreas()),
+					AuthorResponse.from(quest.getAuthor()), quest.getCreatedAt());
+		}
+
+	}
+
+}

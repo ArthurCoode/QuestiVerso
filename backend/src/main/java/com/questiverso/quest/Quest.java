@@ -1,0 +1,95 @@
+package com.questiverso.quest;
+
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
+import org.hibernate.annotations.UuidGenerator;
+
+import com.questiverso.user.User;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "quests")
+public class Quest {
+
+	@Id
+	@GeneratedValue
+	@UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+	private UUID id;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "author_id", nullable = false, updatable = false)
+	private User author;
+
+	@Column(nullable = false, length = 200)
+	private String title;
+
+	@Column(columnDefinition = "text")
+	private String context;
+
+	@Column(nullable = false, length = 20)
+	private QuestType type;
+
+	@ManyToMany
+	@JoinTable(name = "quest_areas", joinColumns = @JoinColumn(name = "quest_id"),
+			inverseJoinColumns = @JoinColumn(name = "area_slug"))
+	private Set<Area> areas = new HashSet<>();
+
+	@Column(nullable = false, updatable = false)
+	private Instant createdAt;
+
+	private Instant hiddenAt;
+
+	protected Quest() {
+	}
+
+	public Quest(User author, String title, String context, QuestType type, Set<Area> areas, Instant createdAt) {
+		this.author = author;
+		this.title = title;
+		this.context = context;
+		this.type = type;
+		this.areas.addAll(areas);
+		this.createdAt = createdAt;
+	}
+
+	public UUID getId() {
+		return id;
+	}
+
+	public User getAuthor() {
+		return author;
+	}
+
+	public String getTitle() {
+		return title;
+	}
+
+	public String getContext() {
+		return context;
+	}
+
+	public QuestType getType() {
+		return type;
+	}
+
+	public Set<Area> getAreas() {
+		return areas;
+	}
+
+	public Instant getCreatedAt() {
+		return createdAt;
+	}
+
+}
