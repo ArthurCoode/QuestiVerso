@@ -19,7 +19,7 @@
 | Exclusão de conteúdo | `hidden_at` (exclusão lógica), nunca `DELETE` | Moderação pode desfazer e manter evidência |
 | Unicidade de texto | Índice único com `lower(...)` | "Arthur" e "arthur" contam como iguais |
 | Dados que mudam com o tempo | Não são guardados (ex.: idade é calculada de `birth_date`) | Evita dados desatualizados |
-| `updated_at` | Atualizado por trigger (`set_updated_at`) | Funciona mesmo em alterações feitas fora do Java |
+| `updated_at` | Atualizado por trigger (`set_updated_at`). Em `contributions`, só quando o conteúdo muda | Funciona mesmo em alterações feitas fora do Java |
 
 ---
 
@@ -79,7 +79,9 @@
 - **Eventos de laboratório têm ordem única** (chave `(lab_id, seq)` em `lab_events`).
 
 ### Garantidas pela aplicação (Java)
-- **Contribuições nos níveis Mergulho e Abismo precisam de fonte.**
+- **Contribuições nos níveis Mergulho e Abismo precisam de fonte.** Cada contribuição aceita até 10.
+- **Ninguém reage à própria contribuição.**
+- **Contribuição ou quest escondida** não aparece e não recebe respostas nem reações.
 - **Alvo de denúncia e de moderação precisa existir** (relação polimórfica, sem chave estrangeira).
 - **Cadastro só para maiores de 18 anos**, até existirem consentimento dos responsáveis e perfil privado.
 - **Conta suspensa** (`suspended_until` no futuro) não entra e perde a sessão aberta no pedido seguinte.
