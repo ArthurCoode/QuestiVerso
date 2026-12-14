@@ -22,6 +22,19 @@ public class ApiClient {
 		this.baseUrl = "http://localhost:" + port;
 	}
 
+	public static ApiClient loggedIn(int port, String username) {
+		ApiClient client = new ApiClient(port).fetchCsrf();
+		client.post("/api/auth/register", """
+				{"username":"%s","email":"%s@example.com","password":"uma senha bem longa","displayName":"Ana",
+				 "birthDate":"1990-05-20"}""".formatted(username, username));
+		HttpResponse<String> login = client.post("/api/auth/login", """
+				{"email":"%s@example.com","password":"uma senha bem longa"}""".formatted(username));
+		if (login.statusCode() != 200) {
+			throw new IllegalStateException("Login failed: " + login.body());
+		}
+		return client.fetchCsrf();
+	}
+
 	public ApiClient fetchCsrf() {
 		csrfToken = JsonPath.read(get("/api/auth/csrf").body(), "$.token");
 		return this;
@@ -32,8 +45,19 @@ public class ApiClient {
 	}
 
 	public HttpResponse<String> post(String path, String json) {
-		HttpRequest.Builder request = request(path).header("Content-Type", "application/json")
-			.POST(HttpRequest.BodyPublishers.ofString(json));
+		return sendWithCsrf(request(path).header("Content-Type", "application/json")
+			.POST(HttpRequest.BodyPublishers.ofString(json)));
+	}
+
+	public HttpResponse<String> put(String path) {
+		return sendWithCsrf(request(path).PUT(HttpRequest.BodyPublishers.noBody()));
+	}
+
+	public HttpResponse<String> delete(String path) {
+		return sendWithCsrf(request(path).DELETE());
+	}
+
+	private HttpResponse<String> sendWithCsrf(HttpRequest.Builder request) {
 		if (csrfToken != null) {
 			request.header("X-CSRF-TOKEN", csrfToken);
 		}

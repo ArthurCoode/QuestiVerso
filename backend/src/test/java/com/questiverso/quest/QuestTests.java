@@ -43,10 +43,11 @@ class QuestTests {
 
 	@BeforeEach
 	void setUp() {
+		jdbc.sql("DELETE FROM contributions").update();
 		jdbc.sql("DELETE FROM quests").update();
 		visitor = new ApiClient(port);
 		username = "q_" + UUID.randomUUID().toString().substring(0, 12).replace("-", "");
-		author = logIn(username);
+		author = ApiClient.loggedIn(port, username);
 	}
 
 	@Test
@@ -187,17 +188,6 @@ class QuestTests {
 
 		assertThat(response.statusCode()).isEqualTo(200);
 		assertThat(JsonPath.<List<String>>read(response.body(), "$[*].slug")).hasSize(6).contains("historia-ciencia");
-	}
-
-	private ApiClient logIn(String username) {
-		ApiClient client = new ApiClient(port).fetchCsrf();
-		client.post("/api/auth/register", """
-				{"username":"%s","email":"%s@example.com","password":"uma senha bem longa","displayName":"Ana",
-				 "birthDate":"1990-05-20"}""".formatted(username, username));
-		assertThat(client.post("/api/auth/login", """
-				{"email":"%s@example.com","password":"uma senha bem longa"}""".formatted(username)).statusCode())
-			.isEqualTo(200);
-		return client.fetchCsrf();
 	}
 
 	private static HttpResponse<String> create(ApiClient client, String title, String type, String areas) {
