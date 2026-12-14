@@ -1,0 +1,31 @@
+.intro {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: clamp(2rem, 5vw, 3.5rem);
+}
+
+.intro h1 {
+  font-size: clamp(2.4rem, 1.4rem + 4.6vw, 4.5rem);
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.intro p {
+  max-width: 60ch;
+  text-wrap: balance;
+  color: var(--chalk-soft);
+  font-size: 1.15rem;
+}
+
+.empty {
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 4rem;
+  border-top: 1px solid var(--line);
+  color: var(--chalk-soft);
+  font-size: 1.1rem;
+}
+
+.empty a {
+  color: var(--amber);
+}

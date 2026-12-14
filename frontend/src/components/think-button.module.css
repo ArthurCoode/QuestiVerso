@@ -1,0 +1,58 @@
+.wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.think {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--chalk);
+  font-family: var(--font-title);
+  text-decoration: none;
+  transition:
+    background-color 160ms,
+    border-color 160ms,
+    color 160ms,
+    transform 160ms var(--ease);
+}
+
+.think:hover {
+  border-color: var(--amber);
+}
+
+.think:active {
+  transform: scale(0.97);
+}
+
+.think[aria-pressed="true"] {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: var(--on-amber);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.static {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  color: var(--chalk-soft);
+  font-family: var(--font-title);
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.95rem;
+}

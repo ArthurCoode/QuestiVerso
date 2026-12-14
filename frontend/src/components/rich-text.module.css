@@ -1,0 +1,15 @@
+.text {
+  display: grid;
+  gap: 1em;
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+.text p {
+  white-space: pre-line;
+}
+
+.display {
+  overflow-x: auto;
+  padding-block: 0.5rem;
+}

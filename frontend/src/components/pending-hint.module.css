@@ -1,0 +1,18 @@
+.hint {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 0.6rem;
+  border-radius: 50%;
+  background: var(--amber);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 200ms 120ms,
+    transform 200ms 120ms var(--ease);
+}
+
+.hint[data-pending] {
+  opacity: 1;
+  transform: none;
+}
