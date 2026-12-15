@@ -16,7 +16,8 @@
 | Datas | Sempre `TIMESTAMPTZ` | Guarda o fuso horário |
 | Listas de valores | `VARCHAR` + `CHECK` (não `ENUM`) | Mais fácil de alterar em migrações futuras |
 | Nomes | Tabelas e colunas em inglês, no plural (`users`, `quests`) | Padrão do código Java |
-| Exclusão de conteúdo | `hidden_at` (exclusão lógica), nunca `DELETE` | Moderação pode desfazer e manter evidência |
+| Exclusão de conteúdo | Lógica, nunca `DELETE`: `deleted_at` quando o autor apaga, `hidden_at` quando a moderação esconde | Moderação pode desfazer e manter evidência, e sabe quem tirou do ar |
+| Edição de conteúdo | `edited_at`, preenchido pela aplicação só quando o autor muda o conteúdo | Mostra "editado" sem confundir com reações ou moderação |
 | Unicidade de texto | Índice único com `lower(...)` | "Arthur" e "arthur" contam como iguais |
 | Dados que mudam com o tempo | Não são guardados (ex.: idade é calculada de `birth_date`) | Evita dados desatualizados |
 | `updated_at` | Atualizado por trigger (`set_updated_at`). Em `contributions`, só quando o conteúdo muda | Funciona mesmo em alterações feitas fora do Java |
@@ -87,7 +88,9 @@
 - **Conta suspensa** (`suspended_until` no futuro) não entra e perde a sessão aberta no pedido seguinte.
 - **Quest:** título de 10 a 200 caracteres, contexto de até 5.000 e de 1 a 3 áreas.
 - **Selo da quest** (`status_badge`) não é escolhido por quem cria.
-- **Quest escondida** (`hidden_at` preenchido) some da lista e responde 404.
+- **Quest escondida ou apagada** (`hidden_at` ou `deleted_at` preenchido) some da lista e responde 404. Suas respostas somem junto.
+- **Só o autor edita ou apaga** a própria quest ou resposta. O nível de uma resposta nunca muda depois de publicada.
+- **Editar uma resposta troca as fontes**: as antigas são removidas e as novas, gravadas.
 - **Regras de menores:** perfil privado por padrão e sem mensagem direta com adultos.
 - **Contador `think_count`** é atualizado na mesma transação que cria a reação.
 
