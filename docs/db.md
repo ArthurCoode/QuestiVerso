@@ -91,6 +91,9 @@
 - **Quest escondida ou apagada** (`hidden_at` ou `deleted_at` preenchido) some da lista e responde 404. Suas respostas somem junto.
 - **Só o autor edita ou apaga** a própria quest ou resposta. O nível de uma resposta nunca muda depois de publicada.
 - **Editar uma resposta troca as fontes**: as antigas são removidas e as novas, gravadas.
+- **Buracos de minhoca:** qualquer pessoa logada liga duas quests visíveis. Um par só se liga uma vez, em qualquer sentido (se existe A → B, B → A é recusado).
+- **Remover um buraco de minhoca** cabe a quem criou a ligação ou a quem criou a quest de origem. A remoção apaga a linha de verdade, como uma reação, porque `created_by` já guarda a autoria e abusos ficam com a moderação.
+- **Ligações com quest escondida ou apagada** somem das listas e do mapa, sem apagar a linha.
 - **Regras de menores:** perfil privado por padrão e sem mensagem direta com adultos.
 - **Contador `think_count`** é atualizado na mesma transação que cria a reação.
 
@@ -128,6 +131,7 @@
 | `contributions (quest_id, depth_level, think_count DESC)` parcial | Página da quest: melhores contribuições visíveis por nível |
 | `follows (followed_id)` | "Quem me segue" |
 | `quest_links (to_quest_id)` | "Quais quests levam até esta" |
+| `quests (lower(title))` GIN com `pg_trgm`, parcial, só visíveis | Busca de quest por parte do título |
 | `labs (created_at)` parcial, só `live` | Laboratórios ao vivo agora |
 | `reports (created_at)` parcial, só pendentes | Fila de moderação |
 | `notifications (user_id, created_at DESC)` parcial, só não lidas | Contador do sininho |
