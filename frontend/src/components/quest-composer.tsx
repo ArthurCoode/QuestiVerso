@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { apiSend } from "@/lib/api-client";
+import { forgetDeck } from "@/lib/deck-store";
 import { QUEST_TYPES, type Area, type Quest, type QuestType } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
 import { TYPES } from "@/lib/vocabulary";
@@ -14,25 +16,31 @@ import { QuestArt } from "./quest-art";
 const MAX_AREAS = 3;
 const MAX_TITLE = 200;
 
-export function QuestComposer({ areas }: { areas: Area[] }) {
+export function QuestComposer({ areas, editing }: { areas: Area[]; editing?: Quest }) {
   const router = useRouter();
-  const [title, setTitle] = useState("");
-  const [type, setType] = useState<QuestType>("how_why");
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [withContext, setWithContext] = useState(false);
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [type, setType] = useState<QuestType>(editing?.type ?? "how_why");
+  const [chosen, setChosen] = useState<string[]>(editing?.areas.map((area) => area.slug) ?? []);
+  const [withContext, setWithContext] = useState(Boolean(editing?.context));
 
   const { formRef, onSubmit, pending, message, fields } = useSubmit(async (data) => {
-    const quest = await apiSend<Quest>("POST", "/api/quests", {
-      title,
-      context: data.get("context") ?? "",
-      type,
-      areas: chosen,
-    });
+    const content = { title, context: data.get("context") ?? "", type, areas: chosen };
+    const quest = editing
+      ? await apiSend<Quest>("PUT", `/api/quests/${editing.id}`, content)
+      : await apiSend<Quest>("POST", "/api/quests", content);
+    forgetDeck(quest.id);
     router.push(`/quest/${quest.id}`);
   });
 
   return (
-    <form ref={formRef} className={styles.composer} onSubmit={onSubmit} noValidate data-type={type}>
+    <form
+      ref={formRef}
+      className={styles.composer}
+      onSubmit={onSubmit}
+      noValidate
+      data-type={type}
+      aria-label={editing ? "Editar quest" : "Nova quest"}
+    >
       <QuestArt type={type} animate className={styles.art} />
 
       <div className={styles.question}>
@@ -70,7 +78,8 @@ export function QuestComposer({ areas }: { areas: Area[] }) {
               name="context"
               rows={3}
               maxLength={5000}
-              autoFocus
+              autoFocus={!editing}
+              defaultValue={editing?.context ?? undefined}
               placeholder="O que torna essa pergunta intrigante? Fórmulas vão entre cifrões: $E = mc^2$."
               aria-invalid={fields.context ? true : undefined}
               aria-describedby={fields.context ? "contexto-erro" : undefined}
@@ -140,9 +149,16 @@ export function QuestComposer({ areas }: { areas: Area[] }) {
         </fieldset>
 
         <FormMessage>{message}</FormMessage>
-        <button type="submit" className={`${button.button} ${button.primary} ${styles.publish}`} disabled={pending}>
-          {pending ? "Publicando..." : "Publicar quest"}
-        </button>
+        <div className={styles.actions}>
+          <button type="submit" className={`${button.button} ${button.primary} ${styles.publish}`} disabled={pending}>
+            {editing ? (pending ? "Salvando..." : "Salvar alterações") : pending ? "Publicando..." : "Publicar quest"}
+          </button>
+          {editing && (
+            <Link href={`/quest/${editing.id}`} className={`${button.button} ${button.plain} ${styles.publish}`}>
+              Cancelar
+            </Link>
+          )}
+        </div>
       </div>
     </form>
   );

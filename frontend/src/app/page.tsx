@@ -4,7 +4,11 @@ import { QuestFeed } from "@/components/quest-feed";
 import { Stage } from "@/components/stage";
 import { getCurrentUser, getQuestDeck, getQuests } from "@/lib/api-server";
 
-export default async function HomePage() {
+const NOTICES: Record<string, string> = { "quest-apagada": "Quest apagada" };
+
+export default async function HomePage({ searchParams }: PageProps<"/">) {
+  const aviso = (await searchParams).aviso;
+  const notice = typeof aviso === "string" && Object.hasOwn(NOTICES, aviso) ? NOTICES[aviso] : undefined;
   const [firstPage, user] = await Promise.all([getQuests(), getCurrentUser()]);
   const first = firstPage.items[0];
 
@@ -23,7 +27,13 @@ export default async function HomePage() {
   return (
     <>
       <h1 className="visually-hidden">Feed de quests</h1>
-      <QuestFeed key={user?.id ?? "visitante"} firstPage={firstPage} userId={user?.id ?? null} initialDecks={deck ? { [first.id]: deck } : undefined} />
+      <QuestFeed
+        key={user?.id ?? "visitante"}
+        firstPage={firstPage}
+        userId={user?.id ?? null}
+        initialDecks={deck ? { [first.id]: deck } : undefined}
+        notice={notice}
+      />
     </>
   );
 }

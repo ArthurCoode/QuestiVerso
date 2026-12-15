@@ -17,28 +17,37 @@ type SourceDraft = { key: number; url: string; title: string };
 type Props = {
   questId: string;
   level: DepthLevel;
+  editing?: Contribution;
   onCancel: () => void;
-  onPublished: (level: DepthLevel) => void;
+  onSaved: (level: DepthLevel) => void;
 };
 
-export function ContributionComposer({ questId, level, onCancel, onPublished }: Props) {
+function draftsOf(contribution?: Contribution): SourceDraft[] {
+  return (contribution?.sources ?? []).map((source, index) => ({ key: -index - 1, url: source.url, title: source.title ?? "" }));
+}
+
+export function ContributionComposer({ questId, level, editing, onCancel, onSaved }: Props) {
   const nextKey = useRef(1);
-  const [chosenLevel, setChosenLevel] = useState(level);
-  const [body, setBody] = useState("");
+  const [chosenLevel, setChosenLevel] = useState(editing?.depthLevel ?? level);
+  const [body, setBody] = useState(editing?.body ?? "");
   const [preview, setPreview] = useState(false);
-  const [sources, setSources] = useState<SourceDraft[]>([]);
+  const [sources, setSources] = useState<SourceDraft[]>(() => draftsOf(editing));
 
   const sourceRequired = LEVELS[chosenLevel].sourceRequired;
   const visibleSources = sourceRequired && sources.length === 0 ? [{ key: 0, url: "", title: "" }] : sources;
 
   const { formRef, onSubmit, pending, message, fields } = useSubmit(async (data) => {
-    await apiSend<Contribution>("POST", `/api/quests/${questId}/contributions`, {
-      depthLevel: chosenLevel,
+    const content = {
       angle: data.get("angle"),
       body,
       sources: visibleSources.map(({ url, title }) => ({ url, title })),
-    });
-    onPublished(chosenLevel);
+    };
+    if (editing) {
+      await apiSend<Contribution>("PUT", `/api/contributions/${editing.id}`, content);
+    } else {
+      await apiSend<Contribution>("POST", `/api/quests/${questId}/contributions`, { depthLevel: chosenLevel, ...content });
+    }
+    onSaved(chosenLevel);
   });
 
   function changeSource(key: number, change: Partial<SourceDraft>) {
@@ -46,11 +55,15 @@ export function ContributionComposer({ questId, level, onCancel, onPublished }: 
   }
 
   return (
-    <form ref={formRef} className={form.form} onSubmit={onSubmit} noValidate aria-label="Nova resposta">
+    <form ref={formRef} className={form.form} onSubmit={onSubmit} noValidate aria-label={editing ? "Editar resposta" : "Nova resposta"}>
       <div className={form.pair}>
-        <Field label="Nível" hint={LEVELS[chosenLevel].description} error={fields.depthLevel}>
+        <Field
+          label="Nível"
+          hint={editing ? "O nível não muda depois de publicar." : LEVELS[chosenLevel].description}
+          error={fields.depthLevel}
+        >
           {(control) => (
-            <select {...control} value={chosenLevel} onChange={(event) => setChosenLevel(event.target.value as DepthLevel)}>
+            <select {...control} value={chosenLevel} disabled={Boolean(editing)} onChange={(event) => setChosenLevel(event.target.value as DepthLevel)}>
               {DEPTH_LEVELS.map((option) => (
                 <option key={option} value={option}>
                   {LEVELS[option].name}
@@ -62,7 +75,7 @@ export function ContributionComposer({ questId, level, onCancel, onPublished }: 
 
         <Field label="Ângulo" error={fields.angle}>
           {(control) => (
-            <select {...control} name="angle" defaultValue="physics">
+            <select {...control} name="angle" defaultValue={editing?.angle ?? "physics"}>
               {ANGLES.map((angle) => (
                 <option key={angle} value={angle}>
                   {ANGLE_NAMES[angle]}
@@ -150,7 +163,7 @@ export function ContributionComposer({ questId, level, onCancel, onPublished }: 
       <FormMessage>{message}</FormMessage>
       <div className={form.actions}>
         <button type="submit" className={`${button.button} ${button.primary}`} disabled={pending}>
-          {pending ? "Publicando..." : "Publicar resposta"}
+          {editing ? (pending ? "Salvando..." : "Salvar alterações") : pending ? "Publicando..." : "Publicar resposta"}
         </button>
         <button type="button" className={`${button.button} ${button.quiet}`} aria-pressed={preview} onClick={() => setPreview(!preview)}>
           {preview ? "Fechar prévia" : "Ver prévia"}

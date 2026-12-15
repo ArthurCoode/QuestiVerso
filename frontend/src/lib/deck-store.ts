@@ -22,6 +22,12 @@ function subscribe(listener: () => void) {
   };
 }
 
+export function forgetDeck(id: string): void {
+  if (states.delete(id)) {
+    listeners.forEach((listener) => listener());
+  }
+}
+
 export async function loadDeck(id: string, refresh = false): Promise<void> {
   const current = states.get(id);
   if (inFlight.has(id) || (!refresh && current && current.status !== "error")) {

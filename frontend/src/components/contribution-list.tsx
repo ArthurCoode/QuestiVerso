@@ -6,13 +6,21 @@ import { ApiError } from "@/lib/api-error";
 import { formatDate, hostOf } from "@/lib/format";
 import type { Contribution, DepthLevel, Page } from "@/lib/types";
 import { ANGLE_NAMES } from "@/lib/vocabulary";
+import { ActionMenu } from "./action-menu";
 import { Avatar } from "./avatar";
 import button from "./button.module.css";
 import styles from "./contribution-list.module.css";
+import { EditedBadge } from "./edited-badge";
 import { RichText } from "./rich-text";
 import { ThinkButton } from "./think-button";
 
-type Props = { questId: string; level: DepthLevel; userId: string | null };
+type Props = {
+  questId: string;
+  level: DepthLevel;
+  userId: string | null;
+  onEdit: (contribution: Contribution) => void;
+  onDelete: (contribution: Contribution) => void;
+};
 
 type State = { page?: Page<Contribution>; loading: boolean; error?: string };
 
@@ -28,7 +36,7 @@ function contributionsPath(questId: string, level: DepthLevel, cursor?: string |
   return `/api/quests/${encodeURIComponent(questId)}/contributions?${params}`;
 }
 
-export function ContributionList({ questId, level, userId }: Props) {
+export function ContributionList({ questId, level, userId, onEdit, onDelete }: Props) {
   const [state, setState] = useState<State>({ loading: true });
   const [attempt, setAttempt] = useState(0);
 
@@ -102,6 +110,7 @@ export function ContributionList({ questId, level, userId }: Props) {
                   <strong>{contribution.author.displayName}</strong>
                   <span>{ANGLE_NAMES[contribution.angle]}</span>
                   <time dateTime={contribution.createdAt}>{formatDate(contribution.createdAt)}</time>
+                  <EditedBadge at={contribution.editedAt} />
                 </p>
                 <RichText text={contribution.body} />
                 {contribution.sources.length > 0 && (
@@ -120,7 +129,18 @@ export function ContributionList({ questId, level, userId }: Props) {
                   </div>
                 )}
               </div>
-              <ThinkButton contribution={contribution} userId={userId} returnTo={returnTo} variant="inline" />
+              <div className={styles.side}>
+                {userId === contribution.author.id && (
+                  <ActionMenu
+                    label="Opções da resposta"
+                    actions={[
+                      { label: "Editar", icon: "edit", onSelect: () => onEdit(contribution) },
+                      { label: "Apagar", icon: "trash", danger: true, onSelect: () => onDelete(contribution) },
+                    ]}
+                  />
+                )}
+                <ThinkButton contribution={contribution} userId={userId} returnTo={returnTo} variant="inline" />
+              </div>
             </article>
           </li>
         ))}

@@ -158,6 +158,12 @@
   overflow-wrap: anywhere;
 }
 
+.options {
+  margin-left: auto;
+  background: #0c1211b0;
+  color: var(--chalk);
+}
+
 .who small {
   display: block;
   color: var(--chalk-soft);

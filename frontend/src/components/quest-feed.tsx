@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiGet } from "@/lib/api-client";
+import { apiGet, apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
-import { loadDeck } from "@/lib/deck-store";
+import { forgetDeck, loadDeck } from "@/lib/deck-store";
 import { SLIDES, shouldLoadMore, snapIndex } from "@/lib/feed";
 import { shareLink } from "@/lib/share";
 import type { Deck, Page, QuestSummary } from "@/lib/types";
 import { AnswersSheet, type SheetState } from "./answers-sheet";
 import button from "./button.module.css";
+import { ConfirmDialog } from "./confirm-dialog";
 import { Icon } from "./icons";
 import styles from "./quest-feed.module.css";
 import { QuestPost } from "./quest-post";
@@ -19,6 +21,7 @@ type Props = {
   userId: string | null;
   initialDecks?: Record<string, Deck>;
   single?: { initialSlide: number };
+  notice?: string;
 };
 
 const TYPING = "input, textarea, select, [contenteditable='true']";
@@ -27,14 +30,22 @@ function stillMotion(): ScrollBehavior {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 }
 
-export function QuestFeed({ firstPage, userId, initialDecks, single }: Props) {
+export function QuestFeed({ firstPage, userId, initialDecks, single, notice }: Props) {
+  const router = useRouter();
   const feedRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState(firstPage.items);
   const [cursor, setCursor] = useState(firstPage.nextCursor);
   const [loading, setLoading] = useState<{ busy: boolean; error?: string }>({ busy: false });
   const [current, setCurrent] = useState(0);
   const [sheet, setSheet] = useState<SheetState | null>(null);
-  const [toast, setToast] = useState<{ text: string; key: number }>();
+  const [toast, setToast] = useState<{ text: string; key: number } | undefined>(notice ? { text: notice, key: 0 } : undefined);
+  const [deleting, setDeleting] = useState<QuestSummary | null>(null);
+
+  useEffect(() => {
+    if (notice) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [notice]);
 
   const quest = items[current] ?? items[0];
 
@@ -131,7 +142,20 @@ export function QuestFeed({ firstPage, userId, initialDecks, single }: Props) {
     }
   }
 
-  if (!quest) {
+  async function deleteQuest(target: QuestSummary): Promise<string | null> {
+    try {
+      await apiSend("DELETE", `/api/quests/${target.id}`);
+    } catch (error) {
+      return error instanceof ApiError ? error.message : "Não foi possível apagar a quest.";
+    }
+    forgetDeck(target.id);
+    setDeleting(null);
+    if (single) {
+      router.replace("/?aviso=quest-apagada");
+    } else {
+      setItems((known) => known.filter((item) => item.id !== target.id));
+      say("Quest apagada");
+    }
     return null;
   }
 
@@ -154,6 +178,7 @@ export function QuestFeed({ firstPage, userId, initialDecks, single }: Props) {
               setSheet({ level, compose: compose && userId !== null });
             }}
             onShare={() => share(item)}
+            onDelete={() => setDeleting(item)}
             onError={say}
           />
         ))}
@@ -201,12 +226,17 @@ export function QuestFeed({ firstPage, userId, initialDecks, single }: Props) {
         </div>
       )}
 
-      <AnswersSheet
-        quest={quest}
-        state={sheet}
-        userId={userId}
-        onChange={setSheet}
-        onPublished={() => loadDeck(quest.id, true)}
+      {quest && (
+        <AnswersSheet quest={quest} state={sheet} userId={userId} onChange={setSheet} onChanged={() => loadDeck(quest.id, true)} />
+      )}
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Apagar esta quest?"
+        text="Ela sai do feed junto com as respostas. Você não poderá desfazer."
+        confirmLabel="Apagar quest"
+        onConfirm={() => (deleting ? deleteQuest(deleting) : Promise.resolve(null))}
+        onClose={() => setDeleting(null)}
       />
 
       <p className={styles.toast} role="status" data-on={toast ? "" : undefined}>

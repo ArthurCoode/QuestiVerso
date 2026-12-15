@@ -18,6 +18,7 @@ function contribution(thinkCount: number, reactedByMe: boolean): Contribution {
     thinkCount,
     reactedByMe,
     createdAt: "2026-12-01T00:00:00Z",
+    editedAt: null,
   };
 }
 

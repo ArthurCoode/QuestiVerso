@@ -9,6 +9,7 @@ const quest = {
   areas: [],
   author: { id: "a", username: "ana", displayName: "Ana" },
   createdAt: "2026-12-01T00:00:00Z",
+  editedAt: null,
   context: null,
   contributionCounts: { surface: 2, orbit: 0, deep_dive: 1, abyss: 0 },
 } satisfies Quest;

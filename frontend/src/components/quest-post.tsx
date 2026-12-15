@@ -1,12 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import { loadDeck, useDeck, type DeckState } from "@/lib/deck-store";
 import { SLIDES, levelAt, snapIndex, totalAnswers } from "@/lib/feed";
 import { hostOf } from "@/lib/format";
 import { DEPTH_LEVELS, type Deck, type DepthLevel, type QuestSummary } from "@/lib/types";
 import { ANGLE_NAMES, LEVELS, TYPES } from "@/lib/vocabulary";
+import { ActionMenu } from "./action-menu";
 import { Avatar } from "./avatar";
+import { EditedBadge } from "./edited-badge";
 import { Icon } from "./icons";
 import styles from "./quest-post.module.css";
 import { QuestArt } from "./quest-art";
@@ -27,11 +30,13 @@ type Props = {
   userId: string | null;
   onOpenAnswers: OpenAnswers;
   onShare: () => void;
+  onDelete: () => void;
   onError: (message: string) => void;
 };
 
 export function QuestPost(props: Props) {
-  const { quest, load, near, animate, initialDeck, initialSlide = 0, headingLevel, userId, onOpenAnswers, onShare, onError } = props;
+  const { quest, load, near, animate, initialDeck, initialSlide = 0, headingLevel, userId, onOpenAnswers, onShare, onDelete, onError } = props;
+  const router = useRouter();
   const trackRef = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(initialSlide);
   const state = useDeck(quest.id, load, initialDeck);
@@ -92,13 +97,24 @@ export function QuestPost(props: Props) {
           onScroll={onScroll}
         >
           <section className={`${styles.slide} ${styles.cover}`} aria-label="Capa" inert={slide !== 0}>
-            <p className={styles.who}>
+            <div className={styles.who}>
               <Avatar name={quest.author.displayName} />
               <span>
                 {quest.author.displayName}
+                <EditedBadge at={deck?.quest.editedAt ?? quest.editedAt} />
                 <small>@{quest.author.username}</small>
               </span>
-            </p>
+              {userId === quest.author.id && (
+                <ActionMenu
+                  label="Opções da quest"
+                  className={styles.options}
+                  actions={[
+                    { label: "Editar", icon: "edit", onSelect: () => router.push(`/quest/${quest.id}/editar`) },
+                    { label: "Apagar", icon: "trash", danger: true, onSelect: onDelete },
+                  ]}
+                />
+              )}
+            </div>
             <Title id={titleId} className={styles.title}>
               {quest.title}
             </Title>
@@ -205,6 +221,7 @@ function LevelSlide({ questId, level, state, hidden, onOpenAnswers }: SlideProps
         <Avatar name={top.author.displayName} />
         <span>
           {top.author.displayName}
+          <EditedBadge at={top.editedAt} />
           <small>{ANGLE_NAMES[top.angle]}</small>
         </span>
       </p>
