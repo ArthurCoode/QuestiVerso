@@ -6,6 +6,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,6 +29,8 @@ import jakarta.persistence.criteria.Predicate;
 class QuestService {
 
 	private static final int PAGE_SIZE = 20;
+
+	private static final int MAX_SEARCH = 100;
 
 	private final QuestRepository quests;
 
@@ -88,9 +91,9 @@ class QuestService {
 	}
 
 	@Transactional(readOnly = true)
-	QuestPageResponse list(String areaSlug, QuestType type, UUID cursor) {
+	QuestPageResponse list(String areaSlug, QuestType type, UUID cursor, String search) {
 		Area area = areaSlug == null ? null : findAreas("area", Set.of(areaSlug)).iterator().next();
-		List<Quest> found = quests.findBy(visible(area, type, cursor),
+		List<Quest> found = quests.findBy(visible(area, type, cursor, termOf(search)),
 				query -> query.sortBy(Sort.by(Sort.Direction.DESC, "id")).limit(PAGE_SIZE + 1).all());
 
 		boolean hasMore = found.size() > PAGE_SIZE;
@@ -112,7 +115,18 @@ class QuestService {
 		return found;
 	}
 
-	private static Specification<Quest> visible(Area area, QuestType type, UUID cursor) {
+	private static String termOf(String search) {
+		if (search == null || search.isBlank()) {
+			return null;
+		}
+		String term = search.strip().toLowerCase(Locale.ROOT);
+		if (term.length() > MAX_SEARCH) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "q", "Use no máximo " + MAX_SEARCH + " caracteres");
+		}
+		return "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+	}
+
+	private static Specification<Quest> visible(Area area, QuestType type, UUID cursor, String pattern) {
 		return (quest, query, criteria) -> {
 			List<Predicate> conditions = new ArrayList<>();
 			conditions.add(criteria.isNull(quest.get("hiddenAt")));
@@ -122,6 +136,9 @@ class QuestService {
 			}
 			if (type != null) {
 				conditions.add(criteria.equal(quest.get("type"), type));
+			}
+			if (pattern != null) {
+				conditions.add(criteria.like(criteria.lower(quest.get("title")), pattern, '\\'));
 			}
 			if (cursor != null) {
 				conditions.add(criteria.lessThan(quest.<UUID>get("id"), cursor));
