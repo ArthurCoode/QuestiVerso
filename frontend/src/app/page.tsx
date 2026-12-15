@@ -1,43 +1,29 @@
 import Link from "next/link";
-import { QuestFilters } from "@/components/quest-filters";
-import { QuestList } from "@/components/quest-list";
-import { getAreas, getQuests } from "@/lib/api-server";
-import { oneOf } from "@/lib/params";
-import { QUEST_TYPES } from "@/lib/types";
-import styles from "./page.module.css";
+import button from "@/components/button.module.css";
+import { QuestFeed } from "@/components/quest-feed";
+import { Stage } from "@/components/stage";
+import { getCurrentUser, getQuestDeck, getQuests } from "@/lib/api-server";
 
-export default async function HomePage({ searchParams }: PageProps<"/">) {
-  const params = await searchParams;
-  const areas = await getAreas();
-  const area = oneOf(areas.map((option) => option.slug), params.area);
-  const type = oneOf(QUEST_TYPES, params.tipo);
-  const firstPage = await getQuests({ area, type });
-  const query = new URLSearchParams({ ...(area && { area }), ...(type && { type }) }).toString();
+export default async function HomePage() {
+  const [firstPage, user] = await Promise.all([getQuests(), getCurrentUser()]);
+  const first = firstPage.items[0];
+
+  if (!first) {
+    return (
+      <Stage art="how_why" title="Nenhuma quest por aqui ainda" lead="Toda conversa boa começa com uma pergunta. A primeira pode ser a sua.">
+        <Link href="/nova" className={`${button.button} ${button.primary}`}>
+          Criar a primeira quest
+        </Link>
+      </Stage>
+    );
+  }
+
+  const deck = await getQuestDeck(first.id).catch(() => null);
 
   return (
     <>
-      <div className={styles.intro}>
-        <h1>O universo das perguntas</h1>
-        <p>Escolha uma quest e veja até onde você consegue descer.</p>
-      </div>
-      <QuestFilters areas={areas} area={area} type={type} />
-      {firstPage.items.length > 0 ? (
-        <QuestList key={`${query}:${firstPage.items[0]?.id}`} firstPage={firstPage} query={query} />
-      ) : (
-        <div className={styles.empty}>
-          <p>Nenhuma quest por aqui ainda.</p>
-          <p>
-            <Link href="/nova">Crie a primeira</Link>
-            {query && (
-              <>
-                {" ou "}
-                <Link href="/">veja todas as quests</Link>
-              </>
-            )}
-            .
-          </p>
-        </div>
-      )}
+      <h1 className="visually-hidden">Feed de quests</h1>
+      <QuestFeed key={user?.id ?? "visitante"} firstPage={firstPage} userId={user?.id ?? null} initialDecks={deck ? { [first.id]: deck } : undefined} />
     </>
   );
 }

@@ -3,7 +3,8 @@ import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { toApiError } from "./api-error";
-import type { Area, Contribution, CurrentUser, DepthLevel, Page, Quest, QuestSummary, QuestType } from "./types";
+import { assembleDeck } from "./deck";
+import type { Area, CurrentUser, Deck, Page, Quest, QuestSummary } from "./types";
 
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
 const SESSION_COOKIE = "SESSION";
@@ -53,14 +54,11 @@ export const getAreas = cache(() => read<Area[]>("/api/areas"));
 
 export const getQuest = cache((id: string) => readOrNull<Quest>(`/api/quests/${encodeURIComponent(id)}`));
 
-export function getQuests(filters: { area?: string; type?: QuestType }): Promise<Page<QuestSummary>> {
-  return read(`/api/quests?${questQuery(filters)}`);
+export function getQuests(area?: string): Promise<Page<QuestSummary>> {
+  return read(`/api/quests${area ? `?area=${encodeURIComponent(area)}` : ""}`);
 }
 
-export function getContributions(questId: string, level: DepthLevel): Promise<Page<Contribution>> {
-  return read(`/api/quests/${encodeURIComponent(questId)}/contributions?level=${level}`);
-}
-
-function questQuery(filters: { area?: string; type?: QuestType }): string {
-  return new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== undefined) as [string, string][]).toString();
+export async function getQuestDeck(id: string): Promise<Deck | null> {
+  const quest = await getQuest(id);
+  return quest && assembleDeck(quest, read);
 }

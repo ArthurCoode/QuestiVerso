@@ -2,70 +2,84 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { apiSend } from "@/lib/api-client";
-import { ApiError } from "@/lib/api-error";
 import { loginPath } from "@/lib/params";
-import type { Contribution, Reaction } from "@/lib/types";
+import { toggleReaction, useReaction } from "@/lib/reaction-store";
+import type { Contribution } from "@/lib/types";
+import { Icon } from "./icons";
+import rail from "./rail.module.css";
 import styles from "./think-button.module.css";
 
-type Props = { contribution: Contribution; userId: string | null; returnTo: string };
+type Props = {
+  contribution: Contribution;
+  userId: string | null;
+  returnTo: string;
+  variant: "rail" | "inline";
+  onError?: (message: string) => void;
+};
 
-export function ThinkButton({ contribution, userId, returnTo }: Props) {
-  const [reaction, setReaction] = useState<Reaction>({
-    thinkCount: contribution.thinkCount,
-    reactedByMe: contribution.reactedByMe,
-  });
+export function ThinkButton({ contribution, userId, returnTo, variant, onError }: Props) {
+  const reaction = useReaction(contribution);
   const [pending, setPending] = useState(false);
+  const [pops, setPops] = useState(0);
   const [error, setError] = useState<string>();
 
-  const count = <span className={styles.count}>{reaction.thinkCount}</span>;
+  const look = variant === "rail" ? rail : styles;
+  const content = (label: string) => (
+    <>
+      <span className="visually-hidden">{label}</span>
+      <span key={pops} className={look.bubble} data-pop={pops > 0 && reaction.reactedByMe ? "" : undefined}>
+        <Icon name="think" />
+      </span>
+      <span className={look.count}>{reaction.thinkCount}</span>
+    </>
+  );
 
   if (userId === contribution.author.id) {
     return (
-      <p className={styles.static}>
-        Fez pensar {count}
-      </p>
+      <span className={look.action} data-static="" title="Sua resposta. Você não reage a ela.">
+        {content("Fez pensar")}
+      </span>
     );
   }
 
   if (userId === null) {
     return (
-      <Link href={loginPath(returnTo)} className={styles.think} title="Entre para reagir">
-        Me fez pensar {count}
+      <Link href={loginPath(returnTo)} className={look.action} title="Entre para reagir">
+        {content("Me fez pensar")}
       </Link>
     );
   }
 
   async function toggle() {
-    const previous = reaction;
-    const reacting = !previous.reactedByMe;
     setPending(true);
     setError(undefined);
-    setReaction({ thinkCount: previous.thinkCount + (reacting ? 1 : -1), reactedByMe: reacting });
-    try {
-      setReaction(await apiSend<Reaction>(reacting ? "PUT" : "DELETE", `/api/contributions/${contribution.id}/reaction`));
-    } catch (cause) {
-      setReaction(previous);
-      setError(cause instanceof ApiError ? cause.message : "Não foi possível reagir.");
-    } finally {
-      setPending(false);
+    if (!reaction.reactedByMe) {
+      setPops((count) => count + 1);
+    }
+    const failure = await toggleReaction(contribution);
+    setPending(false);
+    if (failure) {
+      setError(failure);
+      onError?.(failure);
     }
   }
 
   return (
-    <div className={styles.wrapper}>
+    <span className={styles.wrapper}>
       <button
         type="button"
-        className={styles.think}
+        className={look.action}
         aria-pressed={reaction.reactedByMe}
         aria-disabled={pending}
         onClick={pending ? undefined : toggle}
       >
-        Me fez pensar {count}
+        {content("Me fez pensar")}
       </button>
-      <span role="status" className={styles.error}>
-        {error}
-      </span>
-    </div>
+      {!onError && (
+        <span role="status" className={styles.error}>
+          {error}
+        </span>
+      )}
+    </span>
   );
 }

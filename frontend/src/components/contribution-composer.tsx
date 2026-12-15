@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { ANGLES, DEPTH_LEVELS, type Contribution, type DepthLevel } from "@/lib/types";
@@ -15,11 +14,15 @@ const MAX_SOURCES = 10;
 
 type SourceDraft = { key: number; url: string; title: string };
 
-export function ContributionComposer({ questId, level }: { questId: string; level: DepthLevel }) {
-  const router = useRouter();
+type Props = {
+  questId: string;
+  level: DepthLevel;
+  onCancel: () => void;
+  onPublished: (level: DepthLevel) => void;
+};
+
+export function ContributionComposer({ questId, level, onCancel, onPublished }: Props) {
   const nextKey = useRef(1);
-  const [open, setOpen] = useState(false);
-  const [publishedLevel, setPublishedLevel] = useState<DepthLevel>();
   const [chosenLevel, setChosenLevel] = useState(level);
   const [body, setBody] = useState("");
   const [preview, setPreview] = useState(false);
@@ -35,64 +38,40 @@ export function ContributionComposer({ questId, level }: { questId: string; leve
       body,
       sources: visibleSources.map(({ url, title }) => ({ url, title })),
     });
-    setBody("");
-    setSources([]);
-    setPreview(false);
-    setOpen(false);
-    setPublishedLevel(chosenLevel);
-    if (chosenLevel === level) {
-      router.refresh();
-    } else {
-      router.push(`/quest/${questId}?nivel=${chosenLevel}`, { scroll: false });
-    }
+    onPublished(chosenLevel);
   });
 
   function changeSource(key: number, change: Partial<SourceDraft>) {
     setSources(visibleSources.map((source) => (source.key === key ? { ...source, ...change } : source)));
   }
 
-  function openForm() {
-    setChosenLevel(level);
-    setPublishedLevel(undefined);
-    setOpen(true);
-  }
-
-  if (!open) {
-    return (
-      <div className={form.actions}>
-        <button type="button" className={`${button.button} ${button.primary}`} onClick={openForm}>
-          Responder
-        </button>
-        <p role="status">{publishedLevel === level && "Resposta publicada."}</p>
-      </div>
-    );
-  }
-
   return (
     <form ref={formRef} className={form.form} onSubmit={onSubmit} noValidate aria-label="Nova resposta">
-      <Field label="Nível" hint={LEVELS[chosenLevel].description} error={fields.depthLevel}>
-        {(control) => (
-          <select {...control} value={chosenLevel} onChange={(event) => setChosenLevel(event.target.value as DepthLevel)}>
-            {DEPTH_LEVELS.map((option) => (
-              <option key={option} value={option}>
-                {LEVELS[option].name}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
+      <div className={form.pair}>
+        <Field label="Nível" hint={LEVELS[chosenLevel].description} error={fields.depthLevel}>
+          {(control) => (
+            <select {...control} value={chosenLevel} onChange={(event) => setChosenLevel(event.target.value as DepthLevel)}>
+              {DEPTH_LEVELS.map((option) => (
+                <option key={option} value={option}>
+                  {LEVELS[option].name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
 
-      <Field label="Ângulo" error={fields.angle}>
-        {(control) => (
-          <select {...control} name="angle" defaultValue="physics">
-            {ANGLES.map((angle) => (
-              <option key={angle} value={angle}>
-                {ANGLE_NAMES[angle]}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
+        <Field label="Ângulo" error={fields.angle}>
+          {(control) => (
+            <select {...control} name="angle" defaultValue="physics">
+              {ANGLES.map((angle) => (
+                <option key={angle} value={angle}>
+                  {ANGLE_NAMES[angle]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </div>
 
       <Field
         label="Sua resposta"
@@ -102,7 +81,7 @@ export function ContributionComposer({ questId, level }: { questId: string; leve
         {(control) => (
           <textarea
             {...control}
-            rows={8}
+            rows={7}
             maxLength={20000}
             value={body}
             autoFocus
@@ -176,7 +155,7 @@ export function ContributionComposer({ questId, level }: { questId: string; leve
         <button type="button" className={`${button.button} ${button.quiet}`} aria-pressed={preview} onClick={() => setPreview(!preview)}>
           {preview ? "Fechar prévia" : "Ver prévia"}
         </button>
-        <button type="button" className={`${button.button} ${button.plain}`} onClick={() => setOpen(false)} disabled={pending}>
+        <button type="button" className={`${button.button} ${button.plain}`} onClick={onCancel} disabled={pending}>
           Cancelar
         </button>
       </div>
