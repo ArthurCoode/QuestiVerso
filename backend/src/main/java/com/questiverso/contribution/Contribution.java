@@ -3,6 +3,7 @@ package com.questiverso.contribution;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.hibernate.annotations.UuidGenerator;
@@ -52,14 +53,18 @@ public class Contribution {
 	@Column(nullable = false, insertable = false, updatable = false)
 	private int thinkCount;
 
-	@OneToMany(mappedBy = "contribution", cascade = CascadeType.PERSIST)
+	@OneToMany(mappedBy = "contribution", cascade = CascadeType.PERSIST, orphanRemoval = true)
 	@OrderBy("id")
 	private List<Source> sources = new ArrayList<>();
 
 	@Column(nullable = false, updatable = false)
 	private Instant createdAt;
 
+	private Instant editedAt;
+
 	private Instant hiddenAt;
+
+	private Instant deletedAt;
 
 	protected Contribution() {
 	}
@@ -76,6 +81,23 @@ public class Contribution {
 
 	public void addSource(String url, String title) {
 		sources.add(new Source(this, url, title));
+	}
+
+	boolean edit(Angle angle, String body, List<Source.Draft> drafts, Instant now) {
+		boolean changed = this.angle != angle || !Objects.equals(this.body, body)
+				|| !sources.stream().map(Source::toDraft).toList().equals(drafts);
+		if (changed) {
+			this.angle = angle;
+			this.body = body;
+			this.sources.clear();
+			drafts.forEach(draft -> addSource(draft.url(), draft.title()));
+			this.editedAt = now;
+		}
+		return changed;
+	}
+
+	void delete(Instant now) {
+		this.deletedAt = now;
 	}
 
 	public boolean isWrittenBy(UUID userId) {
@@ -112,6 +134,10 @@ public class Contribution {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public Instant getEditedAt() {
+		return editedAt;
 	}
 
 }

@@ -8,7 +8,7 @@ import com.questiverso.quest.DepthLevel;
 import com.questiverso.user.AuthorResponse;
 
 record ContributionResponse(UUID id, DepthLevel depthLevel, Angle angle, String body, List<SourceResponse> sources,
-		AuthorResponse author, int thinkCount, boolean reactedByMe, Instant createdAt) {
+		AuthorResponse author, int thinkCount, boolean reactedByMe, Instant createdAt, Instant editedAt) {
 
 	static ContributionResponse from(Contribution contribution, boolean reactedByMe) {
 		return new ContributionResponse(contribution.getId(), contribution.getDepthLevel(), contribution.getAngle(),
@@ -18,7 +18,7 @@ record ContributionResponse(UUID id, DepthLevel depthLevel, Angle angle, String 
 					.map(source -> new SourceResponse(source.getUrl(), source.getTitle()))
 					.toList(),
 				AuthorResponse.from(contribution.getAuthor()), contribution.getThinkCount(), reactedByMe,
-				contribution.getCreatedAt());
+				contribution.getCreatedAt(), contribution.getEditedAt());
 	}
 
 	record SourceResponse(String url, String title) {

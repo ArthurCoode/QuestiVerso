@@ -1,6 +1,7 @@
 package com.questiverso.contribution;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +15,7 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
 import com.questiverso.quest.DepthLevel;
@@ -61,9 +63,25 @@ class ContributionService {
 		}
 
 		Contribution contribution = new Contribution(quest, author, request.depthLevel(), request.angle(),
-				request.body(), clock.instant().truncatedTo(ChronoUnit.MICROS));
+				request.body(), now());
 		request.sources().forEach(source -> contribution.addSource(source.url(), source.title()));
 		return ContributionResponse.from(contributions.save(contribution), false);
+	}
+
+	@Transactional
+	ContributionResponse edit(UUID userId, UUID id, UpdateContributionRequest request) {
+		Contribution contribution = findOwn(userId, id, "Só quem escreveu a resposta pode editá-la");
+		if (contribution.getDepthLevel().isSourceRequired() && request.sources().isEmpty()) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "sources",
+					"Este nível exige pelo menos uma fonte");
+		}
+		contribution.edit(request.angle(), request.body(), request.sourceDrafts(), now());
+		return ContributionResponse.from(contribution, false);
+	}
+
+	@Transactional
+	void delete(UUID userId, UUID id) {
+		findOwn(userId, id, "Só quem escreveu a resposta pode apagá-la").delete(now());
 	}
 
 	@Transactional(readOnly = true)
@@ -83,8 +101,21 @@ class ContributionService {
 				hasMore ? ContributionCursor.after(page.getLast()) : null);
 	}
 
+	private Contribution findOwn(UUID userId, UUID id, String refusal) {
+		Contribution contribution = contributions.findVisible(id)
+			.orElseThrow(() -> new NotFoundException("Resposta não encontrada"));
+		if (!contribution.isWrittenBy(userId)) {
+			throw new ForbiddenException(refusal);
+		}
+		return contribution;
+	}
+
+	private Instant now() {
+		return clock.instant().truncatedTo(ChronoUnit.MICROS);
+	}
+
 	private Quest findQuest(UUID id) {
-		return quests.findByIdAndHiddenAtIsNull(id)
+		return quests.findVisible(id)
 			.orElseThrow(() -> new NotFoundException("Quest não encontrada"));
 	}
 
@@ -94,6 +125,7 @@ class ContributionService {
 			conditions.add(criteria.equal(contribution.get("quest"), quest));
 			conditions.add(criteria.equal(contribution.get("depthLevel"), level));
 			conditions.add(criteria.isNull(contribution.get("hiddenAt")));
+			conditions.add(criteria.isNull(contribution.get("deletedAt")));
 			if (cursor != null) {
 				conditions.add(criteria.or(
 						criteria.lessThan(contribution.<Integer>get("thinkCount"), cursor.thinkCount()),

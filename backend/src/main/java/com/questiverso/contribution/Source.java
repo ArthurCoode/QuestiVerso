@@ -49,4 +49,11 @@ public class Source {
 		return title;
 	}
 
+	Draft toDraft() {
+		return new Draft(url, title);
+	}
+
+	record Draft(String url, String title) {
+	}
+
 }

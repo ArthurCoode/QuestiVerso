@@ -2,10 +2,10 @@ package com.questiverso.contribution;
 
 import java.util.UUID;
 
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.NotFoundException;
 
 @Service
@@ -24,7 +24,7 @@ class ReactionService {
 	ReactionResponse add(UUID userId, UUID contributionId) {
 		Contribution contribution = findVisible(contributionId);
 		if (contribution.isWrittenBy(userId)) {
-			throw new AccessDeniedException("Authors cannot react to their own contribution");
+			throw new ForbiddenException("Você não pode reagir à sua própria resposta");
 		}
 		int difference = reactions.add(userId, contributionId) ? 1 : 0;
 		return new ReactionResponse(reactions.changeCount(contributionId, difference), true);
