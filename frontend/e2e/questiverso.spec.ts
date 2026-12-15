@@ -64,7 +64,8 @@ test("people go down through the levels, answer and react", async ({ page, brows
   const first = sheet.getByRole("article", { name: "Resposta de Autora" });
   await expect(first.locator(".katex")).toBeVisible();
   await expect(first).toContainText("<b>sem html</b>");
-  await expect(first.getByRole("button")).toHaveCount(0);
+  await expect(first.getByRole("button")).toHaveCount(1);
+  await expect(first.getByRole("button", { name: "Opções da resposta" })).toBeVisible();
   await expect(sheet.getByRole("button", { name: /^Superfície/ })).toContainText("1");
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
