@@ -1,0 +1,152 @@
+.explore {
+  min-height: 100%;
+}
+
+.areas {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.8rem 0.7rem;
+  overflow-x: auto;
+  background: var(--ground);
+  scrollbar-width: none;
+}
+
+.areas::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: var(--pill);
+  background: var(--chip);
+  font: 500 0.9rem var(--font-title);
+  text-decoration: none;
+  transition:
+    background-color 180ms,
+    color 180ms;
+}
+
+.chip:hover {
+  background: var(--chip-hover);
+}
+
+.chip[aria-current="page"] {
+  background: var(--chalk);
+  color: var(--raised);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.tile:focus-visible {
+  outline-offset: -3px;
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: transform 500ms var(--ease);
+}
+
+.tile:hover .art {
+  transform: scale(1.05);
+}
+
+.caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 0.3rem;
+  padding: 3rem 0.8rem 0.8rem;
+  background: linear-gradient(to top, #1b2725 35%, #1b272500);
+}
+
+.caption small {
+  color: var(--amber);
+  font: 500 0.78rem var(--font-title);
+}
+
+.caption small[data-type="counterfactual"] {
+  color: var(--blue);
+}
+
+.title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  font: 500 1.02rem/1.15 var(--font-title);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 4rem 1.5rem;
+  color: var(--chalk-soft);
+  text-align: center;
+}
+
+.more {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1.5rem 1rem 2.5rem;
+}
+
+.more p {
+  color: var(--danger);
+}
+
+.more p:empty {
+  display: none;
+}
+
+@media (min-width: 40rem) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 56rem) {
+  .areas {
+    padding: 1.2rem;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    padding: 0 1.2rem;
+    gap: 0.6rem;
+  }
+
+  .tile {
+    border-radius: 0.9rem;
+  }
+
+  .title {
+    font-size: 1.2rem;
+  }
+}
