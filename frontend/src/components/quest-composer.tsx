@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { forgetDeck } from "@/lib/deck-store";
+import { forgetLinks } from "@/lib/links-store";
+import { jump, type Step } from "@/lib/trail";
 import { QUEST_TYPES, type Area, type Quest, type QuestType } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
 import { TYPES } from "@/lib/vocabulary";
@@ -16,7 +18,9 @@ import { QuestArt } from "./quest-art";
 const MAX_AREAS = 3;
 const MAX_TITLE = 200;
 
-export function QuestComposer({ areas, editing }: { areas: Area[]; editing?: Quest }) {
+type Props = { areas: Area[]; editing?: Quest; origin?: Step };
+
+export function QuestComposer({ areas, editing, origin }: Props) {
   const router = useRouter();
   const [title, setTitle] = useState(editing?.title ?? "");
   const [type, setType] = useState<QuestType>(editing?.type ?? "how_why");
@@ -29,6 +33,15 @@ export function QuestComposer({ areas, editing }: { areas: Area[]; editing?: Que
       ? await apiSend<Quest>("PUT", `/api/quests/${editing.id}`, content)
       : await apiSend<Quest>("POST", "/api/quests", content);
     forgetDeck(quest.id);
+    if (origin && !editing) {
+      await apiSend("POST", `/api/quests/${origin.id}/links`, { to: quest.id, relation: "leads_to" }).then(
+        () => {
+          forgetLinks([origin.id]);
+          jump(origin, { id: quest.id, title: quest.title });
+        },
+        () => undefined,
+      );
+    }
     router.push(`/quest/${quest.id}`);
   });
 
@@ -44,6 +57,11 @@ export function QuestComposer({ areas, editing }: { areas: Area[]; editing?: Que
       <QuestArt type={type} animate className={styles.art} />
 
       <div className={styles.question}>
+        {origin && (
+          <p className={styles.origin}>
+            Nasce de <strong>{origin.title}</strong>
+          </p>
+        )}
         <label htmlFor="pergunta" className="visually-hidden">
           Pergunta
         </label>

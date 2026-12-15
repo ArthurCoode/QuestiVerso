@@ -1,6 +1,7 @@
 import { DEPTH_LEVELS, type DepthLevel } from "./types";
 
-export const SLIDES = DEPTH_LEVELS.length + 1;
+export const WORMHOLE_SLIDE = DEPTH_LEVELS.length + 1;
+export const SLIDES = WORMHOLE_SLIDE + 1;
 const PRELOAD_DISTANCE = 3;
 
 export function snapIndex(offset: number, size: number, count: number): number {

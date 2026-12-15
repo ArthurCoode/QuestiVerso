@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import { loadDeck, useDeck, type DeckState } from "@/lib/deck-store";
-import { SLIDES, levelAt, snapIndex, totalAnswers } from "@/lib/feed";
+import { SLIDES, WORMHOLE_SLIDE, levelAt, snapIndex, totalAnswers } from "@/lib/feed";
 import { hostOf } from "@/lib/format";
+import { useTrail } from "@/lib/trail";
 import { DEPTH_LEVELS, type Deck, type DepthLevel, type QuestSummary } from "@/lib/types";
 import { ANGLE_NAMES, LEVELS, TYPES } from "@/lib/vocabulary";
 import { ActionMenu } from "./action-menu";
@@ -16,6 +18,7 @@ import { QuestArt } from "./quest-art";
 import rail from "./rail.module.css";
 import { RichText } from "./rich-text";
 import { ThinkButton } from "./think-button";
+import { WormholeSlide } from "./wormhole-slide";
 
 export type OpenAnswers = (level: DepthLevel, compose: boolean) => void;
 
@@ -31,11 +34,12 @@ type Props = {
   onOpenAnswers: OpenAnswers;
   onShare: () => void;
   onDelete: () => void;
+  onOpenWormholes: () => void;
   onError: (message: string) => void;
 };
 
 export function QuestPost(props: Props) {
-  const { quest, load, near, animate, initialDeck, initialSlide = 0, headingLevel, userId, onOpenAnswers, onShare, onDelete, onError } = props;
+  const { quest, load, near, animate, initialDeck, initialSlide = 0, headingLevel, userId, onOpenAnswers, onShare, onDelete, onOpenWormholes, onError } = props;
   const router = useRouter();
   const trackRef = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(initialSlide);
@@ -46,6 +50,9 @@ export function QuestPost(props: Props) {
   const Title = headingLevel === 1 ? "h1" : "h2";
   const titleId = `quest-${quest.id}`;
   const returnTo = `/quest/${quest.id}${level ? `?nivel=${level}` : ""}`;
+  const trail = useTrail();
+  const here = trail.findIndex((step) => step.id === quest.id);
+  const cameFrom = here > 0 ? trail[here - 1] : undefined;
 
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -86,6 +93,16 @@ export function QuestPost(props: Props) {
               {LEVELS[option].name}
             </button>
           ))}
+          <button
+            type="button"
+            className={styles.wormholeStep}
+            aria-label="Buracos de minhoca"
+            data-reached={slide >= WORMHOLE_SLIDE ? "" : undefined}
+            aria-current={slide === WORMHOLE_SLIDE ? "step" : undefined}
+            onClick={() => goTo(WORMHOLE_SLIDE)}
+          >
+            <Icon name="wormhole" />
+          </button>
         </div>
         <div
           ref={trackRef}
@@ -97,6 +114,14 @@ export function QuestPost(props: Props) {
           onScroll={onScroll}
         >
           <section className={`${styles.slide} ${styles.cover}`} aria-label="Capa" inert={slide !== 0}>
+            {cameFrom && (
+              <p className={styles.from}>
+                <Icon name="wormhole" />
+                <span>
+                  Veio de <Link href={`/quest/${cameFrom.id}`}>{cameFrom.title}</Link>
+                </span>
+              </p>
+            )}
             <div className={styles.who}>
               <Avatar name={quest.author.displayName} />
               <span>
@@ -141,6 +166,13 @@ export function QuestPost(props: Props) {
               onOpenAnswers={onOpenAnswers}
             />
           ))}
+          <WormholeSlide
+            quest={quest}
+            load={load && slide >= WORMHOLE_SLIDE - 1}
+            hidden={slide !== WORMHOLE_SLIDE}
+            userId={userId}
+            onOpen={onOpenWormholes}
+          />
         </div>
       </div>
       <div className={rail.rail}>

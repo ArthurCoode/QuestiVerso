@@ -1,4 +1,4 @@
-import type { Angle, DepthLevel, QuestType } from "./types";
+import type { Angle, DepthLevel, QuestType, Relation } from "./types";
 
 export const LEVELS: Record<DepthLevel, { name: string; to: string; in: string; description: string; sourceRequired: boolean }> = {
   surface: { name: "Superfície", to: "à Superfície", in: "na Superfície", description: "Para qualquer pessoa, com analogias.", sourceRequired: false },
@@ -15,6 +15,12 @@ export const TYPES: Record<QuestType, { name: string; example: string }> = {
   what_breaks: { name: "O que quebraria", example: "E se a luz andasse a 100 km/h?" },
   steelman: { name: "Defenda a teoria errada", example: "Qual é o melhor argumento a favor do éter?" },
   frontier: { name: "Fronteira", example: "Por que existe mais matéria que antimatéria?" },
+};
+
+export const RELATION_NAMES: Record<Relation, { name: string; incoming: string; hint: string }> = {
+  leads_to: { name: "Leva a", incoming: "Vem de", hint: "Uma pergunta que esta faz surgir" },
+  related: { name: "Relacionada", incoming: "Relacionada", hint: "O mesmo assunto visto de outro lado" },
+  prerequisite: { name: "Antes, entenda", incoming: "Ajuda a entender", hint: "Uma pergunta que ajuda a entender esta" },
 };
 
 export const ANGLE_NAMES: Record<Angle, string> = {

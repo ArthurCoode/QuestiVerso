@@ -185,6 +185,16 @@
   box-shadow: inset 0 0 0 1px var(--danger);
 }
 
+.origin {
+  color: var(--chalk-soft);
+  font: 500 0.9rem var(--font-title);
+}
+
+.origin strong {
+  color: var(--amber);
+  font-weight: 500;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

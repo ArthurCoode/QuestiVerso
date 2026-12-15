@@ -53,4 +53,18 @@ export type Page<T> = { items: T[]; nextCursor: string | null };
 
 export type Deck = { quest: Quest; top: Record<DepthLevel, Contribution | null> };
 
+export const RELATIONS = ["leads_to", "related", "prerequisite"] as const;
+export type Relation = (typeof RELATIONS)[number];
+
+export type QuestRef = { id: string; title: string; type: QuestType };
+
+export type QuestLink = { quest: QuestRef; relation: Relation; createdBy: Author; createdAt: string; removable: boolean };
+
+export type Links = { outgoing: QuestLink[]; incoming: QuestLink[] };
+
+export type QuestMap = {
+  nodes: (QuestRef & { distance: number })[];
+  edges: { from: string; to: string; relation: Relation }[];
+};
+
 export type Reaction ={ thinkCount: number; reactedByMe: boolean };
