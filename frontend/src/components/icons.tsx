@@ -1,0 +1,54 @@
+import type { SVGProps } from "react";
+
+const PATHS = {
+  home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
+  explore: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  person: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20c1-4 4-6 7.5-6s6.5 2 7.5 6" />
+    </>
+  ),
+  think: <path d="M9 18h6M10 21h4M8.5 15C6.7 13.7 5.5 11.8 5.5 9.5a6.5 6.5 0 0 1 13 0c0 2.3-1.2 4.2-3 5.5z" />,
+  chat: <path d="M4 5h16v11h-9l-5 4v-4H4z" />,
+  share: (
+    <>
+      <path d="M20 4L3 11l7 3 3 7z" />
+      <path d="M20 4L10 14" />
+    </>
+  ),
+  right: <path d="M5 12h14M13 6l6 6-6 6" />,
+  link: <path d="M10 14l9-9M13 5h6v6M19 14v5H5V5h5" />,
+  up: <path d="M6 15l6-6 6 6" />,
+  down: <path d="M6 9l6 6 6-6" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+};
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="24"
+      height="24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      {...props}
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}

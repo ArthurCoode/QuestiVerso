@@ -49,4 +49,6 @@ export type Contribution = {
 
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
-export type Reaction = { thinkCount: number; reactedByMe: boolean };
+export type Deck = { quest: Quest; top: Record<DepthLevel, Contribution | null> };
+
+export type Reaction ={ thinkCount: number; reactedByMe: boolean };

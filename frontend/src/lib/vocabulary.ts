@@ -1,10 +1,10 @@
 import type { Angle, DepthLevel, QuestType } from "./types";
 
-export const LEVELS: Record<DepthLevel, { name: string; description: string; sourceRequired: boolean }> = {
-  surface: { name: "Superfície", description: "Para qualquer pessoa, com analogias.", sourceRequired: false },
-  orbit: { name: "Órbita", description: "Os conceitos corretos, sem exigir formação.", sourceRequired: false },
-  deep_dive: { name: "Mergulho", description: "Para quem estuda a área. Pede fontes.", sourceRequired: true },
-  abyss: { name: "Abismo", description: "Para especialistas. Pede fontes.", sourceRequired: true },
+export const LEVELS: Record<DepthLevel, { name: string; to: string; in: string; description: string; sourceRequired: boolean }> = {
+  surface: { name: "Superfície", to: "à Superfície", in: "na Superfície", description: "Para qualquer pessoa, com analogias.", sourceRequired: false },
+  orbit: { name: "Órbita", to: "à Órbita", in: "na Órbita", description: "Os conceitos corretos, sem exigir formação.", sourceRequired: false },
+  deep_dive: { name: "Mergulho", to: "ao Mergulho", in: "no Mergulho", description: "Para quem estuda a área. Pede fontes.", sourceRequired: true },
+  abyss: { name: "Abismo", to: "ao Abismo", in: "no Abismo", description: "Para especialistas. Pede fontes.", sourceRequired: true },
 };
 
 export const TYPES: Record<QuestType, { name: string; example: string }> = {

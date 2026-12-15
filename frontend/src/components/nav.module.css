@@ -1,0 +1,129 @@
+.nav {
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid #1d2826;
+  background: var(--ground);
+}
+
+.brand {
+  display: none;
+}
+
+.item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.1rem;
+  min-height: 3.25rem;
+  color: var(--chalk-soft);
+  font-size: 0.72rem;
+  text-decoration: none;
+  transition: color 160ms;
+}
+
+.item svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.item[aria-current="page"] {
+  color: var(--chalk);
+}
+
+.item[aria-current="page"] svg {
+  stroke-width: 2.5;
+}
+
+.create svg {
+  width: 2.9rem;
+  height: 2rem;
+  padding: 0.3rem;
+  border-radius: 0.65rem;
+  background: var(--amber);
+  color: var(--on-amber);
+  stroke-width: 2.4;
+  transition: transform 160ms var(--ease);
+}
+
+.create:active svg {
+  transform: scale(0.92);
+}
+
+.create span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 56rem) {
+  .nav {
+    order: -1;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.3rem;
+    padding: 1.5rem 1rem;
+    border-top: 0;
+    border-right: 1px solid #1d2826;
+  }
+
+  .brand {
+    display: block;
+    padding: 0 0.8rem 1.4rem;
+    font: 400 1.5rem var(--font-title);
+    letter-spacing: -0.03em;
+    text-decoration: none;
+  }
+
+  .brand strong {
+    color: var(--amber);
+    font-weight: 700;
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0 0.8rem;
+    border-radius: 0.8rem;
+    font: 500 1.05rem var(--font-title);
+  }
+
+  .item:hover {
+    background: #182220;
+    color: var(--chalk);
+  }
+
+  .create,
+  .create:hover {
+    margin-block: 0.8rem;
+    background: var(--amber);
+    color: var(--on-amber);
+  }
+
+  .create:hover {
+    background: var(--amber-bright);
+  }
+
+  .create svg {
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    background: none;
+  }
+
+  .create span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+}

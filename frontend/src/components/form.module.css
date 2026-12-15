@@ -1,11 +1,13 @@
 .form {
   display: grid;
-  gap: 1.75rem;
-  max-width: 44rem;
+  gap: 1.5rem;
+  min-width: 0;
 }
 
-.narrow {
-  max-width: 26rem;
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 1.5rem 1rem;
 }
 
 .field {
@@ -41,8 +43,8 @@
   width: 100%;
   min-height: 2.9rem;
   padding: 0.65rem 0.85rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border: 1px solid #3a4a46;
+  border-radius: 0.6rem;
   background: var(--field);
   color: var(--chalk);
   transition: border-color 160ms;
@@ -101,6 +103,10 @@
   cursor: not-allowed;
 }
 
+.group:has(.source) {
+  container-type: inline-size;
+}
+
 .source {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
@@ -122,7 +128,7 @@
 .preview {
   padding: 1rem 1.15rem;
   border: 1px dashed var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: 0.6rem;
 }
 
 .footnote {
@@ -133,7 +139,7 @@
   color: var(--amber);
 }
 
-@media (max-width: 44rem) {
+@container (max-width: 30rem) {
   .source {
     grid-template-columns: minmax(0, 1fr);
     padding-bottom: 1rem;

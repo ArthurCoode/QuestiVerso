@@ -3,7 +3,7 @@ import { Inter, Space_Grotesk } from "next/font/google";
 import { Suspense, type ReactNode } from "react";
 import "katex/dist/katex.min.css";
 import "./globals.css";
-import { Header } from "@/components/header";
+import { Nav } from "@/components/nav";
 import { getCurrentUser } from "@/lib/api-server";
 
 const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk" });
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: "Grandes perguntas respondidas em quatro níveis de profundidade, da Superfície ao Abismo.",
 };
 
-export const viewport: Viewport = { themeColor: "#16201e" };
+export const viewport: Viewport = { themeColor: "#0c1211", viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
@@ -24,10 +24,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <a href="#conteudo" className="skip-link">
           Ir para o conteúdo
         </a>
-        <Suspense>
-          <Header user={user} />
-        </Suspense>
-        <main id="conteudo">{children}</main>
+        <div className="app">
+          <main id="conteudo" className="view" tabIndex={-1}>
+            {children}
+          </main>
+          <Suspense>
+            <Nav signedIn={user !== null} />
+          </Suspense>
+        </div>
       </body>
     </html>
   );
