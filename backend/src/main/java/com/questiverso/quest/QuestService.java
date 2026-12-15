@@ -1,6 +1,7 @@
 package com.questiverso.quest;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -15,6 +16,7 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
 import com.questiverso.user.User;
@@ -47,15 +49,42 @@ class QuestService {
 		User author = users.findById(authorId)
 			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
 		Quest quest = new Quest(author, request.title(), request.context(), request.type(),
-				findAreas("areas", request.areas()), clock.instant().truncatedTo(ChronoUnit.MICROS));
+				findAreas("areas", request.areas()), now());
 		return QuestResponse.from(quests.save(quest), List.of());
 	}
 
 	@Transactional(readOnly = true)
 	QuestResponse get(UUID id) {
-		return quests.findByIdAndHiddenAtIsNull(id)
-			.map(quest -> QuestResponse.from(quest, quests.countContributionsByLevel(id)))
-			.orElseThrow(() -> new NotFoundException("Quest não encontrada"));
+		Quest quest = findVisible(id);
+		return QuestResponse.from(quest, quests.countContributionsByLevel(id));
+	}
+
+	@Transactional
+	QuestResponse edit(UUID userId, UUID id, CreateQuestRequest request) {
+		Quest quest = findOwn(userId, id, "Só quem criou a quest pode editá-la");
+		quest.edit(request.title(), request.context(), request.type(), findAreas("areas", request.areas()), now());
+		return QuestResponse.from(quest, quests.countContributionsByLevel(id));
+	}
+
+	@Transactional
+	void delete(UUID userId, UUID id) {
+		findOwn(userId, id, "Só quem criou a quest pode apagá-la").delete(now());
+	}
+
+	private Quest findVisible(UUID id) {
+		return quests.findVisible(id).orElseThrow(() -> new NotFoundException("Quest não encontrada"));
+	}
+
+	private Quest findOwn(UUID userId, UUID id, String refusal) {
+		Quest quest = findVisible(id);
+		if (!quest.isWrittenBy(userId)) {
+			throw new ForbiddenException(refusal);
+		}
+		return quest;
+	}
+
+	private Instant now() {
+		return clock.instant().truncatedTo(ChronoUnit.MICROS);
 	}
 
 	@Transactional(readOnly = true)
@@ -87,6 +116,7 @@ class QuestService {
 		return (quest, query, criteria) -> {
 			List<Predicate> conditions = new ArrayList<>();
 			conditions.add(criteria.isNull(quest.get("hiddenAt")));
+			conditions.add(criteria.isNull(quest.get("deletedAt")));
 			if (area != null) {
 				conditions.add(criteria.isMember(area, quest.<Set<Area>>get("areas")));
 			}

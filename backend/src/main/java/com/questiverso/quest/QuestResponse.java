@@ -10,7 +10,7 @@ import com.questiverso.quest.QuestRepository.LevelCount;
 import com.questiverso.user.AuthorResponse;
 
 record QuestResponse(UUID id, String title, String context, QuestType type, List<AreaResponse> areas,
-		AuthorResponse author, Map<String, Long> contributionCounts, Instant createdAt) {
+		AuthorResponse author, Map<String, Long> contributionCounts, Instant createdAt, Instant editedAt) {
 
 	static QuestResponse from(Quest quest, List<LevelCount> counts) {
 		Map<String, Long> contributionCounts = new LinkedHashMap<>();
@@ -20,7 +20,7 @@ record QuestResponse(UUID id, String title, String context, QuestType type, List
 		counts.forEach(count -> contributionCounts.put(count.getLevel().value(), count.getTotal()));
 		return new QuestResponse(quest.getId(), quest.getTitle(), quest.getContext(), quest.getType(),
 				AreaResponse.from(quest.getAreas()), AuthorResponse.from(quest.getAuthor()), contributionCounts,
-				quest.getCreatedAt());
+				quest.getCreatedAt(), quest.getEditedAt());
 	}
 
 }

@@ -49,6 +49,11 @@ public class ApiClient {
 			.POST(HttpRequest.BodyPublishers.ofString(json)));
 	}
 
+	public HttpResponse<String> put(String path, String json) {
+		return sendWithCsrf(request(path).header("Content-Type", "application/json")
+			.PUT(HttpRequest.BodyPublishers.ofString(json)));
+	}
+
 	public HttpResponse<String> put(String path) {
 		return sendWithCsrf(request(path).PUT(HttpRequest.BodyPublishers.noBody()));
 	}

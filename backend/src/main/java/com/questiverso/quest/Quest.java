@@ -2,8 +2,10 @@ package com.questiverso.quest;
 
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.hibernate.annotations.UuidGenerator;
 
@@ -50,7 +52,11 @@ public class Quest {
 	@Column(nullable = false, updatable = false)
 	private Instant createdAt;
 
+	private Instant editedAt;
+
 	private Instant hiddenAt;
+
+	private Instant deletedAt;
 
 	protected Quest() {
 	}
@@ -62,6 +68,32 @@ public class Quest {
 		this.type = type;
 		this.areas.addAll(areas);
 		this.createdAt = createdAt;
+	}
+
+	public boolean isWrittenBy(UUID userId) {
+		return author.getId().equals(userId);
+	}
+
+	boolean edit(String title, String context, QuestType type, Set<Area> areas, Instant now) {
+		boolean changed = !Objects.equals(this.title, title) || !Objects.equals(this.context, context)
+				|| this.type != type || !slugsOf(this.areas).equals(slugsOf(areas));
+		if (changed) {
+			this.title = title;
+			this.context = context;
+			this.type = type;
+			this.areas.clear();
+			this.areas.addAll(areas);
+			this.editedAt = now;
+		}
+		return changed;
+	}
+
+	private static Set<String> slugsOf(Set<Area> areas) {
+		return areas.stream().map(Area::getSlug).collect(Collectors.toSet());
+	}
+
+	void delete(Instant now) {
+		this.deletedAt = now;
 	}
 
 	public UUID getId() {
@@ -90,6 +122,10 @@ public class Quest {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public Instant getEditedAt() {
+		return editedAt;
 	}
 
 }
