@@ -14,7 +14,7 @@ test("a visitor is sent to log in and comes back to where they were", async ({ p
   await page.getByRole("link", { name: "Conta" }).click();
   await expect(page.getByText(`@${account.username}`)).toBeVisible();
   await page.getByRole("button", { name: "Sair" }).click();
-  await expect(page.getByRole("link", { name: "Entrar" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Entrar", exact: true })).toBeVisible();
 
   await page.goto("/entrar?voltar=%2Fnova");
   await logIn(page, account, "senha errada");
