@@ -19,7 +19,7 @@ export async function register(page: Page, account: Account, returnTo = "/") {
   await page.getByLabel("E-mail").fill(account.email);
   await page.getByLabel("Senha").fill(PASSWORD);
   await page.getByRole("button", { name: "Criar conta" }).click();
-  await expect(page.getByRole("button", { name: "Sair" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Conta" })).toBeVisible();
 }
 
 export async function logIn(page: Page, account: Account, password = PASSWORD) {
@@ -31,7 +31,10 @@ export async function logIn(page: Page, account: Account, password = PASSWORD) {
 export async function createQuest(page: Page, title: string, context = ""): Promise<string> {
   await page.goto("/nova");
   await page.getByLabel("Pergunta").fill(title);
-  await page.getByLabel("Contexto").fill(context);
+  if (context) {
+    await page.getByRole("button", { name: "+ Adicionar contexto" }).click();
+    await page.getByLabel("Contexto (opcional)").fill(context);
+  }
   await page.getByRole("radio", { name: "Paradoxo" }).check();
   await page.getByRole("checkbox", { name: "Tempo" }).check();
   await page.getByRole("button", { name: "Publicar quest" }).click();
@@ -39,11 +42,33 @@ export async function createQuest(page: Page, title: string, context = ""): Prom
   return new URL(page.url()).pathname;
 }
 
+export function answersSheet(page: Page) {
+  return page.getByRole("dialog", { name: "Respostas" });
+}
+
 export async function answer(page: Page, body: string) {
-  await page.getByRole("button", { name: "Responder", exact: true }).click();
-  await page.getByLabel("Sua resposta").fill(body);
-  await page.getByRole("button", { name: "Publicar resposta" }).click();
-  await expect(page.getByText("Resposta publicada.")).toBeVisible();
+  await page.getByRole("button", { name: "Ver respostas" }).click();
+  const sheet = answersSheet(page);
+  await sheet.getByRole("button", { name: /^Responder (na|no) / }).click();
+  await sheet.getByLabel("Sua resposta").fill(body);
+  await sheet.getByRole("button", { name: "Publicar resposta" }).click();
+  await expect(sheet.getByText("Resposta publicada.")).toBeVisible();
+}
+
+export async function seedQuests(page: Page, marker: string, count: number) {
+  await page.evaluate(
+    async ({ marker, count }) => {
+      const { headerName, token } = await (await fetch("/api/auth/csrf")).json();
+      for (let i = 0; i < count; i++) {
+        await fetch("/api/quests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", [headerName]: token },
+          body: JSON.stringify({ title: `Pergunta ${marker} ${i}`, type: "steelman", areas: ["historia-ciencia"] }),
+        });
+      }
+    },
+    { marker, count },
+  );
 }
 
 export async function expectNoSidewaysScroll(page: Page) {
