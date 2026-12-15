@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
+import { Stage } from "@/components/stage";
 import { getCurrentUser } from "@/lib/api-server";
 import { safeReturnPath } from "@/lib/params";
-import styles from "../form-page.module.css";
 
 export const metadata: Metadata = { title: "Entrar", robots: { index: false } };
 
@@ -13,12 +13,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/entrar">) 
     redirect(returnTo);
   }
   return (
-    <>
-      <div className={styles.heading}>
-        <h1>Entrar</h1>
-        <p>Para criar quests, responder e dizer o que te fez pensar.</p>
-      </div>
+    <Stage art="paradox" title="Entrar" lead="Para criar quests, responder e dizer o que te fez pensar.">
       <LoginForm returnTo={returnTo} />
-    </>
+    </Stage>
   );
 }

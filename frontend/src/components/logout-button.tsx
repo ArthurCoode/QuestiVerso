@@ -19,7 +19,7 @@ export function LogoutButton() {
   }
 
   return (
-    <button type="button" className={`${button.button} ${button.plain}`} onClick={logOut} disabled={state === "leaving"}>
+    <button type="button" className={`${button.button} ${button.quiet} ${button.wide}`} onClick={logOut} disabled={state === "leaving"}>
       {state === "failed" ? "Não saiu. Tentar de novo" : "Sair"}
     </button>
   );

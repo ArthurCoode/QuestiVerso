@@ -30,7 +30,7 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
   });
 
   return (
-    <form ref={formRef} className={`${form.form} ${form.narrow}`} onSubmit={onSubmit} method="post" noValidate>
+    <form ref={formRef} className={form.form} onSubmit={onSubmit} method="post" noValidate>
       <Field label="Nome de exibição" hint="É o nome que aparece nas suas quests." error={fields.displayName}>
         {(control) => <input {...control} name="displayName" maxLength={60} autoComplete="name" />}
       </Field>
@@ -49,8 +49,8 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
         {(control) => <input {...control} name="password" type="password" autoComplete="new-password" />}
       </Field>
       <FormMessage>{message}</FormMessage>
-      <div className={form.actions}>
-        <button type="submit" className={`${button.button} ${button.primary}`} disabled={pending}>
+      <div>
+        <button type="submit" className={`${button.button} ${button.primary} ${button.wide}`} disabled={pending}>
           {pending ? "Criando conta..." : "Criar conta"}
         </button>
       </div>

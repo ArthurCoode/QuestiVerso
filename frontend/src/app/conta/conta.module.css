@@ -1,0 +1,20 @@
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  min-width: 0;
+}
+
+.profile > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font: 500 1.4rem var(--font-title);
+  letter-spacing: -0.02em;
+}
+
+.soft {
+  color: var(--chalk-soft);
+}

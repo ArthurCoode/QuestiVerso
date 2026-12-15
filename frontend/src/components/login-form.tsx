@@ -15,7 +15,7 @@ export function LoginForm({ returnTo }: { returnTo: string }) {
   });
 
   return (
-    <form ref={formRef} className={`${form.form} ${form.narrow}`} onSubmit={onSubmit} method="post" noValidate>
+    <form ref={formRef} className={form.form} onSubmit={onSubmit} method="post" noValidate>
       <Field label="E-mail" error={fields.email}>
         {(control) => <input {...control} name="email" type="email" autoComplete="email" />}
       </Field>
@@ -23,8 +23,8 @@ export function LoginForm({ returnTo }: { returnTo: string }) {
         {(control) => <input {...control} name="password" type="password" autoComplete="current-password" />}
       </Field>
       <FormMessage>{message}</FormMessage>
-      <div className={form.actions}>
-        <button type="submit" className={`${button.button} ${button.primary}`} disabled={pending}>
+      <div>
+        <button type="submit" className={`${button.button} ${button.primary} ${button.wide}`} disabled={pending}>
           {pending ? "Entrando..." : "Entrar"}
         </button>
       </div>
