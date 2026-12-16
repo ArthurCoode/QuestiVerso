@@ -98,6 +98,15 @@
 - **Ninguém segue a si mesmo** (`CHECK` em `follows`) e seguir de novo não dá erro (`ON CONFLICT DO NOTHING`). Deixar de seguir apaga a linha.
 - **Feed "Seguindo"** junta as quests criadas e as respondidas por quem a pessoa segue, pela atividade mais recente de cada quest, ignorando conteúdo escondido ou apagado.
 - **Nome de exibição e bio** são editáveis; o username não muda.
+- **Laboratório nasce ao vivo** (`status = 'live'`, `started_at` preenchido). O status `scheduled` fica reservado para o agendamento.
+- **Uma pessoa tem no máximo um laboratório ao vivo** (índice único parcial `ux_labs_live_host`). Só quem abriu encerra.
+- **Laboratório sem nenhum evento por 60 minutos** é encerrado sozinho (tarefa agendada a cada minuto).
+- **Quem edita o quadro:** pessoas logadas, até 20 por sala. Visitantes e quem passar do limite só assistem. Até 200 conexões por sala.
+- **`lab_events.payload` guarda as mudanças do Yjs** como bytes, na ordem de `seq`. O servidor não interpreta o conteúdo: só numera, grava e repassa.
+- **Limites por laboratório:** 64 KB por mensagem, 20.000 eventos e 16 MB no total; até 40 mudanças por segundo por conexão (acima disso a conexão cai).
+- **"Continuar daqui"** cria um laboratório novo da mesma quest com `forked_from_lab_id` e `forked_at_seq`. O estado do quadro naquele ponto vira o evento 1 da sala nova (até 2 MB).
+- **Laboratório de quest escondida ou apagada** some: a API responde 404 e a conexão ao vivo é recusada.
+- **Cursores e presença** não são gravados: só passam pela conexão.
 - **Regras de menores:** perfil privado por padrão e sem mensagem direta com adultos.
 - **Contador `think_count`** é atualizado na mesma transação que cria a reação.
 
@@ -139,6 +148,7 @@
 | `contributions (author_id, id DESC)` parcial, só visíveis | Respostas de uma pessoa no perfil e no feed "Seguindo" (substitui `ix_contributions_author`) |
 | `follows (follower_id, created_at DESC)` | Lista de quem a pessoa segue e feed "Seguindo" |
 | `labs (created_at)` parcial, só `live` | Laboratórios ao vivo agora |
+| `labs (host_id)` único parcial, só `live` | Uma sala ao vivo por pessoa (`ux_labs_live_host`, V7) |
 | `reports (created_at)` parcial, só pendentes | Fila de moderação |
 | `notifications (user_id, created_at DESC)` parcial, só não lidas | Contador do sininho |
 
