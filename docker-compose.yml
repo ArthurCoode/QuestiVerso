@@ -1,25 +1,29 @@
-name: questiverso
-
 services:
   db:
     image: postgres:18
-    environment:
-      # Só valem na criação do volume. Depois, mudar a senha exige ALTER ROLE no banco.
-      POSTGRES_DB: ${POSTGRES_DB:?defina no .env}
-      POSTGRES_USER: ${POSTGRES_USER:?defina no .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+    container_name: questiverso-db
+    env_file: .env
     ports:
-      # 127.0.0.1 impede o acesso de outras máquinas da rede.
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
-      timeout: 3s
       retries: 10
+
+  api:
+    build: ./backend
+    container_name: questiverso-api
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:
-    # Mesmo volume do contêiner questiverso-db criado manualmente.
-    name: questiverso_pgdata
