@@ -39,7 +39,8 @@ class SecurityConfig {
 				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/areas", "/api/quests", "/api/quests/*",
 						"/api/quests/*/contributions", "/api/quests/*/links", "/api/quests/*/map", "/api/feed", "/api/users/*",
-						"/api/users/*/contributions", "/api/users/*/followers", "/api/users/*/following").permitAll()
+						"/api/users/*/contributions", "/api/users/*/followers", "/api/users/*/following", "/api/labs",
+						"/api/labs/*", "/api/labs/*/events", "/api/labs/*/socket", "/api/quests/*/labs").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
 				.anyRequest().authenticated())
 			.csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))

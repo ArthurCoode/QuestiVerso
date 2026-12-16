@@ -43,6 +43,7 @@ class QuestTests {
 
 	@BeforeEach
 	void setUp() {
+		jdbc.sql("DELETE FROM labs").update();
 		jdbc.sql("DELETE FROM contributions").update();
 		jdbc.sql("DELETE FROM quests").update();
 		visitor = new ApiClient(port);

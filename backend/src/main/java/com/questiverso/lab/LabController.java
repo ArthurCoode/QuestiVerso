@@ -1,0 +1,66 @@
+package com.questiverso.lab;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.questiverso.auth.AuthenticatedUser;
+
+import jakarta.validation.Valid;
+
+@RestController
+class LabController {
+
+	private final LabService labs;
+
+	LabController(LabService labs) {
+		this.labs = labs;
+	}
+
+	@PostMapping("/api/labs")
+	@ResponseStatus(HttpStatus.CREATED)
+	LabResponse create(@AuthenticationPrincipal AuthenticatedUser host, @Valid @RequestBody CreateLabRequest request) {
+		return labs.create(host.getId(), request);
+	}
+
+	@GetMapping("/api/labs")
+	List<LabResponse> live() {
+		return labs.live();
+	}
+
+	@GetMapping("/api/labs/{id}")
+	LabResponse get(@PathVariable UUID id) {
+		return labs.get(id);
+	}
+
+	@PostMapping("/api/labs/{id}/end")
+	LabResponse end(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
+		return labs.end(user.getId(), id);
+	}
+
+	@GetMapping("/api/labs/{id}/events")
+	ResponseEntity<byte[]> events(@PathVariable UUID id, @RequestParam(defaultValue = "0") long after) {
+		LabService.Events events = labs.events(id, after);
+		return ResponseEntity.ok()
+			.contentType(MediaType.APPLICATION_OCTET_STREAM)
+			.header("X-More-Events", Boolean.toString(events.more()))
+			.body(events.body());
+	}
+
+	@GetMapping("/api/quests/{id}/labs")
+	List<LabResponse> ofQuest(@PathVariable UUID id) {
+		return labs.ofQuest(id);
+	}
+
+}

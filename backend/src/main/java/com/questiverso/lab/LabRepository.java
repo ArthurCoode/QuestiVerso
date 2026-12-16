@@ -1,0 +1,232 @@
+package com.questiverso.lab;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import com.questiverso.quest.QuestType;
+import com.questiverso.user.AuthorResponse;
+
+@Repository
+class LabRepository {
+
+	private static final String LAB_COLUMNS = """
+			l.id, l.type, l.title, l.status, l.started_at, l.ended_at, l.forked_from_lab_id, l.forked_at_seq,
+			l.host_id, h.username AS host_username, h.display_name AS host_display_name,
+			q.id AS quest_id, q.title AS quest_title, q.type AS quest_type,
+			(SELECT count(*) FROM lab_events e WHERE e.lab_id = l.id) AS event_count
+			FROM labs l
+			JOIN quests q ON q.id = l.quest_id AND q.hidden_at IS NULL AND q.deleted_at IS NULL
+			JOIN users h ON h.id = l.host_id
+			""";
+
+	private final JdbcClient jdbc;
+
+	LabRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	boolean isQuestVisible(UUID questId) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM quests WHERE id = :id AND hidden_at IS NULL AND deleted_at IS NULL)")
+			.param("id", questId)
+			.query(Boolean.class)
+			.single();
+	}
+
+	Optional<UUID> findLiveLabOf(UUID hostId) {
+		return jdbc.sql("SELECT id FROM labs WHERE host_id = :host AND status = 'live'")
+			.param("host", hostId)
+			.query(UUID.class)
+			.optional();
+	}
+
+	UUID create(UUID questId, UUID hostId, LabType type, String title, UUID forkedFrom, Long forkedAtSeq) {
+		UUID id = jdbc.sql("""
+				INSERT INTO labs (quest_id, host_id, type, title, status, started_at, forked_from_lab_id, forked_at_seq)
+				VALUES (:quest, :host, :type, :title, 'live', now(), :forkedFrom, :forkedAtSeq)
+				RETURNING id
+				""")
+			.param("quest", questId)
+			.param("host", hostId)
+			.param("type", type.value())
+			.param("title", title)
+			.param("forkedFrom", forkedFrom)
+			.param("forkedAtSeq", forkedAtSeq)
+			.query(UUID.class)
+			.single();
+		jdbc.sql("INSERT INTO lab_participants (lab_id, user_id, role) VALUES (:lab, :user, 'host')")
+			.param("lab", id)
+			.param("user", hostId)
+			.update();
+		return id;
+	}
+
+	Optional<LabResponse> find(UUID labId) {
+		return jdbc.sql("SELECT " + LAB_COLUMNS + " WHERE l.id = :id")
+			.param("id", labId)
+			.query(LabRepository::toLab)
+			.optional()
+			.map(lab -> lab.withPeople(peopleOf(List.of(lab.id())).getOrDefault(lab.id(), List.of())));
+	}
+
+	List<LabResponse> findLive(int limit) {
+		return withPeople(jdbc.sql("SELECT " + LAB_COLUMNS + " WHERE l.status = 'live' ORDER BY l.created_at DESC LIMIT :limit")
+			.param("limit", limit)
+			.query(LabRepository::toLab)
+			.list());
+	}
+
+	List<LabResponse> findByQuest(UUID questId, int limit) {
+		return withPeople(jdbc.sql("SELECT " + LAB_COLUMNS + """
+				WHERE l.quest_id = :quest AND (l.status = 'live' OR EXISTS (SELECT 1 FROM lab_events e WHERE e.lab_id = l.id))
+				ORDER BY l.status = 'live' DESC, l.created_at DESC
+				LIMIT :limit
+				""")
+			.param("quest", questId)
+			.param("limit", limit)
+			.query(LabRepository::toLab)
+			.list());
+	}
+
+	boolean end(UUID labId) {
+		return jdbc.sql("UPDATE labs SET status = 'ended', ended_at = now() WHERE id = :id AND status = 'live'")
+			.param("id", labId)
+			.update() > 0;
+	}
+
+	List<UUID> endIdleSince(Instant limit) {
+		return jdbc.sql("""
+				UPDATE labs l SET status = 'ended', ended_at = now()
+				WHERE l.status = 'live'
+				AND coalesce((SELECT max(e.created_at) FROM lab_events e WHERE e.lab_id = l.id), l.started_at) < :limit
+				RETURNING l.id
+				""")
+			.param("limit", OffsetDateTime.ofInstant(limit, ZoneOffset.UTC))
+			.query(UUID.class)
+			.list();
+	}
+
+	Optional<String> findStatus(UUID labId) {
+		return jdbc.sql("""
+				SELECT l.status FROM labs l JOIN quests q ON q.id = l.quest_id
+				WHERE l.id = :id AND q.hidden_at IS NULL AND q.deleted_at IS NULL
+				""")
+			.param("id", labId)
+			.query(String.class)
+			.optional();
+	}
+
+	Totals totals(UUID labId) {
+		return jdbc.sql("SELECT coalesce(max(seq), 0), count(*), coalesce(sum(length(payload)), 0) FROM lab_events WHERE lab_id = :id")
+			.param("id", labId)
+			.query((row, number) -> new Totals(row.getLong(1), row.getLong(2), row.getLong(3)))
+			.single();
+	}
+
+	LabEvent append(UUID labId, long seq, UUID authorId, byte[] payload) {
+		return jdbc.sql("""
+				INSERT INTO lab_events (lab_id, seq, author_id, payload) VALUES (:lab, :seq, :author, :payload)
+				RETURNING seq, created_at
+				""")
+			.param("lab", labId)
+			.param("seq", seq)
+			.param("author", authorId)
+			.param("payload", payload)
+			.query((row, number) -> new LabEvent(row.getLong(1), instant(row, 2), payload))
+			.single();
+	}
+
+	List<LabEvent> findEvents(UUID labId, long after, int limit) {
+		return jdbc.sql("""
+				SELECT seq, created_at, payload FROM lab_events WHERE lab_id = :lab AND seq > :after
+				ORDER BY seq LIMIT :limit
+				""")
+			.param("lab", labId)
+			.param("after", after)
+			.param("limit", limit)
+			.query((row, number) -> new LabEvent(row.getLong(1), instant(row, 2), row.getBytes(3)))
+			.list();
+	}
+
+	void joined(UUID labId, UUID userId) {
+		jdbc.sql("""
+				INSERT INTO lab_participants (lab_id, user_id, role) VALUES (:lab, :user, 'speaker')
+				ON CONFLICT (lab_id, user_id) DO UPDATE SET left_at = NULL
+				""").param("lab", labId).param("user", userId).update();
+	}
+
+	void left(UUID labId, UUID userId) {
+		jdbc.sql("UPDATE lab_participants SET left_at = now() WHERE lab_id = :lab AND user_id = :user")
+			.param("lab", labId)
+			.param("user", userId)
+			.update();
+	}
+
+	Optional<AuthorResponse> findPerson(UUID userId) {
+		return jdbc.sql("SELECT id, username, display_name FROM users WHERE id = :id")
+			.param("id", userId)
+			.query((row, number) -> new AuthorResponse(row.getObject(1, UUID.class), row.getString(2), row.getString(3)))
+			.optional();
+	}
+
+	private List<LabResponse> withPeople(List<LabResponse> labs) {
+		Map<UUID, List<AuthorResponse>> people = peopleOf(labs.stream().map(LabResponse::id).toList());
+		return labs.stream().map(lab -> lab.withPeople(people.getOrDefault(lab.id(), List.of()))).toList();
+	}
+
+	private Map<UUID, List<AuthorResponse>> peopleOf(Collection<UUID> labIds) {
+		Map<UUID, List<AuthorResponse>> people = new LinkedHashMap<>();
+		if (labIds.isEmpty()) {
+			return people;
+		}
+		jdbc.sql("""
+				SELECT p.lab_id, u.id, u.username, u.display_name FROM lab_participants p JOIN users u ON u.id = p.user_id
+				WHERE p.lab_id IN (:ids) ORDER BY p.role = 'host' DESC, p.joined_at
+				""")
+			.param("ids", labIds)
+			.query((ResultSet row) -> {
+				people.computeIfAbsent(row.getObject(1, UUID.class), key -> new ArrayList<>())
+					.add(new AuthorResponse(row.getObject(2, UUID.class), row.getString(3), row.getString(4)));
+			});
+		return people;
+	}
+
+	private static LabResponse toLab(ResultSet row, int number) throws SQLException {
+		UUID forkedFrom = row.getObject("forked_from_lab_id", UUID.class);
+		long forkedAt = row.getLong("forked_at_seq");
+		return new LabResponse(row.getObject("id", UUID.class),
+				new LabResponse.QuestRef(row.getObject("quest_id", UUID.class), row.getString("quest_title"),
+						QuestType.fromValue(row.getString("quest_type"))),
+				new AuthorResponse(row.getObject("host_id", UUID.class), row.getString("host_username"),
+						row.getString("host_display_name")),
+				LabType.fromValue(row.getString("type")), row.getString("title"),
+				LabStatus.fromValue(row.getString("status")), instant(row, "started_at"), instant(row, "ended_at"),
+				forkedFrom == null ? null : new LabResponse.ForkRef(forkedFrom, forkedAt), row.getLong("event_count"),
+				List.of());
+	}
+
+	private static Instant instant(ResultSet row, String column) throws SQLException {
+		OffsetDateTime value = row.getObject(column, OffsetDateTime.class);
+		return value == null ? null : value.toInstant();
+	}
+
+	private static Instant instant(ResultSet row, int column) throws SQLException {
+		return row.getObject(column, OffsetDateTime.class).toInstant();
+	}
+
+	record Totals(long lastSeq, long count, long bytes) {
+	}
+
+}

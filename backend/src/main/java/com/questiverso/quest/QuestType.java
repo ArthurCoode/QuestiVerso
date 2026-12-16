@@ -13,7 +13,7 @@ public enum QuestType {
 		return name().toLowerCase(Locale.ROOT);
 	}
 
-	static QuestType fromValue(String value) {
+	public static QuestType fromValue(String value) {
 		for (QuestType type : values()) {
 			if (type.value().equals(value)) {
 				return type;
