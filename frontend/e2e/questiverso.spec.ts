@@ -13,7 +13,7 @@ test("a visitor is sent to log in and comes back to where they were", async ({ p
 
   await page.getByRole("link", { name: "Conta" }).click();
   await expect(page.getByText(`@${account.username}`)).toBeVisible();
-  await page.getByRole("button", { name: "Sair" }).click();
+  await page.getByRole("button", { name: "Sair", exact: true }).click();
   await expect(page.getByRole("link", { name: "Entrar", exact: true })).toBeVisible();
 
   await page.goto("/entrar?voltar=%2Fnova");
