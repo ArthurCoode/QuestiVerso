@@ -1,0 +1,116 @@
+package com.questiverso.profile;
+
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class ProfileRepository {
+
+	private final JdbcClient jdbc;
+
+	ProfileRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	ProfileResponse.Counts countsOf(UUID userId) {
+		return jdbc.sql("""
+				SELECT
+				  (SELECT count(*) FROM quests WHERE author_id = :id AND hidden_at IS NULL AND deleted_at IS NULL),
+				  (SELECT count(*) FROM contributions c JOIN quests q ON q.id = c.quest_id
+				   WHERE c.author_id = :id AND c.hidden_at IS NULL AND c.deleted_at IS NULL
+				   AND q.hidden_at IS NULL AND q.deleted_at IS NULL),
+				  (SELECT count(*) FROM follows WHERE followed_id = :id),
+				  (SELECT count(*) FROM follows WHERE follower_id = :id)
+				""")
+			.param("id", userId)
+			.query((row, number) -> new ProfileResponse.Counts(row.getLong(1), row.getLong(2), row.getLong(3),
+					row.getLong(4)))
+			.single();
+	}
+
+	boolean follows(UUID followerId, UUID followedId) {
+		return followerId != null && jdbc.sql("""
+				SELECT EXISTS (SELECT 1 FROM follows WHERE follower_id = :follower AND followed_id = :followed)
+				""").param("follower", followerId).param("followed", followedId).query(Boolean.class).single();
+	}
+
+	Set<UUID> followedAmong(UUID followerId, List<UUID> userIds) {
+		if (followerId == null || userIds.isEmpty()) {
+			return Set.of();
+		}
+		return jdbc.sql("SELECT followed_id FROM follows WHERE follower_id = :follower AND followed_id IN (:ids)")
+			.param("follower", followerId)
+			.param("ids", userIds)
+			.query(UUID.class)
+			.set();
+	}
+
+	void follow(UUID followerId, UUID followedId) {
+		jdbc.sql("""
+				INSERT INTO follows (follower_id, followed_id) VALUES (:follower, :followed) ON CONFLICT DO NOTHING
+				""").param("follower", followerId).param("followed", followedId).update();
+	}
+
+	void unfollow(UUID followerId, UUID followedId) {
+		jdbc.sql("DELETE FROM follows WHERE follower_id = :follower AND followed_id = :followed")
+			.param("follower", followerId)
+			.param("followed", followedId)
+			.update();
+	}
+
+	long countFollowers(UUID userId) {
+		return jdbc.sql("SELECT count(*) FROM follows WHERE followed_id = :id")
+			.param("id", userId)
+			.query(Long.class)
+			.single();
+	}
+
+	List<Row> findPeople(UUID userId, boolean followers, Cursor cursor, int limit) {
+		String self = followers ? "followed_id" : "follower_id";
+		String other = followers ? "follower_id" : "followed_id";
+		String after = cursor == null ? "" : "AND (f.created_at, u.id) < (:at, :after)";
+		JdbcClient.StatementSpec statement = jdbc.sql("""
+				SELECT u.id, u.username, u.display_name, u.bio, f.created_at FROM follows f
+				JOIN users u ON u.id = f.%s
+				WHERE f.%s = :id %s
+				ORDER BY f.created_at DESC, u.id DESC LIMIT :limit
+				""".formatted(other, self, after)).param("id", userId).param("limit", limit);
+		if (cursor != null) {
+			statement = statement.param("at", OffsetDateTime.ofInstant(cursor.at(), ZoneOffset.UTC))
+				.param("after", cursor.id());
+		}
+		return statement.query((row, number) -> new Row(row.getObject("id", UUID.class), row.getString("username"),
+				row.getString("display_name"), row.getString("bio"),
+				row.getObject("created_at", OffsetDateTime.class).toInstant()))
+			.list();
+	}
+
+	record Row(UUID id, String username, String displayName, String bio, Instant followedAt) {
+	}
+
+	record Cursor(Instant at, UUID id) {
+
+		private static final String SEPARATOR = "_";
+
+		static Cursor parse(String value) {
+			String[] parts = value.split(SEPARATOR, -1);
+			if (parts.length != 2) {
+				throw new IllegalArgumentException("Invalid cursor");
+			}
+			return new Cursor(Instant.parse(parts[0]), UUID.fromString(parts[1]));
+		}
+
+		String value() {
+			return at + SEPARATOR + id;
+		}
+
+	}
+
+}

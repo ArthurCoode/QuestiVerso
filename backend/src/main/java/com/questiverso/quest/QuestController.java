@@ -38,8 +38,9 @@ class QuestController {
 
 	@GetMapping
 	QuestPageResponse list(@RequestParam(required = false) String area, @RequestParam(required = false) QuestType type,
-			@RequestParam(required = false) UUID cursor, @RequestParam(required = false) String q) {
-		return quests.list(area, type, cursor, q);
+			@RequestParam(required = false) UUID cursor, @RequestParam(required = false) String q,
+			@RequestParam(required = false) String author) {
+		return quests.list(area, type, cursor, q, author);
 	}
 
 	@GetMapping("/{id}")

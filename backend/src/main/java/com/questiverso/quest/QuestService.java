@@ -91,9 +91,13 @@ class QuestService {
 	}
 
 	@Transactional(readOnly = true)
-	QuestPageResponse list(String areaSlug, QuestType type, UUID cursor, String search) {
+	QuestPageResponse list(String areaSlug, QuestType type, UUID cursor, String search, String authorUsername) {
 		Area area = areaSlug == null ? null : findAreas("area", Set.of(areaSlug)).iterator().next();
-		List<Quest> found = quests.findBy(visible(area, type, cursor, termOf(search)),
+		UUID authorId = authorUsername == null ? null
+				: users.findByUsername(authorUsername)
+					.orElseThrow(() -> new NotFoundException("Pessoa não encontrada"))
+					.getId();
+		List<Quest> found = quests.findBy(visible(area, type, cursor, termOf(search), authorId),
 				query -> query.sortBy(Sort.by(Sort.Direction.DESC, "id")).limit(PAGE_SIZE + 1).all());
 
 		boolean hasMore = found.size() > PAGE_SIZE;
@@ -126,7 +130,8 @@ class QuestService {
 		return "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
 	}
 
-	private static Specification<Quest> visible(Area area, QuestType type, UUID cursor, String pattern) {
+	private static Specification<Quest> visible(Area area, QuestType type, UUID cursor, String pattern,
+			UUID authorId) {
 		return (quest, query, criteria) -> {
 			List<Predicate> conditions = new ArrayList<>();
 			conditions.add(criteria.isNull(quest.get("hiddenAt")));
@@ -136,6 +141,9 @@ class QuestService {
 			}
 			if (type != null) {
 				conditions.add(criteria.equal(quest.get("type"), type));
+			}
+			if (authorId != null) {
+				conditions.add(criteria.equal(quest.get("author").get("id"), authorId));
 			}
 			if (pattern != null) {
 				conditions.add(criteria.like(criteria.lower(quest.get("title")), pattern, '\\'));

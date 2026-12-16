@@ -36,6 +36,9 @@ public class User {
 	@Column(nullable = false)
 	private LocalDate birthDate;
 
+	@Column(length = 300)
+	private String bio;
+
 	private Instant suspendedUntil;
 
 	protected User() {
@@ -47,6 +50,11 @@ public class User {
 		this.passwordHash = passwordHash;
 		this.displayName = displayName;
 		this.birthDate = birthDate;
+	}
+
+	public void editProfile(String displayName, String bio) {
+		this.displayName = displayName;
+		this.bio = bio;
 	}
 
 	public boolean isSuspendedAt(Instant moment) {
@@ -71,6 +79,10 @@ public class User {
 
 	public String getDisplayName() {
 		return displayName;
+	}
+
+	public String getBio() {
+		return bio;
 	}
 
 }

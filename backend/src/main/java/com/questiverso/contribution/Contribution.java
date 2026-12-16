@@ -100,6 +100,10 @@ public class Contribution {
 		this.deletedAt = now;
 	}
 
+	public Quest getQuest() {
+		return quest;
+	}
+
 	public boolean isWrittenBy(UUID userId) {
 		return author.getId().equals(userId);
 	}
