@@ -10,6 +10,7 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.questiverso.block.Blocks;
 import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
@@ -25,14 +26,21 @@ class ProfileService {
 
 	private final ProfileRepository profiles;
 
-	ProfileService(UserRepository users, ProfileRepository profiles) {
+	private final Blocks blocks;
+
+	ProfileService(UserRepository users, ProfileRepository profiles, Blocks blocks) {
 		this.users = users;
 		this.profiles = profiles;
+		this.blocks = blocks;
 	}
 
 	@Transactional(readOnly = true)
 	ProfileResponse get(String username, UUID viewerId) {
-		return toResponse(find(username), viewerId);
+		User user = find(username);
+		if (blocks.blocks(user.getId(), viewerId)) {
+			throw new NotFoundException("Pessoa não encontrada");
+		}
+		return toResponse(user, viewerId);
 	}
 
 	@Transactional
@@ -50,6 +58,9 @@ class ProfileService {
 		if (followed.getId().equals(followerId)) {
 			throw new ForbiddenException("Você não pode seguir a si mesmo");
 		}
+		if (blocks.between(followerId, followed.getId())) {
+			throw new ForbiddenException("Não é possível seguir esta pessoa");
+		}
 		profiles.follow(followerId, followed.getId());
 		return new FollowResponse(profiles.countFollowers(followed.getId()), true);
 	}
@@ -64,7 +75,10 @@ class ProfileService {
 	@Transactional(readOnly = true)
 	PeoplePageResponse people(String username, boolean followers, String cursor, UUID viewerId) {
 		User user = find(username);
-		List<ProfileRepository.Row> found = profiles.findPeople(user.getId(), followers, parse(cursor),
+		if (blocks.between(viewerId, user.getId())) {
+			return new PeoplePageResponse(List.of(), null);
+		}
+		List<ProfileRepository.Row> found = profiles.findPeople(user.getId(), followers, parse(cursor), viewerId,
 				PAGE_SIZE + 1);
 		boolean hasMore = found.size() > PAGE_SIZE;
 		List<ProfileRepository.Row> page = hasMore ? found.subList(0, PAGE_SIZE) : found;
@@ -80,7 +94,8 @@ class ProfileService {
 
 	private ProfileResponse toResponse(User user, UUID viewerId) {
 		return new ProfileResponse(user.getId(), user.getUsername(), user.getDisplayName(), user.getBio(),
-				profiles.countsOf(user.getId()), profiles.follows(viewerId, user.getId()));
+				profiles.countsOf(user.getId()), profiles.follows(viewerId, user.getId()),
+				blocks.blocks(viewerId, user.getId()));
 	}
 
 	private User find(String username) {

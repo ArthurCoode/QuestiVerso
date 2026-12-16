@@ -10,6 +10,8 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.questiverso.block.Blocks;
+
 @Repository
 class ProfileRepository {
 
@@ -72,16 +74,19 @@ class ProfileRepository {
 			.single();
 	}
 
-	List<Row> findPeople(UUID userId, boolean followers, Cursor cursor, int limit) {
+	List<Row> findPeople(UUID userId, boolean followers, Cursor cursor, UUID viewerId, int limit) {
 		String self = followers ? "followed_id" : "follower_id";
 		String other = followers ? "follower_id" : "followed_id";
 		String after = cursor == null ? "" : "AND (f.created_at, u.id) < (:at, :after)";
 		JdbcClient.StatementSpec statement = jdbc.sql("""
 				SELECT u.id, u.username, u.display_name, u.bio, f.created_at FROM follows f
 				JOIN users u ON u.id = f.%s
-				WHERE f.%s = :id %s
+				WHERE f.%s = :id %s AND %s
 				ORDER BY f.created_at DESC, u.id DESC LIMIT :limit
-				""".formatted(other, self, after)).param("id", userId).param("limit", limit);
+				""".formatted(other, self, after, Blocks.notBlocked("u.id")))
+			.param("id", userId)
+			.param("viewer", viewerId)
+			.param("limit", limit);
 		if (cursor != null) {
 			statement = statement.param("at", OffsetDateTime.ofInstant(cursor.at(), ZoneOffset.UTC))
 				.param("after", cursor.id());

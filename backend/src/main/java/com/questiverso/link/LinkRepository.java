@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.questiverso.block.Blocks;
 import com.questiverso.user.AuthorResponse;
 
 @Repository
@@ -85,12 +86,13 @@ class LinkRepository {
 		return findOutgoing(from, viewerId).stream().filter(link -> link.quest().id().equals(to)).findFirst();
 	}
 
-	List<QuestMapResponse.Node> findNeighborhood(UUID questId, int depth, int limit) {
+	List<QuestMapResponse.Node> findNeighborhood(UUID questId, int depth, UUID viewerId, int limit) {
 		return jdbc.sql("""
 				WITH RECURSIVE edges AS (
 				    SELECT l.from_quest_id AS a, l.to_quest_id AS b FROM quest_links l
 				    JOIN quests f ON f.id = l.from_quest_id AND f.hidden_at IS NULL AND f.deleted_at IS NULL
 				    JOIN quests t ON t.id = l.to_quest_id AND t.hidden_at IS NULL AND t.deleted_at IS NULL
+				    WHERE %s AND %s
 				), walk (id, distance) AS (
 				    SELECT CAST(:id AS uuid), 0
 				    UNION
@@ -102,8 +104,9 @@ class LinkRepository {
 				)
 				SELECT q.id, q.title, q.type, n.distance FROM nearest n JOIN quests q ON q.id = n.id
 				ORDER BY n.distance, q.id DESC LIMIT :limit
-				""")
+				""".formatted(Blocks.notBlocked("f.author_id"), Blocks.notBlocked("t.author_id")))
 			.param("id", questId)
+			.param("viewer", viewerId)
 			.param("depth", depth)
 			.param("limit", limit)
 			.query((row, number) -> new QuestMapResponse.Node(row.getObject("id", UUID.class),
@@ -127,9 +130,10 @@ class LinkRepository {
 				FROM quest_links l
 				JOIN quests q ON q.id = %s AND q.hidden_at IS NULL AND q.deleted_at IS NULL
 				JOIN users u ON u.id = l.created_by
-				WHERE %s ORDER BY l.created_at DESC
-				""".formatted(otherSide, condition))
+				WHERE %s AND %s ORDER BY l.created_at DESC
+				""".formatted(otherSide, condition, Blocks.notBlocked("q.author_id")))
 			.param("id", questId)
+			.param("viewer", viewerId)
 			.query((row, number) -> toLink(row, viewerId))
 			.list();
 	}

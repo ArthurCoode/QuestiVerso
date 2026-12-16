@@ -21,6 +21,7 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
 
+import com.questiverso.block.Blocks;
 import com.questiverso.user.AuthorResponse;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -50,10 +51,13 @@ class LabRooms {
 
 	private final LabRepository labs;
 
+	private final Blocks blocks;
+
 	private final JsonMapper json;
 
-	LabRooms(LabRepository labs, JsonMapper json) {
+	LabRooms(LabRepository labs, Blocks blocks, JsonMapper json) {
 		this.labs = labs;
+		this.blocks = blocks;
 		this.json = json;
 	}
 
@@ -65,6 +69,11 @@ class LabRooms {
 		}
 		if (!status.get().equals("live")) {
 			refuse(session, Map.of("type", "ended"));
+			return;
+		}
+		if (userId != null
+				&& (labs.isRemoved(labId, userId) || blocks.between(labs.findHost(labId).orElse(null), userId))) {
+			refuse(session, Map.of("type", "removed"));
 			return;
 		}
 		AuthorResponse person = userId == null ? null : labs.findPerson(userId).orElse(null);
@@ -168,6 +177,56 @@ class LabRooms {
 			members.forEach(member -> send(member, ended));
 		}
 		members.forEach(member -> closeQuietly(member.session, CloseStatus.NORMAL));
+	}
+
+	void kick(UUID labId, UUID userId) {
+		Room room = rooms.get(labId);
+		if (room == null) {
+			return;
+		}
+		List<Member> kicked;
+		synchronized (room) {
+			kicked = room.members.values()
+				.stream()
+				.filter(member -> member.person != null && member.person.id().equals(userId))
+				.toList();
+			TextMessage removed = text(Map.of("type", "removed"));
+			kicked.forEach(member -> send(member, removed));
+		}
+		kicked.forEach(member -> closeQuietly(member.session, CloseStatus.NORMAL));
+	}
+
+	void disconnect(UUID userId) {
+		List.copyOf(rooms.keySet()).forEach(labId -> kick(labId, userId));
+	}
+
+	boolean inject(UUID labId, UUID authorId, byte[] payload) {
+		while (true) {
+			Room room = rooms.computeIfAbsent(labId, Room::new);
+			synchronized (room) {
+				if (room.closed) {
+					continue;
+				}
+				try {
+					room.load();
+					if (room.count >= MAX_EVENTS || room.bytes + payload.length > MAX_BYTES) {
+						return false;
+					}
+					LabEvent event = labs.append(room.labId, room.nextSeq, authorId, payload);
+					room.nextSeq++;
+					room.count++;
+					room.bytes += payload.length;
+					broadcast(room, events(List.of(event)), null);
+					return true;
+				}
+				finally {
+					if (room.members.isEmpty()) {
+						room.closed = true;
+						rooms.remove(labId, room);
+					}
+				}
+			}
+		}
 	}
 
 	private void receiveUpdate(Room room, Member member, ByteBuffer message) {

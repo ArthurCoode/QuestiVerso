@@ -96,6 +96,10 @@ public class Quest {
 		this.deletedAt = now;
 	}
 
+	public boolean isRemovedByModeration() {
+		return hiddenAt != null && deletedAt == null;
+	}
+
 	public UUID getId() {
 		return id;
 	}

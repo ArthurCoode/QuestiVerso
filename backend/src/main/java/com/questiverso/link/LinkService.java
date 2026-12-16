@@ -64,12 +64,12 @@ class LinkService {
 	}
 
 	@Transactional(readOnly = true)
-	QuestMapResponse map(UUID questId, int depth) {
+	QuestMapResponse map(UUID questId, int depth, UUID viewerId) {
 		requireVisible(questId);
 		if (depth < 1 || depth > MAX_DEPTH) {
 			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "depth", "Use de 1 a " + MAX_DEPTH + " saltos");
 		}
-		List<QuestMapResponse.Node> nodes = links.findNeighborhood(questId, depth, MAP_LIMIT);
+		List<QuestMapResponse.Node> nodes = links.findNeighborhood(questId, depth, viewerId, MAP_LIMIT);
 		return new QuestMapResponse(nodes,
 				links.findEdgesAmong(nodes.stream().map(QuestMapResponse.Node::id).toList()));
 	}

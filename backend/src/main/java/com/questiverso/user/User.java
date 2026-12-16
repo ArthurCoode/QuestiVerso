@@ -41,6 +41,9 @@ public class User {
 
 	private Instant suspendedUntil;
 
+	@Column(nullable = false, insertable = false, length = 10)
+	private String role;
+
 	protected User() {
 	}
 
@@ -59,6 +62,30 @@ public class User {
 
 	public boolean isSuspendedAt(Instant moment) {
 		return suspendedUntil != null && suspendedUntil.isAfter(moment);
+	}
+
+	public void changePassword(String passwordHash) {
+		this.passwordHash = passwordHash;
+	}
+
+	public void suspendUntil(Instant until) {
+		this.suspendedUntil = until;
+	}
+
+	public boolean isModerator() {
+		return "moderator".equals(role) || "admin".equals(role);
+	}
+
+	public boolean isAdmin() {
+		return "admin".equals(role);
+	}
+
+	public String getRole() {
+		return role;
+	}
+
+	public Instant getSuspendedUntil() {
+		return suspendedUntil;
 	}
 
 	public UUID getId() {

@@ -47,8 +47,9 @@ class LinkController {
 	}
 
 	@GetMapping("/map")
-	QuestMapResponse map(@PathVariable UUID id, @RequestParam(defaultValue = "2") int depth) {
-		return links.map(id, depth);
+	QuestMapResponse map(@AuthenticationPrincipal AuthenticatedUser viewer, @PathVariable UUID id,
+			@RequestParam(defaultValue = "2") int depth) {
+		return links.map(id, depth, viewer == null ? null : viewer.getId());
 	}
 
 }

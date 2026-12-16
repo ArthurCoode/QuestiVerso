@@ -37,15 +37,16 @@ class QuestController {
 	}
 
 	@GetMapping
-	QuestPageResponse list(@RequestParam(required = false) String area, @RequestParam(required = false) QuestType type,
+	QuestPageResponse list(@AuthenticationPrincipal AuthenticatedUser reader,
+			@RequestParam(required = false) String area, @RequestParam(required = false) QuestType type,
 			@RequestParam(required = false) UUID cursor, @RequestParam(required = false) String q,
 			@RequestParam(required = false) String author) {
-		return quests.list(area, type, cursor, q, author);
+		return quests.list(area, type, cursor, q, author, reader == null ? null : reader.getId());
 	}
 
 	@GetMapping("/{id}")
-	QuestResponse get(@PathVariable UUID id) {
-		return quests.get(id);
+	QuestResponse get(@AuthenticationPrincipal AuthenticatedUser reader, @PathVariable UUID id) {
+		return quests.get(id, reader == null ? null : reader.getId());
 	}
 
 	@PutMapping("/{id}")

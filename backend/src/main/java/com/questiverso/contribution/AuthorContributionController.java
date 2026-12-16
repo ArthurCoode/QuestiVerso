@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.questiverso.auth.AuthenticatedUser;
+import com.questiverso.block.Blocks;
 import com.questiverso.config.NotFoundException;
 import com.questiverso.quest.Quest;
 import com.questiverso.quest.QuestType;
@@ -35,11 +36,14 @@ class AuthorContributionController {
 
 	private final UserRepository users;
 
+	private final Blocks blocks;
+
 	AuthorContributionController(ContributionRepository contributions, ReactionRepository reactions,
-			UserRepository users) {
+			UserRepository users, Blocks blocks) {
 		this.contributions = contributions;
 		this.reactions = reactions;
 		this.users = users;
+		this.blocks = blocks;
 	}
 
 	@GetMapping("/api/users/{username}/contributions")
@@ -48,11 +52,16 @@ class AuthorContributionController {
 			@RequestParam(required = false) UUID cursor) {
 		User author = users.findByUsername(username)
 			.orElseThrow(() -> new NotFoundException("Pessoa não encontrada"));
-		List<Contribution> found = contributions.findBy(visibleBy(author.getId(), cursor),
+		UUID readerId = reader == null ? null : reader.getId();
+		if (blocks.between(readerId, author.getId())) {
+			return new Page(List.of(), null);
+		}
+		Set<UUID> hiddenAuthors = blocks.hiddenFor(readerId);
+		List<Contribution> found = contributions.findBy(visibleBy(author.getId(), cursor, hiddenAuthors),
 				query -> query.sortBy(Sort.by(Sort.Direction.DESC, "id")).limit(PAGE_SIZE + 1).all());
 		boolean hasMore = found.size() > PAGE_SIZE;
 		List<Contribution> page = hasMore ? found.subList(0, PAGE_SIZE) : found;
-		Set<UUID> reacted = reactions.findReacted(reader == null ? null : reader.getId(),
+		Set<UUID> reacted = reactions.findReacted(readerId,
 				page.stream().map(Contribution::getId).toList());
 		return new Page(page.stream()
 			.map(contribution -> new Item(ContributionResponse.from(contribution, reacted.contains(contribution.getId())),
@@ -60,7 +69,7 @@ class AuthorContributionController {
 			.toList(), hasMore ? page.getLast().getId() : null);
 	}
 
-	private static Specification<Contribution> visibleBy(UUID authorId, UUID cursor) {
+	private static Specification<Contribution> visibleBy(UUID authorId, UUID cursor, Set<UUID> hiddenAuthors) {
 		return (contribution, query, criteria) -> {
 			Join<Contribution, Quest> quest = contribution.join("quest");
 			List<Predicate> conditions = new ArrayList<>();
@@ -69,6 +78,9 @@ class AuthorContributionController {
 			conditions.add(criteria.isNull(contribution.get("deletedAt")));
 			conditions.add(criteria.isNull(quest.get("hiddenAt")));
 			conditions.add(criteria.isNull(quest.get("deletedAt")));
+			if (!hiddenAuthors.isEmpty()) {
+				conditions.add(criteria.not(quest.get("author").get("id").in(hiddenAuthors)));
+			}
 			if (cursor != null) {
 				conditions.add(criteria.lessThan(contribution.<UUID>get("id"), cursor));
 			}

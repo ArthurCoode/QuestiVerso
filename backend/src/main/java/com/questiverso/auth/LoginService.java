@@ -2,6 +2,7 @@ package com.questiverso.auth;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Locale;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -34,19 +35,32 @@ class LoginService {
 
 	private final UserRepository users;
 
+	private final LoginAttempts attempts;
+
 	private final Clock clock;
 
 	LoginService(AuthenticationManager authenticationManager, SessionAuthenticationStrategy sessionStrategy,
-			UserRepository users, Clock clock) {
+			UserRepository users, LoginAttempts attempts, Clock clock) {
 		this.authenticationManager = authenticationManager;
 		this.sessionStrategy = sessionStrategy;
 		this.users = users;
+		this.attempts = attempts;
 		this.clock = clock;
 	}
 
 	User login(LoginRequest credentials, HttpServletRequest request, HttpServletResponse response) {
-		Authentication authentication = authenticationManager.authenticate(
-				UsernamePasswordAuthenticationToken.unauthenticated(credentials.email(), credentials.password()));
+		String key = "login:" + credentials.email().strip().toLowerCase(Locale.ROOT);
+		attempts.check(key);
+		Authentication authentication;
+		try {
+			authentication = authenticationManager.authenticate(
+					UsernamePasswordAuthenticationToken.unauthenticated(credentials.email(), credentials.password()));
+		}
+		catch (BadCredentialsException ex) {
+			attempts.failed(key);
+			throw ex;
+		}
+		attempts.succeeded(key);
 		AuthenticatedUser principal = (AuthenticatedUser) authentication.getPrincipal();
 		User user = users.findById(principal.getId())
 			.orElseThrow(() -> new BadCredentialsException("Account no longer exists"));

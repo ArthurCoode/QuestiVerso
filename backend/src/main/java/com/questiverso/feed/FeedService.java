@@ -58,7 +58,7 @@ class FeedService {
 			found = feed.findFollowing(readerId, parse(cursor, FeedRepository.Cursor::parse), PAGE_SIZE + 1);
 		}
 		else {
-			found = feed.findRecent(parse(cursor, UUID::fromString), PAGE_SIZE + 1);
+			found = feed.findRecent(readerId, parse(cursor, UUID::fromString), PAGE_SIZE + 1);
 		}
 		boolean hasMore = found.size() > PAGE_SIZE;
 		List<FeedRepository.Entry> page = hasMore ? found.subList(0, PAGE_SIZE) : found;
@@ -80,7 +80,7 @@ class FeedService {
 		Map<UUID, List<LevelCount>> counts = quests.countContributionsByQuestAndLevel(ids)
 			.stream()
 			.collect(Collectors.groupingBy(QuestLevelCount::getQuestId, Collectors.toList()));
-		List<Contribution> best = contributions.findByIdIn(contributions.findBestIdsPerLevel(ids));
+		List<Contribution> best = contributions.findByIdIn(contributions.findBestIdsPerLevel(ids, readerId));
 		Set<UUID> reacted = reactions.findReacted(readerId, best.stream().map(Contribution::getId).toList());
 		Map<UUID, Map<DepthLevel, Contribution>> tops = new HashMap<>();
 		best.forEach(contribution -> tops.computeIfAbsent(contribution.getQuest().getId(), id -> new HashMap<>())

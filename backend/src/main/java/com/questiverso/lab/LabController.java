@@ -35,13 +35,27 @@ class LabController {
 	}
 
 	@GetMapping("/api/labs")
-	List<LabResponse> live() {
-		return labs.live();
+	List<LabResponse> live(@AuthenticationPrincipal AuthenticatedUser viewer) {
+		return labs.live(idOf(viewer));
 	}
 
 	@GetMapping("/api/labs/{id}")
-	LabResponse get(@PathVariable UUID id) {
-		return labs.get(id);
+	LabResponse get(@AuthenticationPrincipal AuthenticatedUser viewer, @PathVariable UUID id) {
+		return labs.get(id, idOf(viewer));
+	}
+
+	@PostMapping("/api/labs/{id}/kick")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void kick(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
+			@Valid @RequestBody KickRequest request) {
+		labs.kick(user.getId(), id, request.userId());
+	}
+
+	@PostMapping("/api/labs/{id}/revert")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void revert(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
+			@Valid @RequestBody RevertLabRequest request) {
+		labs.revert(user.getId(), id, request);
 	}
 
 	@PostMapping("/api/labs/{id}/end")
@@ -50,8 +64,9 @@ class LabController {
 	}
 
 	@GetMapping("/api/labs/{id}/events")
-	ResponseEntity<byte[]> events(@PathVariable UUID id, @RequestParam(defaultValue = "0") long after) {
-		LabService.Events events = labs.events(id, after);
+	ResponseEntity<byte[]> events(@AuthenticationPrincipal AuthenticatedUser viewer, @PathVariable UUID id,
+			@RequestParam(defaultValue = "0") long after) {
+		LabService.Events events = labs.events(id, after, idOf(viewer));
 		return ResponseEntity.ok()
 			.contentType(MediaType.APPLICATION_OCTET_STREAM)
 			.header("X-More-Events", Boolean.toString(events.more()))
@@ -59,8 +74,12 @@ class LabController {
 	}
 
 	@GetMapping("/api/quests/{id}/labs")
-	List<LabResponse> ofQuest(@PathVariable UUID id) {
-		return labs.ofQuest(id);
+	List<LabResponse> ofQuest(@AuthenticationPrincipal AuthenticatedUser viewer, @PathVariable UUID id) {
+		return labs.ofQuest(id, idOf(viewer));
+	}
+
+	private static UUID idOf(AuthenticatedUser user) {
+		return user == null ? null : user.getId();
 	}
 
 }

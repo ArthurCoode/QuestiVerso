@@ -17,7 +17,9 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.questiverso.block.Blocks;
 import com.questiverso.config.ForbiddenException;
+import com.questiverso.config.GoneException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
 import com.questiverso.user.User;
@@ -38,12 +40,15 @@ class QuestService {
 
 	private final UserRepository users;
 
+	private final Blocks blocks;
+
 	private final Clock clock;
 
-	QuestService(QuestRepository quests, AreaRepository areas, UserRepository users, Clock clock) {
+	QuestService(QuestRepository quests, AreaRepository areas, UserRepository users, Blocks blocks, Clock clock) {
 		this.quests = quests;
 		this.areas = areas;
 		this.users = users;
+		this.blocks = blocks;
 		this.clock = clock;
 	}
 
@@ -57,9 +62,20 @@ class QuestService {
 	}
 
 	@Transactional(readOnly = true)
-	QuestResponse get(UUID id) {
-		Quest quest = findVisible(id);
+	QuestResponse get(UUID id, UUID readerId) {
+		Quest quest = quests.findVisible(id).orElseThrow(() -> missing(id, readerId));
+		if (blocks.between(readerId, quest.getAuthor().getId())) {
+			throw new NotFoundException("Quest não encontrada");
+		}
 		return QuestResponse.from(quest, quests.countContributionsByLevel(id));
+	}
+
+	private RuntimeException missing(UUID id, UUID readerId) {
+		boolean removed = readerId != null && quests.findById(id)
+			.filter(quest -> quest.isRemovedByModeration() && quest.isWrittenBy(readerId))
+			.isPresent();
+		return removed ? new GoneException("Esta quest foi removida pela moderação")
+				: new NotFoundException("Quest não encontrada");
 	}
 
 	@Transactional
@@ -91,13 +107,15 @@ class QuestService {
 	}
 
 	@Transactional(readOnly = true)
-	QuestPageResponse list(String areaSlug, QuestType type, UUID cursor, String search, String authorUsername) {
+	QuestPageResponse list(String areaSlug, QuestType type, UUID cursor, String search, String authorUsername,
+			UUID readerId) {
 		Area area = areaSlug == null ? null : findAreas("area", Set.of(areaSlug)).iterator().next();
 		UUID authorId = authorUsername == null ? null
 				: users.findByUsername(authorUsername)
 					.orElseThrow(() -> new NotFoundException("Pessoa não encontrada"))
 					.getId();
-		List<Quest> found = quests.findBy(visible(area, type, cursor, termOf(search), authorId),
+		List<Quest> found = quests.findBy(
+				visible(area, type, cursor, termOf(search), authorId, blocks.hiddenFor(readerId)),
 				query -> query.sortBy(Sort.by(Sort.Direction.DESC, "id")).limit(PAGE_SIZE + 1).all());
 
 		boolean hasMore = found.size() > PAGE_SIZE;
@@ -131,7 +149,7 @@ class QuestService {
 	}
 
 	private static Specification<Quest> visible(Area area, QuestType type, UUID cursor, String pattern,
-			UUID authorId) {
+			UUID authorId, Set<UUID> hiddenAuthors) {
 		return (quest, query, criteria) -> {
 			List<Predicate> conditions = new ArrayList<>();
 			conditions.add(criteria.isNull(quest.get("hiddenAt")));
@@ -150,6 +168,9 @@ class QuestService {
 			}
 			if (cursor != null) {
 				conditions.add(criteria.lessThan(quest.<UUID>get("id"), cursor));
+			}
+			if (!hiddenAuthors.isEmpty()) {
+				conditions.add(criteria.not(quest.get("author").get("id").in(hiddenAuthors)));
 			}
 			return criteria.and(conditions.toArray(Predicate[]::new));
 		};

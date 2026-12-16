@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.questiverso.block.Blocks;
 import com.questiverso.quest.DepthLevel;
 import com.questiverso.user.AuthorResponse;
 
@@ -21,12 +22,12 @@ class FeedRepository {
 		this.jdbc = jdbc;
 	}
 
-	List<Entry> findRecent(UUID cursor, int limit) {
+	List<Entry> findRecent(UUID viewerId, UUID cursor, int limit) {
 		String after = cursor == null ? "" : "AND id < :after";
 		JdbcClient.StatementSpec statement = jdbc.sql("""
-				SELECT id, created_at FROM quests WHERE hidden_at IS NULL AND deleted_at IS NULL %s
+				SELECT id, created_at FROM quests WHERE hidden_at IS NULL AND deleted_at IS NULL %s AND %s
 				ORDER BY id DESC LIMIT :limit
-				""".formatted(after)).param("limit", limit);
+				""".formatted(after, Blocks.notBlocked("author_id"))).param("limit", limit).param("viewer", viewerId);
 		if (cursor != null) {
 			statement = statement.param("after", cursor);
 		}
@@ -47,15 +48,18 @@ class FeedRepository {
 				    SELECT c.quest_id, c.created_at, c.author_id, c.depth_level, 'answered'
 				    FROM contributions c JOIN follows f ON f.followed_id = c.author_id AND f.follower_id = :user
 				    JOIN quests q ON q.id = c.quest_id AND q.hidden_at IS NULL AND q.deleted_at IS NULL
-				    WHERE c.hidden_at IS NULL AND c.deleted_at IS NULL
+				    WHERE c.hidden_at IS NULL AND c.deleted_at IS NULL AND %1$s
 				), latest AS (
 				    SELECT DISTINCT ON (quest_id) quest_id, at, actor_id, depth_level, kind FROM activity
 				    ORDER BY quest_id, at DESC
 				)
 				SELECT l.quest_id, l.at, l.depth_level, l.kind, u.id AS actor_id, u.username, u.display_name
-				FROM (SELECT * FROM latest %s) l JOIN users u ON u.id = l.actor_id
+				FROM (SELECT * FROM latest %2$s) l JOIN users u ON u.id = l.actor_id
 				ORDER BY l.at DESC, l.quest_id DESC LIMIT :limit
-				""".formatted(after)).param("user", userId).param("limit", limit);
+				""".formatted(Blocks.notBlocked("q.author_id"), after))
+			.param("user", userId)
+			.param("viewer", userId)
+			.param("limit", limit);
 		if (cursor != null) {
 			statement = statement.param("at", OffsetDateTime.ofInstant(cursor.at(), ZoneOffset.UTC))
 				.param("after", cursor.id());

@@ -20,11 +20,14 @@ public interface ContributionRepository
 	Optional<Contribution> findVisible(UUID id);
 
 	@Query(nativeQuery = true, value = """
-			SELECT DISTINCT ON (quest_id, depth_level) id FROM contributions
+			SELECT DISTINCT ON (quest_id, depth_level) id FROM contributions c
 			WHERE quest_id IN (:questIds) AND hidden_at IS NULL AND deleted_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM user_blocks ub
+			    WHERE (ub.blocker_id = CAST(:viewer AS uuid) AND ub.blocked_id = c.author_id)
+			    OR (ub.blocker_id = c.author_id AND ub.blocked_id = CAST(:viewer AS uuid)))
 			ORDER BY quest_id, depth_level, think_count DESC, id DESC
 			""")
-	List<UUID> findBestIdsPerLevel(Collection<UUID> questIds);
+	List<UUID> findBestIdsPerLevel(Collection<UUID> questIds, UUID viewer);
 
 	@EntityGraph(attributePaths = { "author", "sources" })
 	List<Contribution> findByIdIn(Collection<UUID> ids);

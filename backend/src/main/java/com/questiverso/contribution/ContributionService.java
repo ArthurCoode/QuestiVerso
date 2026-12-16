@@ -15,6 +15,7 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.questiverso.block.Blocks;
 import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
@@ -41,20 +42,23 @@ class ContributionService {
 
 	private final UserRepository users;
 
+	private final Blocks blocks;
+
 	private final Clock clock;
 
 	ContributionService(ContributionRepository contributions, ReactionRepository reactions, QuestRepository quests,
-			UserRepository users, Clock clock) {
+			UserRepository users, Blocks blocks, Clock clock) {
 		this.contributions = contributions;
 		this.reactions = reactions;
 		this.quests = quests;
 		this.users = users;
+		this.blocks = blocks;
 		this.clock = clock;
 	}
 
 	@Transactional
 	ContributionResponse create(UUID authorId, UUID questId, CreateContributionRequest request) {
-		Quest quest = findQuest(questId);
+		Quest quest = findQuest(questId, authorId);
 		User author = users.findById(authorId)
 			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
 		if (request.depthLevel().isSourceRequired() && request.sources().isEmpty()) {
@@ -86,8 +90,8 @@ class ContributionService {
 
 	@Transactional(readOnly = true)
 	ContributionPageResponse list(UUID questId, DepthLevel level, ContributionCursor cursor, UUID readerId) {
-		Quest quest = findQuest(questId);
-		List<Contribution> found = contributions.findBy(visible(quest, level, cursor),
+		Quest quest = findQuest(questId, readerId);
+		List<Contribution> found = contributions.findBy(visible(quest, level, cursor, blocks.hiddenFor(readerId)),
 				query -> query.sortBy(BEST_FIRST).limit(PAGE_SIZE + 1).all());
 
 		boolean hasMore = found.size() > PAGE_SIZE;
@@ -114,18 +118,23 @@ class ContributionService {
 		return clock.instant().truncatedTo(ChronoUnit.MICROS);
 	}
 
-	private Quest findQuest(UUID id) {
+	private Quest findQuest(UUID id, UUID readerId) {
 		return quests.findVisible(id)
+			.filter(quest -> !blocks.between(readerId, quest.getAuthor().getId()))
 			.orElseThrow(() -> new NotFoundException("Quest não encontrada"));
 	}
 
-	private static Specification<Contribution> visible(Quest quest, DepthLevel level, ContributionCursor cursor) {
+	private static Specification<Contribution> visible(Quest quest, DepthLevel level, ContributionCursor cursor,
+			Set<UUID> hiddenAuthors) {
 		return (contribution, query, criteria) -> {
 			List<Predicate> conditions = new ArrayList<>();
 			conditions.add(criteria.equal(contribution.get("quest"), quest));
 			conditions.add(criteria.equal(contribution.get("depthLevel"), level));
 			conditions.add(criteria.isNull(contribution.get("hiddenAt")));
 			conditions.add(criteria.isNull(contribution.get("deletedAt")));
+			if (!hiddenAuthors.isEmpty()) {
+				conditions.add(criteria.not(contribution.get("author").get("id").in(hiddenAuthors)));
+			}
 			if (cursor != null) {
 				conditions.add(criteria.or(
 						criteria.lessThan(contribution.<Integer>get("thinkCount"), cursor.thinkCount()),

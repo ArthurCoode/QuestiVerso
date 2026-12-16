@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.questiverso.block.Blocks;
 import com.questiverso.quest.QuestType;
 import com.questiverso.user.AuthorResponse;
 
@@ -28,7 +29,7 @@ class LabRepository {
 			q.id AS quest_id, q.title AS quest_title, q.type AS quest_type,
 			(SELECT count(*) FROM lab_events e WHERE e.lab_id = l.id) AS event_count
 			FROM labs l
-			JOIN quests q ON q.id = l.quest_id AND q.hidden_at IS NULL AND q.deleted_at IS NULL
+			JOIN quests q ON q.id = l.quest_id AND q.hidden_at IS NULL AND q.deleted_at IS NULL AND l.hidden_at IS NULL
 			JOIN users h ON h.id = l.host_id
 			""";
 
@@ -81,20 +82,24 @@ class LabRepository {
 			.map(lab -> lab.withPeople(peopleOf(List.of(lab.id())).getOrDefault(lab.id(), List.of())));
 	}
 
-	List<LabResponse> findLive(int limit) {
-		return withPeople(jdbc.sql("SELECT " + LAB_COLUMNS + " WHERE l.status = 'live' ORDER BY l.created_at DESC LIMIT :limit")
+	List<LabResponse> findLive(UUID viewerId, int limit) {
+		return withPeople(jdbc.sql("SELECT " + LAB_COLUMNS + " WHERE l.status = 'live' AND "
+				+ Blocks.notBlocked("l.host_id") + " ORDER BY l.created_at DESC LIMIT :limit")
+			.param("viewer", viewerId)
 			.param("limit", limit)
 			.query(LabRepository::toLab)
 			.list());
 	}
 
-	List<LabResponse> findByQuest(UUID questId, int limit) {
+	List<LabResponse> findByQuest(UUID questId, UUID viewerId, int limit) {
 		return withPeople(jdbc.sql("SELECT " + LAB_COLUMNS + """
 				WHERE l.quest_id = :quest AND (l.status = 'live' OR EXISTS (SELECT 1 FROM lab_events e WHERE e.lab_id = l.id))
+				AND %s
 				ORDER BY l.status = 'live' DESC, l.created_at DESC
 				LIMIT :limit
-				""")
+				""".formatted(Blocks.notBlocked("l.host_id")))
 			.param("quest", questId)
+			.param("viewer", viewerId)
 			.param("limit", limit)
 			.query(LabRepository::toLab)
 			.list());
@@ -121,7 +126,7 @@ class LabRepository {
 	Optional<String> findStatus(UUID labId) {
 		return jdbc.sql("""
 				SELECT l.status FROM labs l JOIN quests q ON q.id = l.quest_id
-				WHERE l.id = :id AND q.hidden_at IS NULL AND q.deleted_at IS NULL
+				WHERE l.id = :id AND l.hidden_at IS NULL AND q.hidden_at IS NULL AND q.deleted_at IS NULL
 				""")
 			.param("id", labId)
 			.query(String.class)
@@ -167,6 +172,45 @@ class LabRepository {
 				""").param("lab", labId).param("user", userId).update();
 	}
 
+	Optional<UUID> findHost(UUID labId) {
+		return jdbc.sql("SELECT host_id FROM labs WHERE id = :id")
+			.param("id", labId)
+			.query(UUID.class)
+			.optional();
+	}
+
+	boolean isRemoved(UUID labId, UUID userId) {
+		return jdbc.sql("""
+				SELECT EXISTS (SELECT 1 FROM lab_participants WHERE lab_id = :lab AND user_id = :user AND removed_at IS NOT NULL)
+				""").param("lab", labId).param("user", userId).query(Boolean.class).single();
+	}
+
+	void remove(UUID labId, UUID userId) {
+		jdbc.sql("""
+				INSERT INTO lab_participants (lab_id, user_id, role, left_at, removed_at) VALUES (:lab, :user, 'viewer', now(), now())
+				ON CONFLICT (lab_id, user_id) DO UPDATE SET removed_at = now(), left_at = coalesce(lab_participants.left_at, now())
+				""").param("lab", labId).param("user", userId).update();
+	}
+
+	boolean hide(UUID labId) {
+		return jdbc.sql("""
+				UPDATE labs SET hidden_at = now(),
+				    ended_at = CASE WHEN status = 'live' THEN now() ELSE ended_at END,
+				    status = CASE WHEN status = 'live' THEN 'ended' ELSE status END
+				WHERE id = :id AND hidden_at IS NULL
+				""").param("id", labId).update() > 0;
+	}
+
+	boolean restore(UUID labId) {
+		return jdbc.sql("UPDATE labs SET hidden_at = NULL WHERE id = :id AND hidden_at IS NOT NULL")
+			.param("id", labId)
+			.update() > 0;
+	}
+
+	boolean exists(UUID labId) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM labs WHERE id = :id)").param("id", labId).query(Boolean.class).single();
+	}
+
 	void left(UUID labId, UUID userId) {
 		jdbc.sql("UPDATE lab_participants SET left_at = now() WHERE lab_id = :lab AND user_id = :user")
 			.param("lab", labId)
@@ -193,7 +237,7 @@ class LabRepository {
 		}
 		jdbc.sql("""
 				SELECT p.lab_id, u.id, u.username, u.display_name FROM lab_participants p JOIN users u ON u.id = p.user_id
-				WHERE p.lab_id IN (:ids) ORDER BY p.role = 'host' DESC, p.joined_at
+				WHERE p.lab_id IN (:ids) AND p.removed_at IS NULL ORDER BY p.role = 'host' DESC, p.joined_at
 				""")
 			.param("ids", labIds)
 			.query((ResultSet row) -> {
