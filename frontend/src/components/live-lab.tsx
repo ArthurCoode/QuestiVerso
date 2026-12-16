@@ -8,11 +8,14 @@ import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
 import { BOARD_HEIGHT, BOARD_WIDTH, CARD_WIDTH, INKS, LOCAL, addCard, cardsOf, strokesOf, type CardKind } from "@/lib/lab-board";
 import { loginPath } from "@/lib/params";
-import type { CurrentUser, Lab } from "@/lib/types";
+import { canModerate, type CurrentUser, type Lab, type ReportSubject } from "@/lib/types";
 import { useLabConnection } from "@/lib/use-lab-connection";
+import { ActionMenu, type Action } from "./action-menu";
 import { ConfirmDialog } from "./confirm-dialog";
 import { LabBoard, type BoardCursor, type Tool, type Zoom } from "./lab-board";
 import { LabHeader } from "./lab-header";
+import { PeopleSheet, RevertSheet } from "./lab-moderation";
+import { ReportDialog } from "./report-dialog";
 import { Icon, type IconName } from "./icons";
 import styles from "./lab.module.css";
 
@@ -33,6 +36,9 @@ export function LiveLab({ lab, user, socketBase }: Props) {
   const [zoom, setZoom] = useState<Zoom>("fit");
   const [scale, setScale] = useState(1);
   const [ending, setEnding] = useState(false);
+  const [panel, setPanel] = useState<"revert" | "people" | null>(null);
+  const [reporting, setReporting] = useState<ReportSubject | null>(null);
+  const [said, setSaid] = useState("");
   const placed = useRef(0);
   const center = useRef<(() => [number, number]) | null>(null);
   const lastCursor = useRef(0);
@@ -40,6 +46,31 @@ export function LiveLab({ lab, user, socketBase }: Props) {
   const { state, sendCursor, hideCursor } = useLabConnection(lab.id, socketBase, doc, onEnded);
   const editable = state.status === "live" && state.role === "editor" && user !== null;
   const isHost = user?.id === lab.host.id;
+  const canManage = isHost || canModerate(user);
+  const removed = state.status === "removed";
+  const options: Action[] = [
+    ...(canManage && !removed
+      ? [
+          { label: "Voltar o quadro", icon: "rewind" as const, onSelect: () => setPanel("revert") },
+          { label: "Remover pessoas", icon: "block" as const, onSelect: () => setPanel("people") },
+        ]
+      : []),
+    ...(user && !isHost
+      ? [
+          {
+            label: "Denunciar laboratório",
+            icon: "flag" as const,
+            danger: true,
+            onSelect: () => setReporting({ type: "lab", id: lab.id, label: lab.title ?? lab.quest.title }),
+          },
+        ]
+      : []),
+  ];
+
+  function done(text: string) {
+    setPanel(null);
+    setSaid(text);
+  }
 
   useEffect(() => {
     const sync = () => setStacks({ undo: history.canUndo(), redo: history.canRedo() });
@@ -133,7 +164,9 @@ export function LiveLab({ lab, user, socketBase }: Props) {
         ? "Conexão perdida. Tentando de novo..."
         : state.status === "ended"
           ? "O laboratório foi encerrado. Abrindo o replay..."
-          : state.notice;
+          : removed
+            ? "Quem abriu o laboratório removeu você. Você não pode mais entrar nesta sala."
+            : state.notice || said;
 
   return (
     <div className={styles.lab}>
@@ -148,11 +181,12 @@ export function LiveLab({ lab, user, socketBase }: Props) {
           {state.people.length > 5 && <li className={styles.more}>+{state.people.length - 5}</li>}
         </ul>
         {state.viewers > 0 && <p className={styles.viewers}>{state.viewers === 1 ? "1 assistindo" : `${state.viewers} assistindo`}</p>}
-        {isHost && (
+        {canManage && !removed && (
           <button type="button" className={styles.end} onClick={() => setEnding(true)}>
             Encerrar
           </button>
         )}
+        {options.length > 0 && <ActionMenu label="Opções do laboratório" actions={options} />}
       </LabHeader>
 
       {editable ? (
@@ -190,7 +224,9 @@ export function LiveLab({ lab, user, socketBase }: Props) {
       ) : (
         <div className={styles.toolbar}>
           <p className={styles.watching}>
-            {state.reason === "full" ? (
+            {removed ? (
+              "Você foi removido deste laboratório."
+            ) : state.reason === "full" ? (
               "A sala chegou ao limite de pessoas editando. Você está assistindo."
             ) : user ? (
               "Você está assistindo."
@@ -223,6 +259,15 @@ export function LiveLab({ lab, user, socketBase }: Props) {
       <p role="status" className={styles.status}>
         {status}
       </p>
+
+      {canManage && user && (
+        <>
+          <RevertSheet lab={lab} open={panel === "revert"} onClose={() => setPanel(null)} onDone={done} />
+          <PeopleSheet lab={lab} people={state.people} me={user.id} open={panel === "people"} onClose={() => setPanel(null)} onDone={done} />
+        </>
+      )}
+
+      <ReportDialog subject={reporting} onClose={() => setReporting(null)} />
 
       <ConfirmDialog
         open={ending}

@@ -6,7 +6,7 @@ import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
 import { useDeck } from "@/lib/deck-store";
 import { loginPath } from "@/lib/params";
-import { DEPTH_LEVELS, type Contribution, type DepthLevel, type QuestSummary } from "@/lib/types";
+import { DEPTH_LEVELS, type Contribution, type DepthLevel, type QuestSummary, type ReportSubject } from "@/lib/types";
 import { LEVELS } from "@/lib/vocabulary";
 import styles from "./answers-sheet.module.css";
 import button from "./button.module.css";
@@ -23,11 +23,12 @@ type Props = {
   userId: string | null;
   onChange: (state: SheetState | null) => void;
   onChanged: () => void;
+  onReport: (subject: ReportSubject) => void;
 };
 
 type Notice = { level: DepthLevel; text: string; version: number };
 
-export function AnswersSheet({ quest, state, userId, onChange, onChanged }: Props) {
+export function AnswersSheet({ quest, state, userId, onChange, onChanged, onReport }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const levelsRef = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(state);
@@ -145,6 +146,9 @@ export function AnswersSheet({ quest, state, userId, onChange, onChanged }: Prop
                     userId={userId}
                     onEdit={(contribution) => onChange({ level, compose: false, editing: contribution })}
                     onDelete={setDeleting}
+                    onReport={(contribution) =>
+                      onReport({ type: "contribution", id: contribution.id, label: `Resposta de ${contribution.author.displayName}` })
+                    }
                   />
                 </>
               )}

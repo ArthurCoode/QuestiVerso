@@ -7,7 +7,7 @@ import { loadDeck, useDeck, type DeckState } from "@/lib/deck-store";
 import { SLIDES, WORMHOLE_SLIDE, levelAt, snapIndex, totalAnswers } from "@/lib/feed";
 import { hostOf } from "@/lib/format";
 import { useTrail } from "@/lib/trail";
-import { DEPTH_LEVELS, type Author, type Deck, type DepthLevel, type QuestSummary, type Reason } from "@/lib/types";
+import { DEPTH_LEVELS, type Author, type Deck, type DepthLevel, type QuestSummary, type Reason, type ReportSubject } from "@/lib/types";
 import { ANGLE_NAMES, LEVELS, TYPES } from "@/lib/vocabulary";
 import { ActionMenu } from "./action-menu";
 import { Avatar } from "./avatar";
@@ -37,11 +37,12 @@ type Props = {
   onDelete: () => void;
   onOpenWormholes: () => void;
   onOpenLabs: () => void;
+  onReport: (subject: ReportSubject) => void;
   onError: (message: string) => void;
 };
 
 export function QuestPost(props: Props) {
-  const { quest, load, near, animate, initialDeck, initialSlide = 0, reason, headingLevel, userId, onOpenAnswers, onShare, onDelete, onOpenWormholes, onOpenLabs, onError } = props;
+  const { quest, load, near, animate, initialDeck, initialSlide = 0, reason, headingLevel, userId, onOpenAnswers, onShare, onDelete, onOpenWormholes, onOpenLabs, onReport, onError } = props;
   const router = useRouter();
   const trackRef = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(initialSlide);
@@ -137,7 +138,7 @@ export function QuestPost(props: Props) {
                 <EditedBadge at={deck?.quest.editedAt ?? quest.editedAt} />
                 <small>@{quest.author.username}</small>
               </AuthorLink>
-              {userId === quest.author.id && (
+              {userId === quest.author.id ? (
                 <ActionMenu
                   label="Opções da quest"
                   className={styles.options}
@@ -146,6 +147,21 @@ export function QuestPost(props: Props) {
                     { label: "Apagar", icon: "trash", danger: true, onSelect: onDelete },
                   ]}
                 />
+              ) : (
+                userId && (
+                  <ActionMenu
+                    label="Opções da quest"
+                    className={styles.options}
+                    actions={[
+                      {
+                        label: "Denunciar",
+                        icon: "flag",
+                        danger: true,
+                        onSelect: () => onReport({ type: "quest", id: quest.id, label: quest.title }),
+                      },
+                    ]}
+                  />
+                )
               )}
             </div>
             <Title id={titleId} className={styles.title}>

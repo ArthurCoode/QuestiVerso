@@ -51,6 +51,16 @@ const PATHS = {
   formula: <path d="M18 6V4H6l7 8-7 8h12v-2" />,
   minus: <path d="M5 12h14" />,
   fit: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  block: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M6.5 6.5l11 11" />
+    </>
+  ),
+  shield: <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z" />,
+  rewind: <path d="M11 7l-6 5 6 5zM19 7l-6 5 6 5z" />,
+  exit: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
 };
 
 export type IconName = keyof typeof PATHS;

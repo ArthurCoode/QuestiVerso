@@ -22,6 +22,17 @@
   overflow-wrap: anywhere;
 }
 
+.menu {
+  flex: none;
+  align-self: flex-start;
+  margin-left: auto;
+}
+
+.blocked {
+  flex-basis: 100%;
+  color: var(--chalk-soft);
+}
+
 .name {
   font-size: clamp(1.5rem, 6vw, 2.1rem);
   line-height: 1.1;

@@ -19,7 +19,13 @@ export type Area = { slug: string; name: string };
 
 export type Author = { id: string; username: string; displayName: string };
 
-export type CurrentUser = Author & { email: string };
+export type Role = "user" | "moderator" | "admin";
+
+export type CurrentUser = Author & { email: string; role: Role };
+
+export function canModerate(user: { role: Role } | null): boolean {
+  return user?.role === "moderator" || user?.role === "admin";
+}
 
 export type QuestSummary = {
   id: string;
@@ -81,6 +87,7 @@ export type Profile = Author & {
   bio: string | null;
   counts: { quests: number; answers: number; followers: number; following: number };
   followedByMe: boolean;
+  blockedByMe: boolean;
 };
 
 export type Person = Author & { bio: string | null; followedByMe: boolean };
@@ -105,4 +112,42 @@ export type Lab = {
   forkedFrom: { id: string; seq: number } | null;
   eventCount: number;
   people: Author[];
+};
+
+export const REPORT_REASON_VALUES = ["spam", "harassment", "misinformation", "sexual_content", "minor_safety", "other"] as const;
+
+export type ReportReason = (typeof REPORT_REASON_VALUES)[number];
+
+export type ReportTarget = "user" | "quest" | "contribution" | "lab";
+
+export type ReportSubject = { type: ReportTarget; id: string; label: string };
+
+export type ModerationAction =
+  | "hide_content"
+  | "restore_content"
+  | "suspend_user"
+  | "unsuspend_user"
+  | "warn_user"
+  | "end_lab"
+  | "dismiss_report";
+
+export type QueueItem = {
+  targetType: ReportTarget;
+  targetId: string;
+  preview: { title: string; text: string | null; author: Author; link: string; hidden: boolean; suspendedUntil: string | null };
+  reports: number;
+  reasons: Partial<Record<ReportReason, number>>;
+  latest: { reason: ReportReason; details: string | null; reporter: string; at: string }[];
+  firstAt: string;
+  lastAt: string;
+};
+
+export type ModerationEntry = {
+  id: string;
+  action: string;
+  targetType: ReportTarget;
+  targetId: string;
+  moderator: string | null;
+  note: string | null;
+  at: string;
 };

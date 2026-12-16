@@ -1,4 +1,33 @@
-import type { Angle, DepthLevel, LabType, QuestType, Relation } from "./types";
+import type { Angle, DepthLevel, LabType, QuestType, Relation, ReportReason, ReportTarget } from "./types";
+
+export const REPORT_REASONS: Record<ReportReason, { name: string; hint: string }> = {
+  spam: { name: "Spam ou propaganda", hint: "Links de venda, repetição, conteúdo fora do assunto" },
+  harassment: { name: "Ataque ou assédio", hint: "Ofensas, ameaças ou perseguição a alguém" },
+  misinformation: { name: "Informação falsa", hint: "Afirma como fato algo que as fontes desmentem" },
+  sexual_content: { name: "Conteúdo sexual", hint: "Nudez ou conteúdo sexual explícito" },
+  minor_safety: { name: "Risco a menores", hint: "Qualquer coisa que coloque crianças ou adolescentes em risco" },
+  other: { name: "Outro motivo", hint: "Conte nos detalhes o que aconteceu" },
+};
+
+export const REPORT_TARGETS: Record<ReportTarget, string> = {
+  user: "Pessoa",
+  quest: "Quest",
+  contribution: "Resposta",
+  lab: "Laboratório",
+};
+
+export const MODERATION_ACTIONS: Record<string, string> = {
+  hide_content: "Escondeu",
+  restore_content: "Restaurou",
+  suspend_user: "Suspendeu",
+  unsuspend_user: "Reativou",
+  warn_user: "Avisou",
+  end_lab: "Encerrou",
+  dismiss_report: "Descartou as denúncias",
+  auto_hide: "Escondido automaticamente",
+  kick_from_lab: "Removeu do laboratório",
+  revert_lab: "Voltou o quadro",
+};
 
 export const LAB_TYPES: Record<LabType, { name: string; hint: string }> = {
   explore: { name: "Explorar", hint: "Puxar o fio de uma ideia em grupo" },

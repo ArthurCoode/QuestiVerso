@@ -1,0 +1,42 @@
+.report {
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.report form {
+  display: grid;
+  gap: 1rem;
+}
+
+.reasons {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reasons legend {
+  margin-bottom: 0.3rem;
+  font-family: var(--font-title);
+  font-weight: 500;
+}
+
+.done {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: start;
+}
+
+.done svg {
+  width: 2rem;
+  height: 2rem;
+  color: var(--amber);
+}
+
+@media (min-width: 56rem) {
+  .report {
+    width: min(30rem, calc(100vw - 2rem));
+  }
+}

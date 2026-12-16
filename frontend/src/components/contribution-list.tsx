@@ -21,6 +21,7 @@ type Props = {
   userId: string | null;
   onEdit: (contribution: Contribution) => void;
   onDelete: (contribution: Contribution) => void;
+  onReport: (contribution: Contribution) => void;
 };
 
 type State = { page?: Page<Contribution>; loading: boolean; error?: string };
@@ -37,7 +38,7 @@ function contributionsPath(questId: string, level: DepthLevel, cursor?: string |
   return `/api/quests/${encodeURIComponent(questId)}/contributions?${params}`;
 }
 
-export function ContributionList({ questId, level, userId, onEdit, onDelete }: Props) {
+export function ContributionList({ questId, level, userId, onEdit, onDelete, onReport }: Props) {
   const [state, setState] = useState<State>({ loading: true });
   const [attempt, setAttempt] = useState(0);
 
@@ -133,7 +134,7 @@ export function ContributionList({ questId, level, userId, onEdit, onDelete }: P
                 )}
               </div>
               <div className={styles.side}>
-                {userId === contribution.author.id && (
+                {userId === contribution.author.id ? (
                   <ActionMenu
                     label="Opções da resposta"
                     actions={[
@@ -141,6 +142,13 @@ export function ContributionList({ questId, level, userId, onEdit, onDelete }: P
                       { label: "Apagar", icon: "trash", danger: true, onSelect: () => onDelete(contribution) },
                     ]}
                   />
+                ) : (
+                  userId && (
+                    <ActionMenu
+                      label="Opções da resposta"
+                      actions={[{ label: "Denunciar", icon: "flag", danger: true, onSelect: () => onReport(contribution) }]}
+                    />
+                  )
                 )}
                 <ThinkButton contribution={contribution} userId={userId} returnTo={returnTo} variant="inline" />
               </div>

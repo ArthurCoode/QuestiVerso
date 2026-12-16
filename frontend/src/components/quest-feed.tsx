@@ -8,11 +8,12 @@ import { ApiError } from "@/lib/api-error";
 import { forgetDeck, loadDeck, seedDeck } from "@/lib/deck-store";
 import { SLIDES, shouldLoadMore, snapIndex } from "@/lib/feed";
 import { shareLink } from "@/lib/share";
-import type { Deck, FeedPage, FeedTab, Page, QuestSummary, Reason } from "@/lib/types";
+import type { Deck, FeedPage, FeedTab, Page, QuestSummary, Reason, ReportSubject } from "@/lib/types";
 import { AnswersSheet, type SheetState } from "./answers-sheet";
 import button from "./button.module.css";
 import { ConfirmDialog } from "./confirm-dialog";
 import { LabSheet } from "./lab-sheet";
+import { ReportDialog } from "./report-dialog";
 import { WormholeSheet } from "./wormhole-sheet";
 import { Icon } from "./icons";
 import styles from "./quest-feed.module.css";
@@ -56,6 +57,7 @@ export function QuestFeed({ firstPage, userId, initialDecks, single, notice, fee
   const [deleting, setDeleting] = useState<QuestSummary | null>(null);
   const [wormholes, setWormholes] = useState<QuestSummary | null>(null);
   const [labs, setLabs] = useState<QuestSummary | null>(null);
+  const [reporting, setReporting] = useState<ReportSubject | null>(null);
   const [reasons, setReasons] = useState(feed?.reasons ?? {});
 
   useEffect(() => {
@@ -201,6 +203,7 @@ export function QuestFeed({ firstPage, userId, initialDecks, single, notice, fee
             onDelete={() => setDeleting(item)}
             onOpenWormholes={() => setWormholes(item)}
             onOpenLabs={() => setLabs(item)}
+            onReport={setReporting}
             onError={say}
           />
         ))}
@@ -249,12 +252,21 @@ export function QuestFeed({ firstPage, userId, initialDecks, single, notice, fee
       )}
 
       {quest && (
-        <AnswersSheet quest={quest} state={sheet} userId={userId} onChange={setSheet} onChanged={() => loadDeck(quest.id, true)} />
+        <AnswersSheet
+          quest={quest}
+          state={sheet}
+          userId={userId}
+          onChange={setSheet}
+          onChanged={() => loadDeck(quest.id, true)}
+          onReport={setReporting}
+        />
       )}
 
       <WormholeSheet quest={wormholes} userId={userId} onClose={() => setWormholes(null)} />
 
       <LabSheet quest={labs} userId={userId} onClose={() => setLabs(null)} />
+
+      <ReportDialog subject={reporting} onClose={() => setReporting(null)} />
 
       <ConfirmDialog
         open={deleting !== null}

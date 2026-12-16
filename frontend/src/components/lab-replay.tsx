@@ -7,15 +7,18 @@ import * as Y from "yjs";
 import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
 import { formatDate } from "@/lib/format";
-import { parseRecords, toBase64, type LabRecord } from "@/lib/lab-protocol";
+import { loadEvents } from "@/lib/lab-events";
+import { toBase64, type LabRecord } from "@/lib/lab-protocol";
 import { appliedAt, clock, timeline } from "@/lib/lab-replay";
 import { loginPath } from "@/lib/params";
-import type { Lab } from "@/lib/types";
+import type { Lab, ReportSubject } from "@/lib/types";
+import { ActionMenu } from "./action-menu";
 import button from "./button.module.css";
 import { Icon } from "./icons";
 import { LabBoard, type Zoom } from "./lab-board";
 import { LabHeader } from "./lab-header";
 import { ZoomControls } from "./live-lab";
+import { ReportDialog } from "./report-dialog";
 import styles from "./lab.module.css";
 
 const SPEEDS = [1, 2, 4];
@@ -23,25 +26,9 @@ const ZOOMS = [0.35, 0.5, 0.75, 1, 1.25];
 
 type Loaded = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; records: LabRecord[] };
 
-async function loadEvents(labId: string): Promise<LabRecord[]> {
-  const records: LabRecord[] = [];
-  let after = 0;
-  while (true) {
-    const response = await fetch(`/api/labs/${labId}/events?after=${after}`, { cache: "no-store" });
-    if (!response.ok) {
-      throw new Error("events");
-    }
-    const page = parseRecords(new Uint8Array(await response.arrayBuffer()));
-    records.push(...page);
-    if (response.headers.get("X-More-Events") !== "true" || page.length === 0) {
-      return records;
-    }
-    after = page[page.length - 1]?.seq ?? after;
-  }
-}
-
 export function LabReplay({ lab, userId }: { lab: Lab; userId: string | null }) {
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
+  const [reporting, setReporting] = useState<ReportSubject | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -57,7 +44,21 @@ export function LabReplay({ lab, userId }: { lab: Lab; userId: string | null }) 
     <div className={styles.lab}>
       <LabHeader lab={lab} live={false}>
         <p className={styles.viewers}>{lab.endedAt ? `Encerrado em ${formatDate(lab.endedAt)}` : "Encerrado"}</p>
+        {userId && userId !== lab.host.id && (
+          <ActionMenu
+            label="Opções do replay"
+            actions={[
+              {
+                label: "Denunciar laboratório",
+                icon: "flag",
+                danger: true,
+                onSelect: () => setReporting({ type: "lab", id: lab.id, label: lab.title ?? lab.quest.title }),
+              },
+            ]}
+          />
+        )}
       </LabHeader>
+      <ReportDialog subject={reporting} onClose={() => setReporting(null)} />
       {loaded.status === "loading" && (
         <p className={styles.status} aria-busy="true">
           Carregando o replay...

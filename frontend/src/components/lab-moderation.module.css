@@ -1,0 +1,85 @@
+.revert {
+  height: 92dvh;
+}
+
+.preview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  overflow: hidden;
+}
+
+.controls {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.9rem 1.1rem max(1.1rem, env(safe-area-inset-bottom));
+}
+
+.controls input[type="range"] {
+  width: 100%;
+  accent-color: var(--amber);
+}
+
+.point {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--chalk-soft);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.message {
+  color: var(--danger);
+}
+
+.message:empty {
+  display: none;
+}
+
+.state {
+  padding: 2rem 1.1rem;
+  color: var(--chalk-soft);
+}
+
+.people {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.person span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.person small {
+  color: var(--chalk-soft);
+}
+
+@media (min-width: 56rem) {
+  .revert {
+    width: min(56rem, 100vw);
+  }
+}

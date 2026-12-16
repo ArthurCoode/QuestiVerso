@@ -10,7 +10,7 @@ const FLUSH_DELAY = 60;
 const MAX_MESSAGE = 60_000;
 const MAX_RETRY_DELAY = 10_000;
 
-export type LabStatus = "connecting" | "live" | "reconnecting" | "ended" | "failed";
+export type LabStatus = "connecting" | "live" | "reconnecting" | "ended" | "failed" | "removed";
 
 export type LabConnection = {
   status: LabStatus;
@@ -36,6 +36,7 @@ type ServerText =
   | { type: "ready"; role: "editor" | "viewer"; reason: "visitor" | "full" | null }
   | { type: "presence"; people: Author[]; viewers: number }
   | { type: "ended" }
+  | { type: "removed" }
   | { type: "error"; message: string; code?: string };
 
 export function socketAddress(base: string | null, labId: string): string {
@@ -118,6 +119,10 @@ export function useLabConnection(labId: string, socketBase: string | null, doc: 
         stopped = true;
         setState((current) => ({ ...current, status: "ended", cursors: {} }));
         endedRef.current();
+      } else if (data.type === "removed") {
+        stopped = true;
+        editor = false;
+        setState((current) => ({ ...current, status: "removed", role: null, cursors: {}, people: [], viewers: 0 }));
       } else if (data.type === "error") {
         if (data.code === "full") {
           full = true;

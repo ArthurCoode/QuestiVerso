@@ -17,7 +17,7 @@ const GENERIC_MESSAGES: Record<number, string> = {
 export async function toApiError(response: Response): Promise<ApiError> {
   const problem = await response.json().catch(() => null);
   const fields: Record<string, string> = problem?.errors ?? {};
-  const isOurMessage = Object.keys(fields).length > 0 || [401, 403, 404, 409].includes(response.status);
+  const isOurMessage = Object.keys(fields).length > 0 || [401, 403, 404, 409, 410, 429].includes(response.status);
   const message =
     (isOurMessage && typeof problem?.detail === "string" && problem.detail) ||
     GENERIC_MESSAGES[response.status] ||

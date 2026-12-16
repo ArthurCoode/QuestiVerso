@@ -4,7 +4,23 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { toApiError } from "./api-error";
 import { assembleDeck } from "./deck";
-import type { Area, AuthoredAnswer, CurrentUser, Deck, FeedPage, FeedTab, Lab, Page, Person, Profile, Quest, QuestSummary } from "./types";
+import type {
+  Area,
+  Author,
+  AuthoredAnswer,
+  CurrentUser,
+  Deck,
+  FeedPage,
+  FeedTab,
+  Lab,
+  ModerationEntry,
+  Page,
+  Person,
+  Profile,
+  Quest,
+  QuestSummary,
+  QueueItem,
+} from "./types";
 
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
 const SESSION_COOKIE = "SESSION";
@@ -29,7 +45,7 @@ async function read<T>(path: string): Promise<T> {
 
 async function readOrNull<T>(path: string): Promise<T | null> {
   const response = await get(path, true);
-  if (response.status === 404 || response.status === 400) {
+  if (response.status === 404 || response.status === 400 || response.status === 410) {
     return null;
   }
   if (!response.ok) {
@@ -74,6 +90,23 @@ export function getAuthorAnswers(username: string): Promise<Page<AuthoredAnswer>
 
 export function getPeople(username: string, list: "followers" | "following"): Promise<Page<Person>> {
   return read(`/api/users/${encodeURIComponent(username)}/${list}`);
+}
+
+export async function isQuestRemoved(id: string): Promise<boolean> {
+  const response = await get(`/api/quests/${encodeURIComponent(id)}`, true);
+  return response.status === 410;
+}
+
+export function getBlockedPeople(): Promise<Author[]> {
+  return read<Author[]>("/api/me/blocks").catch(() => []);
+}
+
+export function getModerationQueue(): Promise<QueueItem[]> {
+  return read("/api/mod/reports");
+}
+
+export function getModerationHistory(): Promise<ModerationEntry[]> {
+  return read("/api/mod/actions");
 }
 
 export const getQuest = cache((id: string) => readOrNull<Quest>(`/api/quests/${encodeURIComponent(id)}`));
