@@ -1,0 +1,87 @@
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  animation: opening-fallback 400ms ease 7s forwards;
+}
+
+.opening[data-running] {
+  animation: none;
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+}
+
+.mark {
+  position: fixed;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.mark svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.halo {
+  position: absolute;
+  top: 69.45%;
+  left: 69.45%;
+  width: 260%;
+  height: 260%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f2b04a59 0%, #f2b04a1f 22%, #f2b04a00 60%);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+
+.skip {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: 1rem;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1px solid #ece7da33;
+  border-radius: var(--pill);
+  background: #0c121180;
+  color: #ece7dacc;
+  font-size: 0.9rem;
+  opacity: 0;
+  backdrop-filter: blur(8px);
+  transition:
+    border-color 160ms,
+    color 160ms;
+}
+
+.skip:hover,
+.skip:focus-visible {
+  border-color: var(--amber);
+  color: var(--chalk);
+}
+
+@keyframes opening-fallback {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

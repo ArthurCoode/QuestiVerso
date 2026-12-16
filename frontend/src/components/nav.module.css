@@ -75,11 +75,20 @@
   }
 
   .brand {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
     padding: 0 0.8rem 1.4rem;
     font: 400 1.5rem var(--font-title);
     letter-spacing: -0.03em;
     text-decoration: none;
+  }
+
+  .mark {
+    flex: none;
+    width: 1.9rem;
+    height: 1.9rem;
+    color: var(--chalk);
   }
 
   .brand strong {

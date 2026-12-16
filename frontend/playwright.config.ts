@@ -10,7 +10,15 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   workers: 2,
   reporter: "list",
-  use: { baseURL: `http://localhost:${FRONTEND_PORT}`, locale: "pt-BR", trace: "retain-on-failure" },
+  use: {
+    baseURL: `http://localhost:${FRONTEND_PORT}`,
+    locale: "pt-BR",
+    trace: "retain-on-failure",
+    storageState: {
+      cookies: [{ name: "qv_abertura", value: "1", domain: "localhost", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }],
+      origins: [],
+    },
+  },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
     { name: "mobile", use: { ...devices["Pixel 7"], channel: "chrome" } },

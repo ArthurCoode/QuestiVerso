@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createQuest, newAccount, register } from "./helpers";
+import { createQuest, newAccount, register, skipOpening } from "./helpers";
 
 function board(page: Page) {
   return page.getByRole("region", { name: "Quadro do laboratório" });
@@ -72,6 +72,7 @@ test("live labs show up on the home and visitors are asked to log in to open one
   const path = await openLab(page, `Vácuo ${ana.username}`);
 
   const visitor = await browser.newPage();
+  await skipOpening(visitor);
   await visitor.goto("/");
   const strip = visitor.getByRole("navigation", { name: "Laboratórios ao vivo agora" });
   await strip.getByRole("link", { name: new RegExp(`Vácuo ${ana.username}`) }).click();
