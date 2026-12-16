@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiGet } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
@@ -107,7 +108,9 @@ export function ContributionList({ questId, level, userId, onEdit, onDelete }: P
               <Avatar name={contribution.author.displayName} />
               <div className={styles.main}>
                 <p className={styles.byline}>
-                  <strong>{contribution.author.displayName}</strong>
+                  <Link href={`/u/${contribution.author.username}`} className={styles.authorLink}>
+                    <strong>{contribution.author.displayName}</strong>
+                  </Link>
                   <span>{ANGLE_NAMES[contribution.angle]}</span>
                   <time dateTime={contribution.createdAt}>{formatDate(contribution.createdAt)}</time>
                   <EditedBadge at={contribution.editedAt} />

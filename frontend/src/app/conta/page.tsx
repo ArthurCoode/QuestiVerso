@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Avatar } from "@/components/avatar";
+import button from "@/components/button.module.css";
 import { LogoutButton } from "@/components/logout-button";
+import { ProfileForm } from "@/components/profile-form";
 import { Stage } from "@/components/stage";
-import { getCurrentUser } from "@/lib/api-server";
+import { getCurrentUser, getProfile } from "@/lib/api-server";
 import { loginPath } from "@/lib/params";
 import styles from "./conta.module.css";
 
@@ -14,6 +17,8 @@ export default async function AccountPage() {
   if (!user) {
     redirect(loginPath("/conta"));
   }
+  const profile = await getProfile(user.username);
+
   return (
     <Stage art="what_if" title="Sua conta">
       <div className={styles.profile}>
@@ -24,7 +29,10 @@ export default async function AccountPage() {
           <p className={styles.soft}>{user.email}</p>
         </div>
       </div>
-      <p className={styles.soft}>Seu perfil, com suas quests e quem você segue, chega em breve.</p>
+      <Link href={`/u/${user.username}`} className={`${button.button} ${button.quiet}`}>
+        Ver seu perfil
+      </Link>
+      <ProfileForm displayName={user.displayName} bio={profile?.bio ?? null} />
       <LogoutButton />
     </Stage>
   );

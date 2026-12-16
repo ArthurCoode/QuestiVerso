@@ -22,6 +22,12 @@ function subscribe(listener: () => void) {
   };
 }
 
+export function seedDeck(deck: Deck): void {
+  if (states.get(deck.quest.id)?.status !== "ready") {
+    publish(deck.quest.id, { status: "ready", deck });
+  }
+}
+
 export function forgetDeck(id: string): void {
   if (states.delete(id)) {
     listeners.forEach((listener) => listener());

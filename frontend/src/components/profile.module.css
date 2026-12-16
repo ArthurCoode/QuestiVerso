@@ -1,0 +1,288 @@
+.page {
+  width: min(100%, 60rem);
+  min-height: 100%;
+  margin-inline: auto;
+}
+
+.header {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem 1.1rem 0;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.identity > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-size: clamp(1.5rem, 6vw, 2.1rem);
+  line-height: 1.1;
+}
+
+.handle {
+  color: var(--chalk-soft);
+}
+
+.bio {
+  max-width: 48ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--chalk-soft);
+  font-size: 0.95rem;
+}
+
+.stats strong {
+  color: var(--chalk);
+  font-family: var(--font-title);
+  font-weight: 600;
+}
+
+.stats a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.stats a:hover {
+  color: var(--chalk);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.actions > :first-child {
+  min-width: 9rem;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+
+.error:empty {
+  display: none;
+}
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0.4rem -1.1rem 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--ground);
+}
+
+.tabs a {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  border-bottom: 2px solid transparent;
+  color: var(--chalk-soft);
+  font: 500 0.95rem var(--font-title);
+  text-decoration: none;
+}
+
+.tabs a:hover {
+  color: var(--chalk);
+}
+
+.tabs a[aria-current="page"] {
+  border-color: var(--amber);
+  color: var(--chalk);
+}
+
+.grid {
+  padding-top: 2px;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 3rem 1.5rem;
+  color: var(--chalk-soft);
+  text-align: center;
+}
+
+.answers {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.answer {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1.1rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--chalk);
+  text-decoration: none;
+  transition: background-color 160ms;
+}
+
+.answer:hover {
+  background: var(--raised);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.7rem;
+  color: var(--chalk-soft);
+  font-size: 0.85rem;
+}
+
+.meta b {
+  color: var(--amber);
+  font: 500 0.78rem var(--font-title);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.quest {
+  font: 500 1.1rem/1.3 var(--font-title);
+}
+
+.excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--chalk-soft);
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.thinks {
+  color: var(--chalk-soft);
+  font-size: 0.85rem;
+}
+
+.more {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1.5rem 1rem 2.5rem;
+}
+
+.more p {
+  color: var(--danger);
+}
+
+.more p:empty {
+  display: none;
+}
+
+.people {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem 1.1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.personLink {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+  color: var(--chalk);
+  text-decoration: none;
+}
+
+.personLink > span {
+  display: grid;
+  min-width: 0;
+}
+
+.personLink strong {
+  overflow: hidden;
+  font: 600 1rem var(--font-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.personLink small,
+.personBio {
+  overflow: hidden;
+  color: var(--chalk-soft);
+  font-size: 0.88rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.listHeader h1 {
+  font-size: 1.3rem;
+}
+
+.listHeader a {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  color: var(--chalk);
+}
+
+.listHeader a:hover {
+  background: var(--chip);
+}
+
+.listHeader svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.listHeader small {
+  display: block;
+  color: var(--chalk-soft);
+  font-size: 0.85rem;
+}
+
+@media (min-width: 56rem) {
+  .header {
+    padding-top: 2.5rem;
+  }
+}

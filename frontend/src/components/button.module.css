@@ -62,3 +62,9 @@
 .wide {
   width: 100%;
 }
+
+.small {
+  min-width: 6.5rem;
+  padding-inline: 0.9rem;
+  font-size: 0.9rem;
+}

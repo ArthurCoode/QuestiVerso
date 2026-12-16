@@ -1,0 +1,41 @@
+.home {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.home > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+.tabs {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.6rem;
+}
+
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: var(--pill);
+  color: var(--chalk-soft);
+  font: 500 0.98rem var(--font-title);
+  text-decoration: none;
+  transition:
+    background-color 160ms,
+    color 160ms;
+}
+
+.tabs a:hover {
+  color: var(--chalk);
+}
+
+.tabs a[aria-current="page"] {
+  background: var(--chip);
+  color: var(--chalk);
+}

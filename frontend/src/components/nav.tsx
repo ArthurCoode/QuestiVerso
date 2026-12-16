@@ -15,7 +15,7 @@ export function Nav({ signedIn }: { signedIn: boolean }) {
   const onAccountPage = pathname === "/entrar" || pathname === "/cadastro";
 
   const items: Item[] = [
-    { href: "/", label: "Início", icon: "home", current: pathname === "/" },
+    { href: "/", label: "Início", icon: "home", current: pathname === "/" || pathname === "/seguindo" },
     { href: "/explorar", label: "Explorar", icon: "explore", current: pathname === "/explorar" },
     { href: "/nova", label: "Criar quest", icon: "plus", current: pathname === "/nova", create: true },
     signedIn

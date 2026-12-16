@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiGet, apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
-import { forgetDeck, loadDeck } from "@/lib/deck-store";
+import { forgetDeck, loadDeck, seedDeck } from "@/lib/deck-store";
 import { SLIDES, shouldLoadMore, snapIndex } from "@/lib/feed";
 import { shareLink } from "@/lib/share";
-import type { Deck, Page, QuestSummary } from "@/lib/types";
+import type { Deck, FeedPage, FeedTab, Page, QuestSummary, Reason } from "@/lib/types";
 import { AnswersSheet, type SheetState } from "./answers-sheet";
 import button from "./button.module.css";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -23,7 +23,19 @@ type Props = {
   initialDecks?: Record<string, Deck>;
   single?: { initialSlide: number };
   notice?: string;
+  feed?: { tab: FeedTab; reasons: Record<string, Reason | null> };
 };
+
+async function nextFeedPage(
+  tab: FeedTab,
+  cursor: string,
+  setReasons: (update: (known: Record<string, Reason | null>) => Record<string, Reason | null>) => void,
+): Promise<Page<QuestSummary>> {
+  const page = await apiGet<FeedPage>(`/api/feed?tab=${tab}&cursor=${encodeURIComponent(cursor)}`);
+  page.items.forEach((item) => seedDeck({ quest: item.quest, top: item.top }));
+  setReasons((known) => ({ ...known, ...Object.fromEntries(page.items.map((item) => [item.quest.id, item.reason])) }));
+  return { items: page.items.map((item) => item.quest), nextCursor: page.nextCursor };
+}
 
 const TYPING = "input, textarea, select, [contenteditable='true']";
 
@@ -31,7 +43,7 @@ function stillMotion(): ScrollBehavior {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 }
 
-export function QuestFeed({ firstPage, userId, initialDecks, single, notice }: Props) {
+export function QuestFeed({ firstPage, userId, initialDecks, single, notice, feed }: Props) {
   const router = useRouter();
   const feedRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState(firstPage.items);
@@ -42,6 +54,7 @@ export function QuestFeed({ firstPage, userId, initialDecks, single, notice }: P
   const [toast, setToast] = useState<{ text: string; key: number } | undefined>(notice ? { text: notice, key: 0 } : undefined);
   const [deleting, setDeleting] = useState<QuestSummary | null>(null);
   const [wormholes, setWormholes] = useState<QuestSummary | null>(null);
+  const [reasons, setReasons] = useState(feed?.reasons ?? {});
 
   useEffect(() => {
     if (notice) {
@@ -57,7 +70,9 @@ export function QuestFeed({ firstPage, userId, initialDecks, single, notice }: P
     }
     setLoading({ busy: true });
     try {
-      const next = await apiGet<Page<QuestSummary>>(`/api/quests?cursor=${encodeURIComponent(cursor)}`);
+      const next = feed
+        ? await nextFeedPage(feed.tab, cursor, setReasons)
+        : await apiGet<Page<QuestSummary>>(`/api/quests?cursor=${encodeURIComponent(cursor)}`);
       setItems((known) => {
         const ids = new Set(known.map((item) => item.id));
         return [...known, ...next.items.filter((item) => !ids.has(item.id))];
@@ -67,7 +82,7 @@ export function QuestFeed({ firstPage, userId, initialDecks, single, notice }: P
     } catch (error) {
       setLoading({ busy: false, error: error instanceof ApiError ? error.message : "Não foi possível carregar mais quests." });
     }
-  }, [cursor, loading.busy]);
+  }, [cursor, loading.busy, feed]);
 
   const say = useCallback((text: string) => setToast({ text, key: Date.now() }), []);
 
@@ -173,6 +188,7 @@ export function QuestFeed({ firstPage, userId, initialDecks, single, notice }: P
             animate={index === current && sheet === null}
             initialDeck={initialDecks?.[item.id]}
             initialSlide={single ? single.initialSlide : 0}
+            reason={reasons[item.id] ?? null}
             headingLevel={single ? 1 : 2}
             userId={userId}
             onOpenAnswers={(level, compose) => {

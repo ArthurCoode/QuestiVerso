@@ -68,3 +68,23 @@ export type QuestMap = {
 };
 
 export type Reaction ={ thinkCount: number; reactedByMe: boolean };
+
+export type FeedTab = "for_you" | "following";
+
+export type Reason = { kind: "created" | "answered"; actor: Author; level: DepthLevel | null };
+
+export type FeedItem = Deck & { reason: Reason | null };
+
+export type FeedPage = { items: FeedItem[]; nextCursor: string | null };
+
+export type Profile = Author & {
+  bio: string | null;
+  counts: { quests: number; answers: number; followers: number; following: number };
+  followedByMe: boolean;
+};
+
+export type Person = Author & { bio: string | null; followedByMe: boolean };
+
+export type AuthoredAnswer = { contribution: Contribution; quest: QuestRef };
+
+export type Follow = { followers: number; followedByMe: boolean };

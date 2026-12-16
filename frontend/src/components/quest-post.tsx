@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { loadDeck, useDeck, type DeckState } from "@/lib/deck-store";
 import { SLIDES, WORMHOLE_SLIDE, levelAt, snapIndex, totalAnswers } from "@/lib/feed";
 import { hostOf } from "@/lib/format";
 import { useTrail } from "@/lib/trail";
-import { DEPTH_LEVELS, type Deck, type DepthLevel, type QuestSummary } from "@/lib/types";
+import { DEPTH_LEVELS, type Author, type Deck, type DepthLevel, type QuestSummary, type Reason } from "@/lib/types";
 import { ANGLE_NAMES, LEVELS, TYPES } from "@/lib/vocabulary";
 import { ActionMenu } from "./action-menu";
 import { Avatar } from "./avatar";
@@ -29,6 +29,7 @@ type Props = {
   animate: boolean;
   initialDeck?: Deck;
   initialSlide?: number;
+  reason?: Reason | null;
   headingLevel: 1 | 2;
   userId: string | null;
   onOpenAnswers: OpenAnswers;
@@ -39,7 +40,7 @@ type Props = {
 };
 
 export function QuestPost(props: Props) {
-  const { quest, load, near, animate, initialDeck, initialSlide = 0, headingLevel, userId, onOpenAnswers, onShare, onDelete, onOpenWormholes, onError } = props;
+  const { quest, load, near, animate, initialDeck, initialSlide = 0, reason, headingLevel, userId, onOpenAnswers, onShare, onDelete, onOpenWormholes, onError } = props;
   const router = useRouter();
   const trackRef = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(initialSlide);
@@ -114,7 +115,15 @@ export function QuestPost(props: Props) {
           onScroll={onScroll}
         >
           <section className={`${styles.slide} ${styles.cover}`} aria-label="Capa" inert={slide !== 0}>
-            {cameFrom && (
+            {reason ? (
+              <p className={styles.from}>
+                <Icon name="person" />
+                <span>
+                  <Link href={`/u/${reason.actor.username}`}>{reason.actor.displayName}</Link>{" "}
+                  {reason.kind === "created" ? "criou esta quest" : `respondeu ${reason.level ? LEVELS[reason.level].in : ""}`}
+                </span>
+              </p>
+            ) : cameFrom && (
               <p className={styles.from}>
                 <Icon name="wormhole" />
                 <span>
@@ -123,12 +132,10 @@ export function QuestPost(props: Props) {
               </p>
             )}
             <div className={styles.who}>
-              <Avatar name={quest.author.displayName} />
-              <span>
-                {quest.author.displayName}
+              <AuthorLink author={quest.author}>
                 <EditedBadge at={deck?.quest.editedAt ?? quest.editedAt} />
                 <small>@{quest.author.username}</small>
-              </span>
+              </AuthorLink>
               {userId === quest.author.id && (
                 <ActionMenu
                   label="Opções da quest"
@@ -197,6 +204,18 @@ export function QuestPost(props: Props) {
   );
 }
 
+function AuthorLink({ author, children }: { author: Author; children: ReactNode }) {
+  return (
+    <Link href={`/u/${author.username}`} className={styles.author}>
+      <Avatar name={author.displayName} />
+      <span>
+        {author.displayName}
+        {children}
+      </span>
+    </Link>
+  );
+}
+
 type SlideProps = {
   questId: string;
   level: DepthLevel;
@@ -249,14 +268,12 @@ function LevelSlide({ questId, level, state, hidden, onOpenAnswers }: SlideProps
   return (
     <section className={`${styles.slide} ${styles.answer}`} aria-label={name} inert={hidden}>
       <p className={styles.eyebrow}>{name}</p>
-      <p className={styles.who}>
-        <Avatar name={top.author.displayName} />
-        <span>
-          {top.author.displayName}
+      <div className={styles.who}>
+        <AuthorLink author={top.author}>
           <EditedBadge at={top.editedAt} />
           <small>{ANGLE_NAMES[top.angle]}</small>
-        </span>
-      </p>
+        </AuthorLink>
+      </div>
       <div className={styles.body}>
         <RichText text={top.body} />
       </div>

@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { toApiError } from "./api-error";
 import { assembleDeck } from "./deck";
-import type { Area, CurrentUser, Deck, Page, Quest, QuestSummary } from "./types";
+import type { Area, AuthoredAnswer, CurrentUser, Deck, FeedPage, FeedTab, Page, Person, Profile, Quest, QuestSummary } from "./types";
 
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
 const SESSION_COOKIE = "SESSION";
@@ -51,6 +51,24 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 });
 
 export const getAreas = cache(() => read<Area[]>("/api/areas"));
+
+export function getFeed(tab: FeedTab): Promise<FeedPage> {
+  return read(`/api/feed?tab=${tab}`);
+}
+
+export const getProfile = cache((username: string) => readOrNull<Profile>(`/api/users/${encodeURIComponent(username)}`));
+
+export function getAuthorQuests(username: string): Promise<Page<QuestSummary>> {
+  return read(`/api/quests?author=${encodeURIComponent(username)}`);
+}
+
+export function getAuthorAnswers(username: string): Promise<Page<AuthoredAnswer>> {
+  return read(`/api/users/${encodeURIComponent(username)}/contributions`);
+}
+
+export function getPeople(username: string, list: "followers" | "following"): Promise<Page<Person>> {
+  return read(`/api/users/${encodeURIComponent(username)}/${list}`);
+}
 
 export const getQuest = cache((id: string) => readOrNull<Quest>(`/api/quests/${encodeURIComponent(id)}`));
 
