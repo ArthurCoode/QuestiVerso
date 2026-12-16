@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
 import { forgetDeck, loadDeck } from "@/lib/deck-store";
+import { FACTS } from "@/lib/facts";
+import { breakAfter } from "@/lib/feed-breaks";
 import { shareLink } from "@/lib/share";
-import type { Contribution, DepthLevel, FeedItem, FeedTab, Page, QuestSummary, Reason, ReportSubject } from "@/lib/types";
+import type { Area, Contribution, DepthLevel, FeedItem, FeedTab, Lab, Page, QuestSummary, Reason, ReportSubject } from "@/lib/types";
 import { usePaged } from "@/lib/use-paged";
 import { AnswersSheet, type SheetState } from "./answers-sheet";
 import button from "./button.module.css";
 import { ConfirmDialog } from "./confirm-dialog";
+import { FactBreak, LabBreak } from "./feed-break";
 import { LabSheet } from "./lab-sheet";
 import { QuestCard, type CardQuest } from "./quest-card";
 import { ReportDialog } from "./report-dialog";
@@ -21,7 +24,22 @@ export type Entry = { quest: CardQuest; top?: Partial<Record<DepthLevel, Contrib
 
 export type Source = { kind: "feed"; tab: FeedTab } | { kind: "author"; username: string };
 
-type Props = { source: Source; firstPage: Page<Entry>; userId: string | null; notice?: string; empty?: ReactNode };
+export type Breaks = { seed: number; labs: Lab[]; areas: Area[] };
+
+type Props = { source: Source; firstPage: Page<Entry>; userId: string | null; notice?: string; empty?: ReactNode; breaks?: Breaks };
+
+function BreakAt({ position, breaks }: { position: number; breaks: Breaks }) {
+  const found = breakAfter(position, breaks.seed, FACTS.length, breaks.labs.length);
+  if (!found) {
+    return null;
+  }
+  if (found.kind === "lab") {
+    const lab = breaks.labs[found.index];
+    return lab ? <LabBreak lab={lab} /> : null;
+  }
+  const fact = FACTS[found.index];
+  return fact ? <FactBreak fact={fact} area={breaks.areas.find((area) => area.slug === fact.area)} /> : null;
+}
 
 function pathOf(source: Source, cursor: string): string {
   const after = encodeURIComponent(cursor);
@@ -41,7 +59,7 @@ function adapterOf(source: Source) {
   });
 }
 
-export function Timeline({ source, firstPage, userId, notice, empty }: Props) {
+export function Timeline({ source, firstPage, userId, notice, empty, breaks }: Props) {
   const { page, setPage, loading, error, loadMore, sentinelRef } = usePaged<Entry, FeedItem | QuestSummary>(
     firstPage,
     (cursor) => pathOf(source, cursor),
@@ -99,21 +117,23 @@ export function Timeline({ source, firstPage, userId, notice, empty }: Props) {
 
   return (
     <div className={styles.timeline}>
-      {page.items.map((entry) => (
-        <QuestCard
-          key={entry.quest.id}
-          quest={entry.quest}
-          top={entry.top}
-          reason={entry.reason}
-          userId={userId}
-          onAnswers={(level) => setAnswering({ quest: entry.quest, sheet: { level, compose: false } })}
-          onWormholes={() => setWormholes(entry.quest)}
-          onLabs={() => setLabs(entry.quest)}
-          onShare={() => share(entry.quest)}
-          onDelete={() => setDeleting(entry.quest)}
-          onReport={setReporting}
-          onError={say}
-        />
+      {page.items.map((entry, position) => (
+        <Fragment key={entry.quest.id}>
+          <QuestCard
+            quest={entry.quest}
+            top={entry.top}
+            reason={entry.reason}
+            userId={userId}
+            onAnswers={(level) => setAnswering({ quest: entry.quest, sheet: { level, compose: false } })}
+            onWormholes={() => setWormholes(entry.quest)}
+            onLabs={() => setLabs(entry.quest)}
+            onShare={() => share(entry.quest)}
+            onDelete={() => setDeleting(entry.quest)}
+            onReport={setReporting}
+            onError={say}
+          />
+          {breaks && <BreakAt position={position} breaks={breaks} />}
+        </Fragment>
       ))}
 
       <div ref={sentinelRef} className={styles.end} aria-label="Fim da lista">

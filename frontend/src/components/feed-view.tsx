@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { getAreas, getCurrentUser, getFeed, getLiveLabs } from "@/lib/api-server";
 import { shortName } from "@/lib/card";
+import { daySeed } from "@/lib/feed-breaks";
 import { OPENING_COOKIE } from "@/lib/opening";
 import type { FeedTab } from "@/lib/types";
 import { Avatar } from "./avatar";
@@ -87,6 +88,7 @@ export async function FeedView({ tab, notice }: Props) {
           userId={user?.id ?? null}
           notice={notice}
           empty={empty}
+          breaks={{ seed: daySeed(), labs, areas }}
         />
       </div>
       {labs.length > 0 && (

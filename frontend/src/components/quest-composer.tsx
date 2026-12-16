@@ -23,7 +23,7 @@ const MAX_TITLE = 200;
 const MIN_TITLE = 10;
 const RING = 2 * Math.PI * 8;
 
-type Props = { areas: Area[]; author: Author; editing?: Quest; origin?: Step };
+type Props = { areas: Area[]; author: Author; editing?: Quest; origin?: Step; start?: { title: string; area: string | null } };
 
 type Picture = { id: string; url: string };
 
@@ -53,16 +53,16 @@ function grow(field: HTMLTextAreaElement | null) {
   }
 }
 
-export function QuestComposer({ areas, author, editing, origin }: Props) {
+export function QuestComposer({ areas, author, editing, origin, start }: Props) {
   const router = useRouter();
   const id = useId();
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const contextRef = useRef<HTMLTextAreaElement>(null);
-  const [title, setTitle] = useState(editing?.title ?? "");
+  const [title, setTitle] = useState(editing?.title ?? start?.title ?? "");
   const [context, setContext] = useState(editing?.context ?? "");
   const [withContext, setWithContext] = useState(Boolean(editing?.context));
   const [type, setType] = useState<QuestType | null>(editing?.type ?? null);
-  const [chosen, setChosen] = useState<string[]>(editing?.areas.map((area) => area.slug) ?? []);
+  const [chosen, setChosen] = useState<string[]>(editing?.areas.map((area) => area.slug) ?? (start?.area ? [start.area] : []));
   const [picture, setPicture] = useState<Picture | null>(pictureOf(editing?.image));
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string>();

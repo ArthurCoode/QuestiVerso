@@ -166,6 +166,31 @@ test("the feed is a timeline that keeps loading without repeating", async ({ pag
   await expect(page.getByRole("heading", { level: 1, name: `Pergunta ${account.username} 3` })).toBeVisible();
 });
 
+test("the feed breaks the rhythm with a fact that turns into a quest", async ({ page }) => {
+  const account = newAccount("Ana");
+  await register(page, account);
+  await seedQuests(page, account.username, 6);
+
+  await page.goto("/");
+  const fact = page.getByRole("region", { name: "Você sabia?" }).first();
+  await expect(fact).toBeVisible();
+  const before = await fact.evaluate((section) => {
+    let count = 0;
+    for (let node = section.previousElementSibling; node; node = node.previousElementSibling) {
+      if (node.matches("article[data-quest]")) {
+        count += 1;
+      }
+    }
+    return count;
+  });
+  expect(before).toBe(5);
+
+  const question = (await fact.locator("b").textContent())!;
+  await fact.getByRole("link", { name: "Criar quest sobre isso" }).click();
+  await expect(page).toHaveURL(/\/nova\?pergunta=/);
+  await expect(page.getByLabel("Pergunta", { exact: true })).toHaveValue(question);
+});
+
 test("sharing copies the link on a computer", async ({ page, context }, info) => {
   test.skip(info.project.name !== "desktop", "No celular, o navegador abre o próprio compartilhamento");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);

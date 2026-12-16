@@ -1,0 +1,148 @@
+export type Fact = { area: string; text: string; question: string; source: string };
+
+export const FACTS: Fact[] = [
+  {
+    area: "universo",
+    text: "A luz do Sol leva cerca de 8 minutos e 20 segundos para chegar até você. O Sol que você vê agora é o Sol de alguns minutos atrás.",
+    question: "Se o Sol sumisse agora, quanto tempo levaríamos para perceber?",
+    source: "NASA",
+  },
+  {
+    area: "universo",
+    text: "Em Vênus, um dia é mais longo que um ano: o planeta leva 243 dias terrestres para girar em torno de si e 225 para dar a volta no Sol.",
+    question: "Como um dia pode durar mais que um ano?",
+    source: "NASA",
+  },
+  {
+    area: "universo",
+    text: "Tudo o que é feito de átomos, de estrelas a pessoas, é só cerca de 5% do Universo. O resto é matéria escura e energia escura.",
+    question: "Como sabemos que existe matéria escura se não conseguimos vê-la?",
+    source: "ESA, missão Planck",
+  },
+  {
+    area: "universo",
+    text: "Uma colher de chá de estrela de nêutrons pesaria bilhões de toneladas aqui na Terra.",
+    question: "O que acontece com a matéria dentro de uma estrela de nêutrons?",
+    source: "NASA",
+  },
+  {
+    area: "materia",
+    text: "Boa parte do ouro do Universo nasce em eventos extremos, como a colisão de duas estrelas de nêutrons.",
+    question: "De onde vieram os átomos do seu corpo?",
+    source: "NASA, observação GW170817",
+  },
+  {
+    area: "materia",
+    text: "No ponto triplo, a 0,01 °C e com pressão muito baixa, a água pode ferver e congelar ao mesmo tempo.",
+    question: "Como algo pode ferver e congelar ao mesmo tempo?",
+    source: "IUPAC",
+  },
+  {
+    area: "materia",
+    text: "Um átomo é quase todo espaço vazio. Se o núcleo fosse uma bolinha de gude, os elétrons estariam espalhados por um estádio inteiro.",
+    question: "Se os átomos são quase vazios, por que não atravessamos as paredes?",
+    source: "CERN",
+  },
+  {
+    area: "materia",
+    text: "Vitrais antigos são mais grossos embaixo por causa de como eram fabricados, e não porque o vidro escorre com os séculos.",
+    question: "Afinal, o vidro é sólido ou líquido?",
+    source: "American Journal of Physics",
+  },
+  {
+    area: "tempo",
+    text: "Os relógios dos satélites de GPS adiantam cerca de 38 microssegundos por dia em relação aos da Terra. Sem corrigir a relatividade, o GPS erraria quilômetros.",
+    question: "Por que o tempo passa mais rápido lá em cima?",
+    source: "Ohio State University",
+  },
+  {
+    area: "tempo",
+    text: "Há 1,4 bilhão de anos, um dia na Terra durava menos de 19 horas. A Lua vem freando a rotação do planeta desde então.",
+    question: "Por que a Terra está girando cada vez mais devagar?",
+    source: "PNAS, 2018",
+  },
+  {
+    area: "tempo",
+    text: "Um segundo é, oficialmente, o tempo de 9.192.631.770 oscilações de uma radiação do átomo de césio-133.",
+    question: "O que é, afinal, um segundo?",
+    source: "BIPM",
+  },
+  {
+    area: "tempo",
+    text: "Nas leis fundamentais da física, quase nada separa o passado do futuro. A seta do tempo aparece com a entropia.",
+    question: "Por que o tempo só anda para frente?",
+    source: "Física estatística",
+  },
+  {
+    area: "mente",
+    text: "O cérebro pesa cerca de 2% do corpo, mas consome em torno de 20% da energia que você gasta parado.",
+    question: "Por que pensar gasta tanta energia?",
+    source: "PNAS",
+  },
+  {
+    area: "mente",
+    text: "Cada olho tem um ponto cego, onde o nervo óptico sai da retina. O cérebro preenche esse buraco e você nem percebe.",
+    question: "Quanto do que vemos é inventado pelo cérebro?",
+    source: "Neurociência da visão",
+  },
+  {
+    area: "mente",
+    text: "Lembrar é reconstruir: cada vez que você recorda algo, a memória pode ser alterada um pouco.",
+    question: "Podemos confiar nas nossas memórias?",
+    source: "Nature Reviews Neuroscience",
+  },
+  {
+    area: "mente",
+    text: "O tecido do cérebro não tem receptores de dor. Por isso algumas cirurgias cerebrais são feitas com o paciente acordado.",
+    question: "Por que o órgão que sente toda dor não sente a própria?",
+    source: "Neurocirurgia",
+  },
+  {
+    area: "matematica",
+    text: "Existem infinitos de tamanhos diferentes: há mais números reais do que números naturais, embora os dois conjuntos sejam infinitos.",
+    question: "Como um infinito pode ser maior que outro?",
+    source: "Georg Cantor, 1891",
+  },
+  {
+    area: "matematica",
+    text: "Num grupo de só 23 pessoas, a chance de duas fazerem aniversário no mesmo dia já passa de 50%.",
+    question: "Por que a nossa intuição erra tanto com probabilidade?",
+    source: "Problema do aniversário",
+  },
+  {
+    area: "matematica",
+    text: "Um baralho bem embaralhado quase certamente está numa ordem que nunca existiu antes: são 52! ordens possíveis, um número de 68 dígitos.",
+    question: "Como algo tão comum pode ser tão raro?",
+    source: "Análise combinatória",
+  },
+  {
+    area: "matematica",
+    text: "O zero demorou séculos para ser aceito como número. No ano de 628, Brahmagupta escreveu na Índia as primeiras regras para calcular com ele.",
+    question: "Como 0 pode ser nada, se nada não existe?",
+    source: "Brahmasphutasiddhanta",
+  },
+  {
+    area: "historia-ciencia",
+    text: "Há mais de 2.200 anos, Eratóstenes estimou o tamanho da Terra comparando sombras em duas cidades do Egito.",
+    question: "Como medir o planeta sem sair de casa?",
+    source: "História da astronomia",
+  },
+  {
+    area: "historia-ciencia",
+    text: "Em 1847, Ignaz Semmelweis mostrou que lavar as mãos salvava vidas nas maternidades, e foi ridicularizado pelos colegas.",
+    question: "Por que boas ideias científicas são rejeitadas?",
+    source: "História da medicina",
+  },
+  {
+    area: "historia-ciencia",
+    text: "Em 1928, Alexander Fleming notou um mofo matando bactérias numa placa esquecida. Daí veio a penicilina.",
+    question: "Quanto da ciência nasce do acaso?",
+    source: "História da medicina",
+  },
+  {
+    area: "historia-ciencia",
+    text: "Por muito tempo se achou que a luz viajava por um meio invisível, o éter. Em 1887, Michelson e Morley procuraram e não acharam sinal dele.",
+    question: "Qual é o melhor argumento a favor do éter?",
+    source: "Michelson e Morley, 1887",
+  },
+];

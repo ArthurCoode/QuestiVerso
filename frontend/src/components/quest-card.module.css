@@ -87,23 +87,26 @@
 }
 
 .meta {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
+  overflow: hidden;
   color: var(--chalk-soft);
   font-size: 0.75rem;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .type {
   flex: none;
+  max-width: 45%;
+  overflow: hidden;
   padding: 0.25rem 0.5rem;
   border-radius: 0.4rem;
   background: var(--amber);
   color: var(--ground);
   font: 600 0.68rem var(--font-text);
   letter-spacing: 0.03em;
+  text-overflow: ellipsis;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .type[data-type="counterfactual"],
