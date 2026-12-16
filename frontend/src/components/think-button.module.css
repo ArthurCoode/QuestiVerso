@@ -63,7 +63,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.3rem;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   padding: 0 0.9rem;
   border: 1px solid var(--chip-hover);
   border-radius: 0.75rem;
