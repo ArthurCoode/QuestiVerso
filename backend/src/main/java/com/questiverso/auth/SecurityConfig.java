@@ -23,7 +23,6 @@ import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.web.servlet.HandlerExceptionResolver;
-import org.springframework.security.config.Customizer;
 import com.questiverso.user.UserRepository;
 
 import jakarta.servlet.DispatcherType;
@@ -41,7 +40,6 @@ class SecurityConfig {
 	) throws Exception {
 
 		return http
-			.cors(Customizer.withDefaults())
 			.authorizeHttpRequests(requests -> requests
 				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 				.requestMatchers(HttpMethod.GET,
