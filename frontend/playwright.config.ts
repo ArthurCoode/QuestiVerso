@@ -27,6 +27,7 @@ export default defineConfig({
       command: `npm run build && npm run start -- -p ${FRONTEND_PORT}`,
       env: {
         BACKEND_URL: `http://localhost:${BACKEND_PORT}`,
+        LAB_SOCKET_URL: `ws://localhost:${BACKEND_PORT}`,
         NEXT_DIST_DIR: ".next-e2e",
         NEXT_TELEMETRY_DISABLED: "1",
       },
