@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: "Grandes perguntas respondidas em quatro níveis de profundidade, da Superfície ao Abismo.",
 };
 
-export const viewport: Viewport = { themeColor: "#0c1211", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#0e0f14", viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
@@ -29,7 +29,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             {children}
           </main>
           <Suspense>
-            <Nav signedIn={user !== null} />
+            <Nav username={user?.username ?? null} />
           </Suspense>
         </div>
       </body>

@@ -108,7 +108,7 @@ function QueueCard({ item, onAct }: { item: QueueItem; onAct: (pending: Pending)
       </h2>
       {preview.text && <p className={styles.text}>{preview.text}</p>}
       <Link href={`/u/${author.username}`} className={styles.author}>
-        <Avatar name={author.displayName} />
+        <Avatar name={author.displayName} src={author.avatar} />
         <span>
           {author.displayName} <small>@{author.username}</small>
         </span>

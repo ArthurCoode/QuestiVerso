@@ -29,7 +29,7 @@
 }
 
 .sheet::backdrop {
-  background: #050807a0;
+  background: #050609a0;
   opacity: 0;
   transition:
     opacity 300ms,
@@ -138,7 +138,7 @@
 }
 
 .chip[aria-pressed="true"] span {
-  color: #4b5a56;
+  color: #4a4e60;
 }
 
 .body {
@@ -188,7 +188,7 @@
   }
 
   .sheet::backdrop {
-    background: #05080760;
+    background: #05060960;
   }
 
   .levels {

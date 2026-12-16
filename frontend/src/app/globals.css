@@ -1,23 +1,23 @@
 :root {
-  --surface: #1b2725;
-  --orbit: #16201e;
-  --deep-dive: #101817;
-  --abyss: #090d0c;
+  --surface: #1d2030;
+  --orbit: #14161e;
+  --deep-dive: #111219;
+  --abyss: #08090c;
 
-  --ground: #0c1211;
-  --raised: #131c1a;
-  --field: #0e1514;
-  --chip: #22302d;
-  --chip-hover: #33433f;
-  --line: #22302d;
-  --line-strong: #6a7d77;
+  --ground: #0e0f14;
+  --raised: #171922;
+  --field: #0b0c11;
+  --chip: #262938;
+  --chip-hover: #3a3d4e;
+  --line: #262938;
+  --line-strong: #6b6f82;
 
-  --chalk: #ece7da;
-  --chalk-soft: #a9b6af;
-  --amber: #f2b04a;
+  --chalk: #eceae3;
+  --chalk-soft: #9a9ca8;
+  --amber: #f2b544;
   --amber-bright: #ffc468;
   --on-amber: #1d1405;
-  --blue: #7fb4e6;
+  --blue: #7cc4e8;
   --danger: #f2917f;
 
   --font-title: var(--font-space-grotesk), system-ui, sans-serif;

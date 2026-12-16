@@ -2,9 +2,9 @@ import type { QuestType } from "./types";
 
 type Painter = (x: CanvasRenderingContext2D, w: number, h: number, t: number) => void;
 
-const AMBER = "#f2b04a";
-const BLUE = "#7fb4e6";
-const CHALK = "#ece7da";
+const AMBER = "#f2b544";
+const BLUE = "#7cc4e8";
+const CHALK = "#eceae3";
 const TAU = Math.PI * 2;
 
 function seeded(seed: number): () => number {
@@ -35,7 +35,7 @@ export const PAINTERS: Record<QuestType, Painter> = {
       ridge(x, w, h, t, i, n);
       x.lineTo(w, h * 0.8);
       x.lineTo(0, h * 0.8);
-      x.fillStyle = "#1b2725";
+      x.fillStyle = "#1d2030";
       x.fill();
       ridge(x, w, h, t, i, n);
       x.strokeStyle = i % 6 === 3 ? AMBER : CHALK;

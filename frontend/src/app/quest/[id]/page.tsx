@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import button from "@/components/button.module.css";
-import { QuestFeed } from "@/components/quest-feed";
+import { QuestDetail, type Tab } from "@/components/quest-detail";
 import { Stage } from "@/components/stage";
 import { getCurrentUser, getQuest, getQuestDeck, isQuestRemoved } from "@/lib/api-server";
-import { slideOf } from "@/lib/feed";
 import { oneOf } from "@/lib/params";
 import { DEPTH_LEVELS } from "@/lib/types";
 
@@ -34,15 +33,8 @@ export default async function QuestPage({ params, searchParams }: PageProps<"/qu
     }
     notFound();
   }
-  const level = oneOf(DEPTH_LEVELS, (await searchParams).nivel);
+  const nivel = (await searchParams).nivel;
+  const tab: Tab = nivel === "buracos" ? "wormholes" : (oneOf(DEPTH_LEVELS, nivel) ?? "surface");
 
-  return (
-    <QuestFeed
-      key={`${deck.quest.id}:${level}:${user?.id}`}
-      firstPage={{ items: [deck.quest], nextCursor: null }}
-      userId={user?.id ?? null}
-      initialDecks={{ [deck.quest.id]: deck }}
-      single={{ initialSlide: level ? slideOf(level) : 0 }}
-    />
-  );
+  return <QuestDetail key={`${deck.quest.id}:${user?.id}`} deck={deck} userId={user?.id ?? null} initialTab={tab} />;
 }

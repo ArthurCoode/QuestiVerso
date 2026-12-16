@@ -20,3 +20,26 @@ export function hostOf(url: string): string {
     return url;
   }
 }
+
+const shortDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "America/Sao_Paulo" });
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+export function timeAgo(iso: string, now: number = Date.now()): string {
+  const elapsed = now - new Date(iso).getTime();
+  if (elapsed < MINUTE) {
+    return "agora";
+  }
+  if (elapsed < HOUR) {
+    return `${Math.floor(elapsed / MINUTE)} min`;
+  }
+  if (elapsed < DAY) {
+    return `${Math.floor(elapsed / HOUR)} h`;
+  }
+  if (elapsed < 7 * DAY) {
+    return `${Math.floor(elapsed / DAY)} d`;
+  }
+  return shortDate.format(new Date(iso)).replace(".", "");
+}

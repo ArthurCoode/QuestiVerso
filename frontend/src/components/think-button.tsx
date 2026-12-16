@@ -6,14 +6,13 @@ import { loginPath } from "@/lib/params";
 import { toggleReaction, useReaction } from "@/lib/reaction-store";
 import type { Contribution } from "@/lib/types";
 import { Icon } from "./icons";
-import rail from "./rail.module.css";
 import styles from "./think-button.module.css";
 
 type Props = {
   contribution: Contribution;
   userId: string | null;
   returnTo: string;
-  variant: "rail" | "inline";
+  variant: "inline" | "row" | "card";
   onError?: (message: string) => void;
 };
 
@@ -23,10 +22,11 @@ export function ThinkButton({ contribution, userId, returnTo, variant, onError }
   const [pops, setPops] = useState(0);
   const [error, setError] = useState<string>();
 
-  const look = variant === "rail" ? rail : styles;
+  const look = styles;
+  const actionClass = variant === "inline" ? styles.action : `${styles.action} ${styles[variant]}`;
   const content = (label: string) => (
     <>
-      <span className="visually-hidden">{label}</span>
+      <span className={variant === "card" ? undefined : "visually-hidden"}>{variant === "card" ? `${label} ·` : label}</span>
       <span key={pops} className={look.bubble} data-pop={pops > 0 && reaction.reactedByMe ? "" : undefined}>
         <Icon name="think" />
       </span>
@@ -36,7 +36,7 @@ export function ThinkButton({ contribution, userId, returnTo, variant, onError }
 
   if (userId === contribution.author.id) {
     return (
-      <span className={look.action} data-static="" title="Sua resposta. Você não reage a ela.">
+      <span className={actionClass} data-static="" title="Sua resposta. Você não reage a ela.">
         {content("Fez pensar")}
       </span>
     );
@@ -44,7 +44,7 @@ export function ThinkButton({ contribution, userId, returnTo, variant, onError }
 
   if (userId === null) {
     return (
-      <Link href={loginPath(returnTo)} className={look.action} title="Entre para reagir">
+      <Link href={loginPath(returnTo)} className={actionClass} title="Entre para reagir">
         {content("Me fez pensar")}
       </Link>
     );
@@ -68,7 +68,7 @@ export function ThinkButton({ contribution, userId, returnTo, variant, onError }
     <span className={styles.wrapper}>
       <button
         type="button"
-        className={look.action}
+        className={actionClass}
         aria-pressed={reaction.reactedByMe}
         aria-disabled={pending}
         onClick={pending ? undefined : toggle}

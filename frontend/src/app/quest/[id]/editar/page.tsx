@@ -21,7 +21,7 @@ export default async function EditQuestPage({ params }: PageProps<"/quest/[id]/e
   return (
     <>
       <h1 className="visually-hidden">Editar quest</h1>
-      <QuestComposer areas={await getAreas()} editing={quest} />
+      <QuestComposer areas={await getAreas()} author={user} editing={quest} />
     </>
   );
 }

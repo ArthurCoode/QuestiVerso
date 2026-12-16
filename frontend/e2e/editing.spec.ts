@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answer, answersSheet, createQuest, newAccount, register } from "./helpers";
+import { answer, createQuest, levelTabs, newAccount, register } from "./helpers";
 
 test("the author edits a quest and everyone sees it was edited", async ({ page, browser }) => {
   const author = newAccount("Autora");
@@ -12,13 +12,14 @@ test("the author edits a quest and everyone sees it was edited", async ({ page, 
   await page.getByRole("button", { name: "Opções da quest" }).click();
   await page.getByRole("button", { name: "Editar" }).click();
   await expect(page).toHaveURL(`${path}/editar`);
-  await expect(page.getByLabel("Pergunta")).toHaveValue(title);
+  await expect(page.getByLabel("Pergunta", { exact: true })).toHaveValue(title);
   await expect(page.getByLabel("Contexto (opcional)")).toHaveValue("Antes");
-  await expect(page.getByRole("radio", { name: "Paradoxo" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Paradoxo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tempo" })).toBeVisible();
 
   const edited = `Por que o tempo só anda para a frente ${author.username}?`;
-  await page.getByLabel("Pergunta").fill(edited);
-  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await page.getByLabel("Pergunta", { exact: true }).fill(edited);
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page).toHaveURL(path);
   await expect(page.getByRole("heading", { level: 1, name: edited })).toBeVisible();
   await expect(cover.getByText("editado")).toBeVisible();
@@ -56,13 +57,13 @@ test("the author deletes a quest after confirming", async ({ page }) => {
   expect(response?.status()).toBe(404);
 });
 
-test("the author edits and deletes an answer inside the sheet", async ({ page }) => {
+test("the author edits and deletes an answer on the quest page", async ({ page }) => {
   const author = newAccount("Autora");
   await register(page, author);
   await createQuest(page, `Uma resposta para mudar ${author.username}?`);
   await answer(page, "Primeira versão");
 
-  const sheet = answersSheet(page);
+  const sheet = page.getByRole("region", { name: "Superfície" });
   const mine = sheet.getByRole("article", { name: "Resposta de Autora" });
   await mine.getByRole("button", { name: "Opções da resposta" }).click();
   await page.getByRole("button", { name: "Editar" }).click();
@@ -71,14 +72,14 @@ test("the author edits and deletes an answer inside the sheet", async ({ page })
   await expect(form.getByLabel("Sua resposta")).toHaveValue("Primeira versão");
   await form.getByLabel("Sua resposta").fill("Segunda versão");
   await form.getByRole("button", { name: "Salvar alterações" }).click();
-  await expect(sheet.getByText("Resposta atualizada.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Resposta atualizada." })).toBeVisible();
   await expect(mine).toContainText("Segunda versão");
   await expect(mine.getByText("editado")).toBeVisible();
 
   await mine.getByRole("button", { name: "Opções da resposta" }).click();
   await page.getByRole("button", { name: "Apagar" }).click();
   await page.getByRole("alertdialog", { name: "Apagar esta resposta?" }).getByRole("button", { name: "Apagar resposta" }).click();
-  await expect(sheet.getByText("Resposta apagada.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Resposta apagada." })).toBeVisible();
   await expect(mine).toHaveCount(0);
-  await expect(sheet.getByRole("button", { name: /^Superfície/ })).toContainText("0");
+  await expect(levelTabs(page).getByRole("button", { name: /^Superfície/ })).toContainText("0");
 });

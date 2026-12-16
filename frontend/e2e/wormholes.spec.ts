@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createQuest, newAccount, register } from "./helpers";
+import { chooseAreas, chooseType, createQuest, levelTabs, newAccount, register } from "./helpers";
 
 async function openWormholeSlide(page: Page) {
-  await page.getByRole("group", { name: "Níveis de profundidade" }).getByRole("button", { name: "Buracos de minhoca" }).click();
-  await expect(page.locator("article[data-quest]")).toHaveAttribute("data-slide", "5");
+  await levelTabs(page).getByRole("button", { name: "Buracos de minhoca" }).click();
+  await expect(page).toHaveURL(/nivel=buracos/);
   return page.getByRole("region", { name: "Buracos de minhoca" });
 }
 
@@ -65,14 +65,14 @@ test("a question born from another one is linked to it", async ({ page }) => {
   await slide.getByRole("link", { name: "Fazer uma pergunta que nasce desta" }).click();
   await expect(page.getByText(`Nasce de ${originTitle}`)).toBeVisible();
   const childTitle = `De onde vem a energia do vácuo ${account.username}?`;
-  await page.getByLabel("Pergunta").fill(childTitle);
-  await page.getByRole("radio", { name: "Fronteira" }).check();
-  await page.getByRole("checkbox", { name: "Universo" }).check();
-  await page.getByRole("button", { name: "Publicar quest" }).click();
+  await page.getByLabel("Pergunta", { exact: true }).fill(childTitle);
+  await chooseType(page, "Fronteira");
+  await chooseAreas(page, "Universo");
+  await page.getByRole("button", { name: "Publicar", exact: true }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: childTitle })).toBeVisible();
   await expect(page.getByText(`Veio de ${originTitle}`)).toBeVisible();
-  await page.getByRole("region", { name: "Capa" }).getByRole("link", { name: originTitle }).click();
+  await page.locator("p", { hasText: "Veio de" }).getByRole("link", { name: originTitle }).click();
   await expect(page).toHaveURL(origin);
   const back = await openWormholeSlide(page);
   await expect(back.getByRole("list", { name: "Para onde ir" }).getByRole("link", { name: new RegExp(childTitle.replace("?", "\\?")) })).toContainText("Leva a");

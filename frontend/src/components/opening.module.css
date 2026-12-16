@@ -50,7 +50,7 @@
   width: 260%;
   height: 260%;
   border-radius: 50%;
-  background: radial-gradient(circle, #f2b04a59 0%, #f2b04a1f 22%, #f2b04a00 60%);
+  background: radial-gradient(circle, #f2b54459 0%, #f2b5441f 22%, #f2b54400 60%);
   opacity: 0;
   transform: translate(-50%, -50%);
 }
@@ -61,10 +61,10 @@
   right: 1rem;
   min-height: 2.75rem;
   padding: 0 1.1rem;
-  border: 1px solid #ece7da33;
+  border: 1px solid #eceae333;
   border-radius: var(--pill);
-  background: #0c121180;
-  color: #ece7dacc;
+  background: #0e0f1480;
+  color: #eceae3cc;
   font-size: 0.9rem;
   opacity: 0;
   backdrop-filter: blur(8px);

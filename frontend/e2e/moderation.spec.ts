@@ -37,7 +37,7 @@ test("people report a quest and the moderation takes it down", async ({ page, br
 
   const carla = await browser.newPage();
   await register(carla, newAccount("Carla"));
-  await carla.goto("/conta");
+  await carla.goto("/configuracoes");
   await expect(carla.getByRole("link", { name: "Painel de moderação" })).toHaveCount(0);
   await becomeModerator(carla);
   await carla.reload();
@@ -86,7 +86,7 @@ test("people block someone and stop seeing each other", async ({ page, browser }
   await page.goto(path);
   await expect(page.getByRole("heading", { level: 1, name: "Não encontramos esta página" })).toBeVisible();
 
-  await page.goto("/conta");
+  await page.goto("/configuracoes");
   const blocked = page.getByRole("list", { name: "Pessoas bloqueadas" });
   await expect(blocked).toContainText(`@${bia.username}`);
   await page.getByRole("button", { name: "Desbloquear Bia" }).click();
@@ -98,7 +98,7 @@ test("people block someone and stop seeing each other", async ({ page, browser }
 test("people change their password and use the new one", async ({ page }) => {
   const account = newAccount("Ana");
   await register(page, account);
-  await page.goto("/conta");
+  await page.goto("/configuracoes");
 
   await page.getByLabel("Senha atual").fill("senha errada demais");
   await page.getByLabel("Nova senha").fill("outra senha bem longa");
@@ -118,7 +118,7 @@ test("people change their password and use the new one", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Entrar", exact: true })).toBeVisible();
   await page.goto("/entrar");
   await logIn(page, account, "outra senha bem longa");
-  await expect(page.getByRole("link", { name: "Conta" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Perfil" })).toBeVisible();
 });
 
 test("the host removes someone and takes the board back", async ({ page, browser }) => {

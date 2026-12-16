@@ -220,7 +220,7 @@ export function PeopleSheet({ lab, people, me, open, onClose, onDone }: PeoplePr
               {others.map((person) => (
                 <li key={person.id}>
                   <span className={styles.person}>
-                    <Avatar name={person.displayName} />
+                    <Avatar name={person.displayName} src={person.avatar} />
                     <span>
                       {person.displayName}
                       <small>@{person.username}</small>

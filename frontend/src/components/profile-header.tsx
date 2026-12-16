@@ -5,32 +5,38 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
+import { shareLink } from "@/lib/share";
 import type { Profile, ReportSubject } from "@/lib/types";
 import { ActionMenu } from "./action-menu";
 import { Avatar } from "./avatar";
-import button from "./button.module.css";
 import { ConfirmDialog } from "./confirm-dialog";
 import { FollowButton } from "./follow-button";
+import { Icon } from "./icons";
+import { ProfileEditor, type Draft } from "./profile-editor";
 import styles from "./profile.module.css";
 import { ReportDialog } from "./report-dialog";
 
-type Props = { profile: Profile; signedIn: boolean; isMe: boolean; tab: "quests" | "answers" };
+type Props = { profile: Profile; signedIn: boolean; isMe: boolean; tab: "quests" | "answers"; startEditing?: boolean };
 
 function count(value: number, one: string, many: string) {
   return (
     <>
-      <strong>{value.toLocaleString("pt-BR")}</strong> {value === 1 ? one : many}
+      <strong>{value.toLocaleString("pt-BR")}</strong> <span>{value === 1 ? one : many}</span>
     </>
   );
 }
 
-export function ProfileHeader({ profile, signedIn, isMe, tab }: Props) {
+export function ProfileHeader({ profile, signedIn, isMe, tab, startEditing = false }: Props) {
   const router = useRouter();
   const [followers, setFollowers] = useState(profile.counts.followers);
   const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
   const [blocking, setBlocking] = useState(false);
   const [unblocking, setUnblocking] = useState(false);
   const [reporting, setReporting] = useState<ReportSubject | null>(null);
+  const [editing, setEditing] = useState(isMe && startEditing);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const shown = draft ?? { displayName: profile.displayName, bio: profile.bio ?? "", avatar: profile.avatar ?? null };
   const base = `/u/${profile.username}`;
   const path = `/api/users/${encodeURIComponent(profile.username)}/block`;
 
@@ -58,14 +64,32 @@ export function ProfileHeader({ profile, signedIn, isMe, tab }: Props) {
     }
   }
 
+  async function share() {
+    const result = await shareLink(`${profile.displayName} no QuestiVerso`, base);
+    setStatus(result === "copied" ? "Link do perfil copiado." : result === "failed" ? "Não conseguimos copiar o link." : "");
+  }
+
+  function closeEditor(saved: boolean) {
+    setEditing(false);
+    setDraft(null);
+    if (startEditing) {
+      router.replace(base, { scroll: false });
+    }
+    if (saved) {
+      setStatus("Perfil atualizado.");
+      router.refresh();
+    }
+  }
+
   return (
     <header className={styles.header}>
-      <div className={styles.identity}>
-        <Avatar name={profile.displayName} size="large" />
-        <div>
-          <h1 className={styles.name}>{profile.displayName}</h1>
-          <p className={styles.handle}>@{profile.username}</p>
-        </div>
+      <div className={styles.bar}>
+        <h1>{shown.displayName}</h1>
+        {isMe && (
+          <Link href="/configuracoes" className={styles.icon} aria-label="Configurações">
+            <Icon name="gear" />
+          </Link>
+        )}
         {signedIn && !isMe && (
           <ActionMenu
             label={`Opções do perfil de ${profile.displayName}`}
@@ -85,28 +109,40 @@ export function ProfileHeader({ profile, signedIn, isMe, tab }: Props) {
         )}
       </div>
 
-      {profile.bio && <p className={styles.bio}>{profile.bio}</p>}
+      <div className={styles.row}>
+        <Avatar name={shown.displayName} src={shown.avatar} size="large" />
+        <ul className={styles.stats} aria-label="Números do perfil">
+          <li>{count(profile.counts.quests, "quest", "quests")}</li>
+          <li>{count(profile.counts.answers, "resposta", "respostas")}</li>
+          <li>
+            <Link href={`${base}/seguidores`}>{count(followers, "seguidor", "seguidores")}</Link>
+          </li>
+          <li>
+            <Link href={`${base}/seguindo`}>{count(profile.counts.following, "seguindo", "seguindo")}</Link>
+          </li>
+        </ul>
+      </div>
 
-      <ul className={styles.stats} aria-label="Números do perfil">
-        <li>{count(profile.counts.quests, "quest", "quests")}</li>
-        <li>{count(profile.counts.answers, "resposta", "respostas")}</li>
-        <li>
-          <Link href={`${base}/seguidores`}>{count(followers, "seguidor", "seguidores")}</Link>
-        </li>
-        <li>
-          <Link href={`${base}/seguindo`}>{count(profile.counts.following, "seguindo", "seguindo")}</Link>
-        </li>
-      </ul>
+      <div>
+        <p className={styles.name}>{shown.displayName}</p>
+        <p className={styles.handle}>@{profile.username}</p>
+        {shown.bio && <p className={styles.bio}>{shown.bio}</p>}
+      </div>
 
       <div className={styles.actions}>
         {isMe ? (
-          <Link href="/conta" className={`${button.button} ${button.quiet}`}>
-            Editar perfil
-          </Link>
+          <>
+            <button type="button" className={styles.soft} onClick={() => setEditing(true)}>
+              Editar perfil
+            </button>
+            <button type="button" className={styles.soft} onClick={share}>
+              Compartilhar perfil
+            </button>
+          </>
         ) : profile.blockedByMe ? (
           <>
             <p className={styles.blocked}>Você bloqueou esta pessoa. Vocês não veem o que o outro publica.</p>
-            <button type="button" className={`${button.button} ${button.quiet}`} onClick={unblock} disabled={unblocking}>
+            <button type="button" className={styles.soft} onClick={unblock} disabled={unblocking}>
               {unblocking ? "Desbloqueando..." : "Desbloquear"}
             </button>
           </>
@@ -124,7 +160,10 @@ export function ProfileHeader({ profile, signedIn, isMe, tab }: Props) {
             onError={setError}
           />
         )}
-        <p role="status" className={styles.error}>
+        <p role="status" className={styles.handle}>
+          {status}
+        </p>
+        <p role="alert" className={styles.error}>
           {error}
         </p>
       </div>
@@ -138,6 +177,7 @@ export function ProfileHeader({ profile, signedIn, isMe, tab }: Props) {
         </Link>
       </nav>
 
+      {isMe && <ProfileEditor open={editing} profile={profile} onDraft={setDraft} onClose={closeEditor} />}
       <ConfirmDialog
         open={blocking}
         title={`Bloquear ${profile.displayName}?`}

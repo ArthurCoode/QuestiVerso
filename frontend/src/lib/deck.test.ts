@@ -5,6 +5,7 @@ import type { Quest } from "./types";
 const quest = {
   id: "q1",
   title: "Por que o céu é azul?",
+  image: null,
   type: "how_why",
   areas: [],
   author: { id: "a", username: "ana", displayName: "Ana" },

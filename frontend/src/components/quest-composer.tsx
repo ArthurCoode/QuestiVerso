@@ -1,34 +1,84 @@
 "use client";
 
-import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { apiSend } from "@/lib/api-client";
+import { ApiError } from "@/lib/api-error";
 import { forgetDeck } from "@/lib/deck-store";
+import { uploadImage } from "@/lib/image-upload";
 import { forgetLinks } from "@/lib/links-store";
 import { jump, type Step } from "@/lib/trail";
-import { QUEST_TYPES, type Area, type Quest, type QuestType } from "@/lib/types";
+import { QUEST_TYPES, type Area, type Author, type Quest, type QuestType } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
 import { TYPES } from "@/lib/vocabulary";
+import sheet from "./answers-sheet.module.css";
+import { Avatar } from "./avatar";
 import button from "./button.module.css";
-import { FormMessage } from "./field";
+import { Icon } from "./icons";
 import styles from "./quest-composer.module.css";
-import { QuestArt } from "./quest-art";
 
 const MAX_AREAS = 3;
 const MAX_TITLE = 200;
+const MIN_TITLE = 10;
+const RING = 2 * Math.PI * 8;
 
-type Props = { areas: Area[]; editing?: Quest; origin?: Step };
+type Props = { areas: Area[]; author: Author; editing?: Quest; origin?: Step };
 
-export function QuestComposer({ areas, editing, origin }: Props) {
+type Picture = { id: string; url: string };
+
+export function missingOf(title: string, type: QuestType | null, areas: string[]): string[] {
+  const missing: string[] = [];
+  if (title.trim().length < MIN_TITLE) {
+    missing.push(`a pergunta (${MIN_TITLE}+ caracteres)`);
+  }
+  if (!type) {
+    missing.push("o tipo");
+  }
+  if (areas.length === 0) {
+    missing.push(`1 a ${MAX_AREAS} áreas`);
+  }
+  return missing;
+}
+
+export function pictureOf(image: string | null | undefined): Picture | null {
+  const id = image?.split("/").pop();
+  return image && id ? { id, url: image } : null;
+}
+
+function grow(field: HTMLTextAreaElement | null) {
+  if (field) {
+    field.style.height = "auto";
+    field.style.height = `${field.scrollHeight}px`;
+  }
+}
+
+export function QuestComposer({ areas, author, editing, origin }: Props) {
   const router = useRouter();
+  const id = useId();
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  const contextRef = useRef<HTMLTextAreaElement>(null);
   const [title, setTitle] = useState(editing?.title ?? "");
-  const [type, setType] = useState<QuestType>(editing?.type ?? "how_why");
-  const [chosen, setChosen] = useState<string[]>(editing?.areas.map((area) => area.slug) ?? []);
+  const [context, setContext] = useState(editing?.context ?? "");
   const [withContext, setWithContext] = useState(Boolean(editing?.context));
+  const [type, setType] = useState<QuestType | null>(editing?.type ?? null);
+  const [chosen, setChosen] = useState<string[]>(editing?.areas.map((area) => area.slug) ?? []);
+  const [picture, setPicture] = useState<Picture | null>(pictureOf(editing?.image));
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string>();
+  const [picking, setPicking] = useState<"type" | "areas" | null>(null);
+  const missing = missingOf(title, type, chosen);
 
-  const { formRef, onSubmit, pending, message, fields } = useSubmit(async (data) => {
-    const content = { title, context: data.get("context") ?? "", type, areas: chosen };
+  useLayoutEffect(() => {
+    grow(titleRef.current);
+  }, [title]);
+
+  useLayoutEffect(() => {
+    grow(contextRef.current);
+  }, [context, withContext]);
+
+  const { formRef, onSubmit, pending, message, fields } = useSubmit(async () => {
+    const content = { title, context: withContext ? context : "", type, areas: chosen, imageId: picture?.id ?? null };
     const quest = editing
       ? await apiSend<Quest>("PUT", `/api/quests/${editing.id}`, content)
       : await apiSend<Quest>("POST", "/api/quests", content);
@@ -45,139 +95,266 @@ export function QuestComposer({ areas, editing, origin }: Props) {
     router.push(`/quest/${quest.id}`);
   });
 
+  async function attach(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+    setUploading(true);
+    setUploadError(undefined);
+    try {
+      const uploaded = await uploadImage(file, "quest");
+      setPicture({ id: uploaded.id, url: uploaded.url });
+    } catch (error) {
+      setUploadError(error instanceof ApiError ? error.message : "Não foi possível enviar a imagem.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function toggleContext() {
+    if (withContext) {
+      setWithContext(false);
+      setContext("");
+    } else {
+      setWithContext(true);
+      requestAnimationFrame(() => contextRef.current?.focus());
+    }
+  }
+
+  function cancel() {
+    if (editing) {
+      router.push(`/quest/${editing.id}`);
+    } else if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
+
+  const typeName = type ? TYPES[type].name : null;
+  const chosenAreas = areas.filter((area) => chosen.includes(area.slug));
+  const problem = uploadError ?? fields.title ?? fields.context ?? fields.type ?? fields.areas ?? fields.imageId ?? message;
+  const left = MAX_TITLE - title.length;
+
   return (
-    <form
-      ref={formRef}
-      className={styles.composer}
-      onSubmit={onSubmit}
-      noValidate
-      data-type={type}
-      aria-label={editing ? "Editar quest" : "Nova quest"}
-    >
-      <QuestArt type={type} animate className={styles.art} />
+    <form ref={formRef} className={styles.composer} onSubmit={onSubmit} noValidate aria-label={editing ? "Editar quest" : "Nova quest"}>
+      <header className={styles.bar}>
+        <button type="button" className={styles.cancel} onClick={cancel}>
+          Cancelar
+        </button>
+        <button type="submit" className={`${button.button} ${button.primary} ${button.small}`} disabled={pending || uploading || missing.length > 0}>
+          {editing ? (pending ? "Salvando..." : "Salvar") : pending ? "Publicando..." : "Publicar"}
+        </button>
+      </header>
 
-      <div className={styles.question}>
-        {origin && (
-          <p className={styles.origin}>
-            Nasce de <strong>{origin.title}</strong>
-          </p>
-        )}
-        <label htmlFor="pergunta" className="visually-hidden">
-          Pergunta
-        </label>
-        <textarea
-          id="pergunta"
-          name="title"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          maxLength={MAX_TITLE}
-          rows={4}
-          placeholder="Qual pergunta não sai da sua cabeça?"
-          aria-describedby={fields.title ? "pergunta-ajuda pergunta-erro" : "pergunta-ajuda"}
-          aria-invalid={fields.title ? true : undefined}
-          autoComplete="off"
-        />
-        <p id="pergunta-ajuda" className={styles.hint}>
-          {title.length}/{MAX_TITLE} · ao menos 10 caracteres
-        </p>
-        {fields.title && (
-          <p id="pergunta-erro" className={styles.error}>
-            {fields.title}
-          </p>
-        )}
-      </div>
-
-      <div className={styles.options}>
-        {withContext ? (
-          <div className={styles.context}>
-            <label htmlFor="contexto">Contexto (opcional)</label>
+      <div className={styles.body}>
+        <div className={styles.write}>
+          <Avatar name={author.displayName} src={author.avatar} />
+          <div className={styles.fields}>
+            {origin && (
+              <p className={styles.origin}>
+                <Icon name="wormhole" />
+                <span>
+                  Nasce de <strong>{origin.title}</strong>
+                </span>
+              </p>
+            )}
+            <label htmlFor={`${id}-pergunta`} className="visually-hidden">
+              Pergunta
+            </label>
             <textarea
-              id="contexto"
-              name="context"
-              rows={3}
-              maxLength={5000}
+              ref={titleRef}
+              id={`${id}-pergunta`}
+              className={styles.title}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={MAX_TITLE}
+              rows={2}
+              placeholder="Qual pergunta não sai da sua cabeça?"
+              aria-invalid={fields.title ? true : undefined}
               autoFocus={!editing}
-              defaultValue={editing?.context ?? undefined}
-              placeholder="O que torna essa pergunta intrigante? Fórmulas vão entre cifrões: $E = mc^2$."
-              aria-invalid={fields.context ? true : undefined}
-              aria-describedby={fields.context ? "contexto-erro" : undefined}
+              autoComplete="off"
             />
-            {fields.context && (
-              <p id="contexto-erro" className={styles.error}>
-                {fields.context}
+            {withContext && (
+              <>
+                <label htmlFor={`${id}-contexto`} className="visually-hidden">
+                  Contexto (opcional)
+                </label>
+                <textarea
+                  ref={contextRef}
+                  id={`${id}-contexto`}
+                  className={styles.context}
+                  value={context}
+                  onChange={(event) => setContext(event.target.value)}
+                  rows={1}
+                  maxLength={5000}
+                  placeholder="Contexto (opcional). Fórmulas vão entre cifrões: $E = mc^2$"
+                  aria-invalid={fields.context ? true : undefined}
+                />
+              </>
+            )}
+
+            {(picture || uploading) && (
+              <div className={styles.picture} aria-busy={uploading}>
+                {picture && (
+                  <Image src={picture.url} alt="Imagem da quest" fill unoptimized sizes="(min-width: 56rem) 30rem, 80vw" className={styles.photo} />
+                )}
+                <p className={styles.preview}>{uploading ? "Enviando imagem..." : title.trim() || "Sua pergunta aparece aqui, por cima da imagem"}</p>
+                {picture && !uploading && (
+                  <button type="button" className={styles.remove} onClick={() => setPicture(null)} aria-label="Tirar imagem">
+                    <Icon name="close" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className={styles.chips}>
+              <button type="button" className={styles.chip} data-filled={typeName ? "" : undefined} onClick={() => setPicking("type")}>
+                {typeName ?? "Tipo"}
+              </button>
+              {chosenAreas.length > 0 ? (
+                chosenAreas.map((area) => (
+                  <button key={area.slug} type="button" className={styles.chip} data-area="" onClick={() => setPicking("areas")}>
+                    {area.name}
+                  </button>
+                ))
+              ) : (
+                <button type="button" className={styles.chip} onClick={() => setPicking("areas")}>
+                  Áreas
+                </button>
+              )}
+            </div>
+
+            <p className={styles.missing}>
+              {missing.length > 0 ? (
+                <>
+                  Falta: <b>{missing.join(", ")}</b>
+                </>
+              ) : (
+                "Pronto para publicar."
+              )}
+            </p>
+            {problem && (
+              <p className={styles.error} role="alert">
+                {problem}
               </p>
             )}
           </div>
-        ) : (
-          <button type="button" className={styles.add} onClick={() => setWithContext(true)}>
-            + Adicionar contexto
-          </button>
-        )}
-
-        <fieldset className={styles.group} aria-describedby={fields.type ? "tipo-erro" : undefined}>
-          <legend>Tipo</legend>
-          <div className={styles.chips}>
-            {QUEST_TYPES.map((option) => (
-              <label key={option} className={styles.chip} title={TYPES[option].example}>
-                <input
-                  type="radio"
-                  name="type"
-                  value={option}
-                  checked={type === option}
-                  onChange={() => setType(option)}
-                  data-invalid={fields.type ? true : undefined}
-                />
-                {TYPES[option].name}
-              </label>
-            ))}
-          </div>
-          {fields.type && (
-            <p id="tipo-erro" className={styles.error}>
-              {fields.type}
-            </p>
-          )}
-        </fieldset>
-
-        <fieldset className={styles.group} aria-describedby={fields.areas ? "areas-ajuda areas-erro" : "areas-ajuda"}>
-          <legend>
-            Áreas <span id="areas-ajuda">de 1 a {MAX_AREAS}</span>
-          </legend>
-          <div className={styles.chips}>
-            {areas.map((area) => {
-              const checked = chosen.includes(area.slug);
-              return (
-                <label key={area.slug} className={styles.chip}>
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={!checked && chosen.length >= MAX_AREAS}
-                    data-invalid={fields.areas ? true : undefined}
-                    onChange={() => setChosen(checked ? chosen.filter((slug) => slug !== area.slug) : [...chosen, area.slug])}
-                  />
-                  {area.name}
-                </label>
-              );
-            })}
-          </div>
-          {fields.areas && (
-            <p id="areas-erro" className={styles.error}>
-              {fields.areas}
-            </p>
-          )}
-        </fieldset>
-
-        <FormMessage>{message}</FormMessage>
-        <div className={styles.actions}>
-          <button type="submit" className={`${button.button} ${button.primary} ${styles.publish}`} disabled={pending}>
-            {editing ? (pending ? "Salvando..." : "Salvar alterações") : pending ? "Publicando..." : "Publicar quest"}
-          </button>
-          {editing && (
-            <Link href={`/quest/${editing.id}`} className={`${button.button} ${button.plain} ${styles.publish}`}>
-              Cancelar
-            </Link>
-          )}
         </div>
       </div>
+
+      <footer className={styles.tools}>
+        <div className={styles.toolRow}>
+          <label className={styles.tool} title="Adicionar imagem">
+            <input type="file" accept="image/*" className="visually-hidden" onChange={attach} disabled={uploading} aria-label="Adicionar imagem" />
+            <Icon name="image" />
+          </label>
+          <button type="button" className={styles.tool} aria-pressed={withContext} aria-label="Adicionar contexto" onClick={toggleContext}>
+            <Icon name="text" />
+          </button>
+          <button type="button" className={styles.tool} aria-label="Escolher tipo" onClick={() => setPicking("type")}>
+            <Icon name="help" />
+          </button>
+          <button type="button" className={styles.tool} aria-label="Escolher áreas" onClick={() => setPicking("areas")}>
+            <Icon name="tag" />
+          </button>
+          <span className={styles.count} aria-hidden="true">
+            {left <= 20 && <span>{left}</span>}
+            <svg viewBox="0 0 20 20" className={styles.ring}>
+              <circle cx="10" cy="10" r="8" className={styles.track} />
+              <circle cx="10" cy="10" r="8" className={styles.fill} strokeDasharray={`${(title.length / MAX_TITLE) * RING} ${RING}`} />
+            </svg>
+          </span>
+        </div>
+      </footer>
+
+      <Picker open={picking === "type"} title="Que tipo de pergunta?" onClose={() => setPicking(null)}>
+        <div role="radiogroup" aria-label="Tipo" className={styles.options}>
+          {QUEST_TYPES.map((option) => (
+            <label key={option} className={styles.option}>
+              <input
+                type="radio"
+                name="type"
+                checked={type === option}
+                onChange={() => {
+                  setType(option);
+                  setPicking(null);
+                }}
+              />
+              <span>
+                {TYPES[option].name}
+                <small>Ex.: {TYPES[option].example}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      </Picker>
+
+      <Picker open={picking === "areas"} title={`Áreas (até ${MAX_AREAS})`} onClose={() => setPicking(null)}>
+        <div className={styles.areaList} role="group" aria-label="Áreas">
+          {areas.map((area) => {
+            const checked = chosen.includes(area.slug);
+            return (
+              <label key={area.slug} className={styles.area}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={!checked && chosen.length >= MAX_AREAS}
+                  onChange={() => setChosen(checked ? chosen.filter((slug) => slug !== area.slug) : [...chosen, area.slug])}
+                />
+                {area.name}
+              </label>
+            );
+          })}
+        </div>
+        <button type="button" className={`${button.button} ${button.primary} ${button.wide}`} onClick={() => setPicking(null)}>
+          Pronto
+        </button>
+      </Picker>
     </form>
+  );
+}
+
+function Picker({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (open && dialog && !dialog.open) {
+      dialog.showModal();
+    } else if (!open && dialog?.open) {
+      dialog.close();
+    }
+  }, [open]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className={`${sheet.sheet} ${styles.picker}`}
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div className={sheet.inner}>
+        <header className={sheet.header}>
+          <div>
+            <h2>{title}</h2>
+          </div>
+          <button type="button" className={sheet.close} onClick={onClose} aria-label={`Fechar: ${title}`}>
+            <Icon name="close" />
+          </button>
+        </header>
+        <div className={`${sheet.body} ${styles.pickerBody}`}>{children}</div>
+      </div>
+    </dialog>
   );
 }

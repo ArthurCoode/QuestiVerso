@@ -304,7 +304,7 @@
   transform-origin: 0 0;
   border: 1px solid #ffffff12;
   border-radius: 12px;
-  background: #0f1716cc;
+  background: #0f1016cc;
 }
 
 .ink {
@@ -427,7 +427,7 @@
   padding: 0.5rem 0.6rem;
   border: 1px solid #ffffff24;
   border-radius: 0.5rem;
-  background: #0c121180;
+  background: #0e0f1480;
   color: var(--chalk);
   font: 400 0.95rem ui-monospace, monospace;
 }

@@ -14,7 +14,7 @@ export function LiveLabs({ labs }: { labs: Lab[] }) {
           <li key={lab.id}>
             <Link href={`/lab/${lab.id}`} className={styles.lab}>
               <span className={styles.ring}>
-                <Avatar name={lab.host.displayName} />
+                <Avatar name={lab.host.displayName} src={lab.host.avatar} />
                 <b>Ao vivo</b>
               </span>
               <span className={styles.name}>{lab.title ?? lab.quest.title}</span>

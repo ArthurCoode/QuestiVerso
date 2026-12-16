@@ -7,7 +7,12 @@ import type { Page } from "./types";
 
 type State = { loading: boolean; error?: string };
 
-export function usePaged<T>(firstPage: Page<T>, pathFor: (cursor: string) => string, keyOf: (item: T) => string) {
+export function usePaged<T, R = T>(
+  firstPage: Page<T>,
+  pathFor: (cursor: string) => string,
+  keyOf: (item: T) => string,
+  adapt: (page: Page<R>) => Page<T> = (page) => page as unknown as Page<T>,
+) {
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(firstPage);
   const [state, setState] = useState<State>({ loading: false });
@@ -20,7 +25,7 @@ export function usePaged<T>(firstPage: Page<T>, pathFor: (cursor: string) => str
     busy.current = true;
     setState({ loading: true });
     try {
-      const next = await apiGet<Page<T>>(pathFor(page.nextCursor));
+      const next = adapt(await apiGet<Page<R>>(pathFor(page.nextCursor)));
       setPage((current) => {
         const known = new Set(current.items.map(keyOf));
         return { items: [...current.items, ...next.items.filter((item) => !known.has(keyOf(item)))], nextCursor: next.nextCursor };

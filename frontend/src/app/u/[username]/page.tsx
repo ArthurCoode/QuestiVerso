@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/u/[username]">): 
 }
 
 export default async function ProfilePage({ params, searchParams }: PageProps<"/u/[username]">) {
-  const [{ username }, { aba }] = await Promise.all([params, searchParams]);
+  const [{ username }, { aba, editar }] = await Promise.all([params, searchParams]);
   const [profile, user] = await Promise.all([getProfile(username), getCurrentUser()]);
   if (!profile) {
     notFound();
@@ -27,11 +27,18 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
 
   return (
     <div className={styles.page}>
-      <ProfileHeader key={`${profile.id}:${user?.id}`} profile={profile} signedIn={user !== null} isMe={isMe} tab={tab} />
+      <ProfileHeader
+        key={`${profile.id}:${user?.id}`}
+        profile={profile}
+        signedIn={user !== null}
+        isMe={isMe}
+        tab={tab}
+        startEditing={editar === "1"}
+      />
       {tab === "answers" ? (
         <ProfileAnswers key={profile.id} username={profile.username} firstPage={await getAuthorAnswers(profile.username)} isMe={isMe} />
       ) : (
-        <ProfileQuests key={profile.id} username={profile.username} firstPage={await getAuthorQuests(profile.username)} isMe={isMe} />
+        <ProfileQuests key={profile.id} username={profile.username} firstPage={await getAuthorQuests(profile.username)} isMe={isMe} userId={user?.id ?? null} />
       )}
     </div>
   );

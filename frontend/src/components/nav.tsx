@@ -19,7 +19,8 @@ export function Nav({ username }: { username: string | null }) {
   const items: Item[] = [
     { href: "/", label: "Início", icon: "home", current: pathname === "/" || pathname === "/seguindo" },
     { href: "/explorar", label: "Explorar", icon: "explore", current: pathname === "/explorar" },
-    { href: "/nova", label: "Criar quest", icon: "plus", current: pathname === "/nova", create: true },
+    { href: "/nova", label: "Criar quest", icon: "ask", current: pathname === "/nova", create: true },
+    { href: "/salas", label: "Salas", icon: "rooms", current: pathname === "/salas" || pathname.startsWith("/lab/") },
     profile
       ? { href: profile, label: "Perfil", icon: "person", current: pathname === profile || pathname.startsWith(`${profile}/`) || pathname === "/configuracoes" }
       : { href: onAccountPage ? pathname : loginPath(here), label: "Entrar", icon: "person", current: onAccountPage },

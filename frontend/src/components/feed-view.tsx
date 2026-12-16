@@ -1,12 +1,14 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { getAreas, getCurrentUser, getFeed, getLiveLabs } from "@/lib/api-server";
+import { shortName } from "@/lib/card";
 import { OPENING_COOKIE } from "@/lib/opening";
 import type { FeedTab } from "@/lib/types";
 import { Avatar } from "./avatar";
 import { BrandMark } from "./brand-mark";
 import button from "./button.module.css";
 import styles from "./feed-view.module.css";
+import { Icon } from "./icons";
 import { LiveLabs } from "./live-labs";
 import { Opening } from "./opening";
 import { Stage } from "./stage";
@@ -38,25 +40,46 @@ export async function FeedView({ tab, notice }: Props) {
       {opening && <Opening />}
       <div className={styles.column}>
         <header className={styles.top} data-opening-rise="">
-          <Link href="/" className={styles.logo} aria-label="QuestiVerso, início">
-            <BrandMark className={styles.mark} />
-            <span>
-              questi<strong>verso</strong>
-            </span>
-          </Link>
+          <div className={styles.bar}>
+            <Link href="/" className={styles.logo} aria-label="QuestiVerso, início">
+              <BrandMark className={styles.mark} />
+              <span>
+                questi<strong>verso</strong>
+              </span>
+            </Link>
+            <Link href="/explorar" className={styles.search} aria-label="Buscar no Explorar">
+              <Icon name="search" />
+            </Link>
+          </div>
           <h1 className="visually-hidden">{tab === "following" ? "Quests de quem você segue" : "Feed de quests"}</h1>
-          <nav className={styles.tabs} aria-label="Feeds">
-            <Link href="/" aria-current={tab === "for_you" ? "page" : undefined}>
-              Para você
-            </Link>
-            <Link href="/seguindo" aria-current={tab === "following" ? "page" : undefined}>
-              Seguindo
-            </Link>
-          </nav>
+          <div className={styles.stories}>
+            <LiveLabs labs={labs} />
+            {areas.length > 0 && (
+              <nav aria-label="Áreas">
+                <ul>
+                  {areas.map((area) => (
+                    <li key={area.slug}>
+                      <Link href={`/explorar?area=${area.slug}`} className={styles.story}>
+                        <span className={styles.bubble} aria-hidden="true">
+                          {shortName(area.name)}
+                        </span>
+                        <span className={styles.storyName}>{area.name}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+          </div>
         </header>
-        <div className={styles.live} data-opening-rise="">
-          <LiveLabs labs={labs} />
-        </div>
+        <nav className={styles.tabs} aria-label="Feeds" data-opening-rise="">
+          <Link href="/" aria-current={tab === "for_you" ? "page" : undefined}>
+            Para você
+          </Link>
+          <Link href="/seguindo" aria-current={tab === "following" ? "page" : undefined}>
+            Seguindo
+          </Link>
+        </nav>
         <Timeline
           key={`${tab}:${user?.id ?? "visitante"}`}
           source={{ kind: "feed", tab }}
@@ -66,8 +89,8 @@ export async function FeedView({ tab, notice }: Props) {
           empty={empty}
         />
       </div>
-      <aside className={styles.side} aria-label="Ao lado do feed">
-        {labs.length > 0 && (
+      {labs.length > 0 && (
+        <aside className={styles.side} aria-label="Ao lado do feed">
           <section className={styles.box} aria-labelledby="ao-vivo">
             <h2 id="ao-vivo">Ao vivo agora</h2>
             <ul>
@@ -86,18 +109,8 @@ export async function FeedView({ tab, notice }: Props) {
               ))}
             </ul>
           </section>
-        )}
-        <section className={styles.box} aria-labelledby="areas">
-          <h2 id="areas">Áreas para explorar</h2>
-          <ul className={styles.areas}>
-            {areas.map((area) => (
-              <li key={area.slug}>
-                <Link href={`/explorar?area=${area.slug}`}>{area.name}</Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </aside>
+        </aside>
+      )}
     </div>
   );
 }

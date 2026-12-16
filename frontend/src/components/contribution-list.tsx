@@ -106,7 +106,7 @@ export function ContributionList({ questId, level, userId, onEdit, onDelete, onR
         {items.map((contribution) => (
           <li key={contribution.id}>
             <article className={styles.item} aria-label={`Resposta de ${contribution.author.displayName}`}>
-              <Avatar name={contribution.author.displayName} />
+              <Avatar name={contribution.author.displayName} src={contribution.author.avatar} />
               <div className={styles.main}>
                 <p className={styles.byline}>
                   <Link href={`/u/${contribution.author.username}`} className={styles.authorLink}>

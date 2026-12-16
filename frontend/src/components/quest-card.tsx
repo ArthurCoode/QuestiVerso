@@ -1,0 +1,195 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { MouseEvent, ReactNode } from "react";
+import { depthOf } from "@/lib/card";
+import { totalAnswers } from "@/lib/feed";
+import { plural, timeAgo } from "@/lib/format";
+import { DEPTH_LEVELS, type Contribution, type DepthLevel, type Quest, type QuestSummary, type Reason, type ReportSubject } from "@/lib/types";
+import { LEVELS, TYPES } from "@/lib/vocabulary";
+import { ActionMenu, type Action } from "./action-menu";
+import { Avatar } from "./avatar";
+import { EditedBadge } from "./edited-badge";
+import { Icon } from "./icons";
+import styles from "./quest-card.module.css";
+import { RichText } from "./rich-text";
+import { ThinkButton } from "./think-button";
+
+export type CardQuest = QuestSummary & Partial<Pick<Quest, "context" | "contributionCounts">>;
+
+type Props = {
+  quest: CardQuest;
+  top?: Partial<Record<DepthLevel, Contribution | null>>;
+  reason?: Reason | null;
+  userId: string | null;
+  onAnswers: (level: DepthLevel) => void;
+  onWormholes: () => void;
+  onLabs: () => void;
+  onShare: () => void;
+  onDelete: () => void;
+  onReport: (subject: ReportSubject) => void;
+  onError: (message: string) => void;
+};
+
+const INTERACTIVE = "a, button, input, textarea, dialog, [role='dialog']";
+
+export function bestOf(top: Props["top"]): Contribution | null {
+  if (!top) {
+    return null;
+  }
+  for (const level of DEPTH_LEVELS) {
+    const found = top[level];
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
+export function QuestTags({ quest }: { quest: QuestSummary }) {
+  return (
+    <p className={styles.tags}>
+      <span className={styles.type} data-type={quest.type}>
+        {TYPES[quest.type].name}
+      </span>
+      {quest.areas.map((area) => (
+        <span key={area.slug} className={styles.tag}>
+          {area.name}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+export function QuestMedia({ quest, title, sizes, tags = true }: { quest: QuestSummary; title: ReactNode; sizes: string; tags?: boolean }) {
+  if (!quest.image) {
+    return null;
+  }
+  return (
+    <div className={styles.media}>
+      <Image src={quest.image} alt="" fill unoptimized sizes={sizes} className={styles.photo} />
+      <div className={styles.over}>
+        {title}
+        {tags && <QuestTags quest={quest} />}
+      </div>
+    </div>
+  );
+}
+
+export function QuestCard({ quest, top, reason, userId, onAnswers, onWormholes, onLabs, onShare, onDelete, onReport, onError }: Props) {
+  const router = useRouter();
+  const href = `/quest/${quest.id}`;
+  const titleId = `card-${quest.id}`;
+  const best = bestOf(top);
+  const depth = quest.contributionCounts ? depthOf(quest.contributionCounts) : null;
+  const answers = quest.contributionCounts ? totalAnswers(quest.contributionCounts) : 0;
+  const area = quest.areas[0];
+  const actions: Action[] = [
+    { label: "Buracos de minhoca", icon: "wormhole", onSelect: onWormholes },
+    { label: "Laboratórios", icon: "lab", onSelect: onLabs },
+    { label: "Enviar", icon: "share", onSelect: onShare },
+    ...(userId === quest.author.id
+      ? [
+          { label: "Editar", icon: "edit", onSelect: () => router.push(`/quest/${quest.id}/editar`) } satisfies Action,
+          { label: "Apagar", icon: "trash", danger: true, onSelect: onDelete } satisfies Action,
+        ]
+      : userId
+        ? [{ label: "Denunciar", icon: "flag", danger: true, onSelect: () => onReport({ type: "quest", id: quest.id, label: quest.title }) } satisfies Action]
+        : []),
+  ];
+
+  function open(event: MouseEvent<HTMLElement>) {
+    const target = event.target as HTMLElement;
+    if (target.closest(INTERACTIVE) || window.getSelection()?.toString()) {
+      return;
+    }
+    router.push(href);
+  }
+
+  const title = (
+    <h2 id={titleId} className={styles.title}>
+      <Link href={href} prefetch={false}>
+        {quest.title}
+      </Link>
+    </h2>
+  );
+
+  return (
+    <article className={styles.card} data-quest={quest.id} data-media={quest.image ? "" : undefined} aria-labelledby={titleId} onClick={open}>
+      {reason && (
+        <p className={styles.reason}>
+          <Icon name="person" />
+          <span>
+            <Link href={`/u/${reason.actor.username}`}>{reason.actor.displayName}</Link>{" "}
+            {reason.kind === "created" ? "criou esta quest" : `respondeu ${reason.level ? LEVELS[reason.level].in : ""}`}
+          </span>
+        </p>
+      )}
+      <header className={styles.head}>
+        <Link href={`/u/${quest.author.username}`} className={styles.avatar} tabIndex={-1} aria-hidden="true">
+          <Avatar name={quest.author.displayName} src={quest.author.avatar} size="small" />
+        </Link>
+        <div className={styles.who}>
+          <Link href={`/u/${quest.author.username}`} className={styles.name}>
+            <b>{quest.author.displayName}</b>
+            <span>@{quest.author.username}</span>
+          </Link>
+          <p className={styles.meta}>
+            {area && <span>{area.name} · </span>}
+            <time dateTime={quest.createdAt} suppressHydrationWarning>
+              {timeAgo(quest.createdAt)}
+            </time>
+            <EditedBadge at={quest.editedAt} />
+          </p>
+        </div>
+        <span className={styles.type} data-type={quest.type}>
+          {TYPES[quest.type].name}
+        </span>
+        <ActionMenu label="Opções da quest" actions={actions} className={styles.menu} />
+      </header>
+
+      {quest.image ? <QuestMedia quest={quest} title={title} tags={false} sizes="(min-width: 56rem) 34rem, 90vw" /> : title}
+      {quest.context && <p className={styles.context}>{quest.context}</p>}
+
+      {best && (
+        <div className={styles.best}>
+          <p className={styles.bestHead}>
+            {best.author.displayName} <span>{LEVELS[best.depthLevel].in}</span>
+          </p>
+          <div className={styles.bestBody}>
+            <RichText text={best.body} />
+          </div>
+        </div>
+      )}
+
+      {depth && (
+        <div className={styles.depth}>
+          <ol className={styles.levels} aria-hidden="true">
+            {DEPTH_LEVELS.map((level, index) => (
+              <li key={level} data-reached={depth.reached[index] ? "" : undefined} />
+            ))}
+          </ol>
+          <p>
+            <span>{depth.answered} de 4 níveis respondidos</span>
+            <span>{answers > 0 ? plural(answers, "resposta", "respostas") : "Ninguém desceu ainda"}</span>
+          </p>
+        </div>
+      )}
+
+      <footer className={styles.actions}>
+        {best ? (
+          <ThinkButton key={best.id} contribution={best} userId={userId} returnTo={href} variant="card" onError={onError} />
+        ) : (
+          <Link href={href} prefetch={false} className={styles.secondary}>
+            Responder primeiro
+          </Link>
+        )}
+        <button type="button" className={styles.primary} onClick={() => onAnswers(depth?.deepest ?? "surface")}>
+          Descer na toca
+        </button>
+      </footer>
+    </article>
+  );
+}

@@ -13,6 +13,10 @@ export async function apiSend<T>(method: "POST" | "PUT" | "DELETE", path: string
   return readJson<T>(response);
 }
 
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  return readJson<T>(await sendWithCsrf("POST", path, form));
+}
+
 export function forgetCsrf(): void {
   csrf = null;
 }
@@ -26,10 +30,11 @@ async function sendWithCsrf(method: string, path: string, body: unknown, isRetry
     forgetCsrf();
     throw error;
   }
+  const form = body instanceof FormData;
   const response = await request(path, {
     method,
-    headers: { [token.headerName]: token.token, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: { [token.headerName]: token.token, ...(body === undefined || form ? {} : { "Content-Type": "application/json" }) },
+    body: body === undefined ? undefined : form ? body : JSON.stringify(body),
   });
   if (response.status === 403 && !isRetry && (await isCsrfFailure(response))) {
     forgetCsrf();

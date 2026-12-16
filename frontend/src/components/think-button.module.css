@@ -39,7 +39,63 @@
 }
 
 .action[aria-pressed="true"] .bubble svg {
-  fill: #f2b04a40;
+  fill: #f2b54440;
+}
+
+.row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0 0.55rem;
+  border-radius: var(--pill);
+  font-size: 0.85rem;
+}
+
+.row:hover {
+  background: var(--chip);
+}
+
+.card {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--chip-hover);
+  border-radius: 0.75rem;
+  color: var(--chalk);
+  font: 500 0.85rem var(--font-text);
+  transition:
+    border-color 160ms,
+    background-color 160ms,
+    color 160ms;
+}
+
+.card:hover {
+  border-color: var(--line-strong);
+  background: #ffffff08;
+}
+
+.card[aria-pressed="true"] {
+  border-color: #f2b54466;
+  background: #f2b5441a;
+}
+
+.card .bubble {
+  display: none;
+}
+
+.row .bubble {
+  display: grid;
+}
+
+.row .bubble svg {
+  width: 1.2rem;
+  height: 1.2rem;
 }
 
 .bubble[data-pop] {

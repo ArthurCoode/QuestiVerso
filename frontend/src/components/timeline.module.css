@@ -1,0 +1,52 @@
+.timeline {
+  min-height: 100%;
+}
+
+.end {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+  padding: 2.5rem 1.5rem 3.5rem;
+  color: var(--chalk-soft);
+  text-align: center;
+}
+
+.end h2 {
+  color: var(--chalk);
+  font-size: 1.2rem;
+}
+
+.end:empty {
+  padding: 1.5rem;
+}
+
+.toast {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(var(--nav) + 1.5rem);
+  max-width: calc(100vw - 2rem);
+  padding: 0.7rem 1.2rem;
+  border-radius: var(--pill);
+  background: var(--chalk);
+  color: var(--raised);
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 1rem);
+  transition:
+    opacity 300ms var(--ease),
+    transform 300ms var(--ease);
+}
+
+.toast[data-on] {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (min-width: 56rem) {
+  .toast {
+    left: calc(50% + 7.25rem);
+    bottom: 2rem;
+  }
+}

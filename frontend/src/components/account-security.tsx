@@ -92,7 +92,7 @@ export function BlockedPeople({ people }: { people: Author[] }) {
         {list.map((person) => (
           <li key={person.id}>
             <Link href={`/u/${person.username}`} className={styles.person}>
-              <Avatar name={person.displayName} />
+              <Avatar name={person.displayName} src={person.avatar} />
               <span>
                 {person.displayName}
                 <small>@{person.username}</small>

@@ -17,7 +17,7 @@ export type Angle = (typeof ANGLES)[number];
 
 export type Area = { slug: string; name: string };
 
-export type Author = { id: string; username: string; displayName: string };
+export type Author = { id: string; username: string; displayName: string; avatar?: string | null };
 
 export type Role = "user" | "moderator" | "admin";
 
@@ -30,6 +30,7 @@ export function canModerate(user: { role: Role } | null): boolean {
 export type QuestSummary = {
   id: string;
   title: string;
+  image: string | null;
   type: QuestType;
   areas: Area[];
   author: Author;
