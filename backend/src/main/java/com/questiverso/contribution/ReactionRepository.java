@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
-class ReactionRepository {
+public class ReactionRepository {
 
 	private final JdbcClient jdbc;
 
@@ -41,7 +41,7 @@ class ReactionRepository {
 			.single();
 	}
 
-	Set<UUID> findReacted(UUID userId, Collection<UUID> contributionIds) {
+	public Set<UUID> findReacted(UUID userId, Collection<UUID> contributionIds) {
 		if (userId == null || contributionIds.isEmpty()) {
 			return Set.of();
 		}

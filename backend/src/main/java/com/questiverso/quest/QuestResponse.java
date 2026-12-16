@@ -9,10 +9,10 @@ import java.util.UUID;
 import com.questiverso.quest.QuestRepository.LevelCount;
 import com.questiverso.user.AuthorResponse;
 
-record QuestResponse(UUID id, String title, String context, QuestType type, List<AreaResponse> areas,
+public record QuestResponse(UUID id, String title, String context, QuestType type, List<AreaResponse> areas,
 		AuthorResponse author, Map<String, Long> contributionCounts, Instant createdAt, Instant editedAt) {
 
-	static QuestResponse from(Quest quest, List<LevelCount> counts) {
+	public static QuestResponse from(Quest quest, List<LevelCount> counts) {
 		Map<String, Long> contributionCounts = new LinkedHashMap<>();
 		for (DepthLevel level : DepthLevel.values()) {
 			contributionCounts.put(level.value(), 0L);

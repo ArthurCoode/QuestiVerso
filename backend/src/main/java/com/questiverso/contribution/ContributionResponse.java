@@ -7,10 +7,10 @@ import java.util.UUID;
 import com.questiverso.quest.DepthLevel;
 import com.questiverso.user.AuthorResponse;
 
-record ContributionResponse(UUID id, DepthLevel depthLevel, Angle angle, String body, List<SourceResponse> sources,
+public record ContributionResponse(UUID id, DepthLevel depthLevel, Angle angle, String body, List<SourceResponse> sources,
 		AuthorResponse author, int thinkCount, boolean reactedByMe, Instant createdAt, Instant editedAt) {
 
-	static ContributionResponse from(Contribution contribution, boolean reactedByMe) {
+	public static ContributionResponse from(Contribution contribution, boolean reactedByMe) {
 		return new ContributionResponse(contribution.getId(), contribution.getDepthLevel(), contribution.getAngle(),
 				contribution.getBody(),
 				contribution.getSources()
@@ -21,7 +21,7 @@ record ContributionResponse(UUID id, DepthLevel depthLevel, Angle angle, String 
 				contribution.getCreatedAt(), contribution.getEditedAt());
 	}
 
-	record SourceResponse(String url, String title) {
+	public record SourceResponse(String url, String title) {
 	}
 
 }

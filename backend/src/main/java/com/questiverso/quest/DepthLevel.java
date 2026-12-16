@@ -23,7 +23,7 @@ public enum DepthLevel {
 		return name().toLowerCase(Locale.ROOT);
 	}
 
-	static DepthLevel fromValue(String value) {
+	public static DepthLevel fromValue(String value) {
 		for (DepthLevel level : values()) {
 			if (level.value().equals(value)) {
 				return level;

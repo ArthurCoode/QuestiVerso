@@ -1,9 +1,11 @@
 package com.questiverso.quest;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -18,6 +20,22 @@ public interface QuestRepository extends JpaRepository<Quest, UUID>, JpaSpecific
 			WHERE c.quest.id = :questId AND c.hiddenAt IS NULL AND c.deletedAt IS NULL GROUP BY c.depthLevel
 			""")
 	List<LevelCount> countContributionsByLevel(UUID questId);
+
+	@Query("""
+			SELECT c.quest.id AS questId, c.depthLevel AS level, count(c) AS total FROM Contribution c
+			WHERE c.quest.id IN :questIds AND c.hiddenAt IS NULL AND c.deletedAt IS NULL
+			GROUP BY c.quest.id, c.depthLevel
+			""")
+	List<QuestLevelCount> countContributionsByQuestAndLevel(Collection<UUID> questIds);
+
+	@EntityGraph(attributePaths = { "author", "areas" })
+	List<Quest> findByIdIn(Collection<UUID> ids);
+
+	interface QuestLevelCount extends LevelCount {
+
+		UUID getQuestId();
+
+	}
 
 	interface LevelCount {
 
