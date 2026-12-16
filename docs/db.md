@@ -94,6 +94,10 @@
 - **Buracos de minhoca:** qualquer pessoa logada liga duas quests visíveis. Um par só se liga uma vez, em qualquer sentido (se existe A → B, B → A é recusado).
 - **Remover um buraco de minhoca** cabe a quem criou a ligação ou a quem criou a quest de origem. A remoção apaga a linha de verdade, como uma reação, porque `created_by` já guarda a autoria e abusos ficam com a moderação.
 - **Ligações com quest escondida ou apagada** somem das listas e do mapa, sem apagar a linha.
+- **Perfis são públicos** nesta fase: só há cadastro de maiores de 18. Perfil privado e pedido de seguir ficam para as regras de menores.
+- **Ninguém segue a si mesmo** (`CHECK` em `follows`) e seguir de novo não dá erro (`ON CONFLICT DO NOTHING`). Deixar de seguir apaga a linha.
+- **Feed "Seguindo"** junta as quests criadas e as respondidas por quem a pessoa segue, pela atividade mais recente de cada quest, ignorando conteúdo escondido ou apagado.
+- **Nome de exibição e bio** são editáveis; o username não muda.
 - **Regras de menores:** perfil privado por padrão e sem mensagem direta com adultos.
 - **Contador `think_count`** é atualizado na mesma transação que cria a reação.
 
@@ -132,6 +136,8 @@
 | `follows (followed_id)` | "Quem me segue" |
 | `quest_links (to_quest_id)` | "Quais quests levam até esta" |
 | `quests (lower(title))` GIN com `pg_trgm`, parcial, só visíveis | Busca de quest por parte do título |
+| `contributions (author_id, id DESC)` parcial, só visíveis | Respostas de uma pessoa no perfil e no feed "Seguindo" (substitui `ix_contributions_author`) |
+| `follows (follower_id, created_at DESC)` | Lista de quem a pessoa segue e feed "Seguindo" |
 | `labs (created_at)` parcial, só `live` | Laboratórios ao vivo agora |
 | `reports (created_at)` parcial, só pendentes | Fila de moderação |
 | `notifications (user_id, created_at DESC)` parcial, só não lidas | Contador do sininho |
