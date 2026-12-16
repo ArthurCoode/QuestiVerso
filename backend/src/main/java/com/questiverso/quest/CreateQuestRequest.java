@@ -1,6 +1,7 @@
 package com.questiverso.quest;
 
 import java.util.Set;
+import java.util.UUID;
 
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -18,7 +19,9 @@ record CreateQuestRequest(
 		@NotNull(message = "Informe o tipo") QuestType type,
 
 		@NotEmpty(message = "Escolha pelo menos uma área") @Size(max = 3,
-				message = "Escolha no máximo 3 áreas") Set<String> areas) {
+				message = "Escolha no máximo 3 áreas") Set<String> areas,
+
+		UUID imageId) {
 
 	CreateQuestRequest {
 		title = title == null ? null : title.strip();

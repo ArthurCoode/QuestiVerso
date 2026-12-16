@@ -2,11 +2,13 @@ package com.questiverso.user;
 
 import java.util.UUID;
 
-public record UserResponse(UUID id, String username, String email, String displayName, String role) {
+import com.questiverso.media.MediaUrls;
+
+public record UserResponse(UUID id, String username, String email, String displayName, String role, String avatar) {
 
 	public static UserResponse from(User user) {
 		return new UserResponse(user.getId(), user.getUsername(), user.getEmail(), user.getDisplayName(),
-				user.getRole() == null ? "user" : user.getRole());
+				user.getRole() == null ? "user" : user.getRole(), MediaUrls.of(user.getAvatarId()));
 	}
 
 }

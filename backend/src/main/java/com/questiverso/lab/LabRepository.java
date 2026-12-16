@@ -25,7 +25,7 @@ class LabRepository {
 
 	private static final String LAB_COLUMNS = """
 			l.id, l.type, l.title, l.status, l.started_at, l.ended_at, l.forked_from_lab_id, l.forked_at_seq,
-			l.host_id, h.username AS host_username, h.display_name AS host_display_name,
+			l.host_id, h.username AS host_username, h.display_name AS host_display_name, h.avatar_id AS host_avatar_id,
 			q.id AS quest_id, q.title AS quest_title, q.type AS quest_type,
 			(SELECT count(*) FROM lab_events e WHERE e.lab_id = l.id) AS event_count
 			FROM labs l
@@ -219,9 +219,10 @@ class LabRepository {
 	}
 
 	Optional<AuthorResponse> findPerson(UUID userId) {
-		return jdbc.sql("SELECT id, username, display_name FROM users WHERE id = :id")
+		return jdbc.sql("SELECT id, username, display_name, avatar_id FROM users WHERE id = :id")
 			.param("id", userId)
-			.query((row, number) -> new AuthorResponse(row.getObject(1, UUID.class), row.getString(2), row.getString(3)))
+			.query((row, number) -> AuthorResponse.of(row.getObject(1, UUID.class), row.getString(2), row.getString(3),
+					row.getObject(4, UUID.class)))
 			.optional();
 	}
 
@@ -236,13 +237,15 @@ class LabRepository {
 			return people;
 		}
 		jdbc.sql("""
-				SELECT p.lab_id, u.id, u.username, u.display_name FROM lab_participants p JOIN users u ON u.id = p.user_id
+				SELECT p.lab_id, u.id, u.username, u.display_name, u.avatar_id
+				FROM lab_participants p JOIN users u ON u.id = p.user_id
 				WHERE p.lab_id IN (:ids) AND p.removed_at IS NULL ORDER BY p.role = 'host' DESC, p.joined_at
 				""")
 			.param("ids", labIds)
 			.query((ResultSet row) -> {
 				people.computeIfAbsent(row.getObject(1, UUID.class), key -> new ArrayList<>())
-					.add(new AuthorResponse(row.getObject(2, UUID.class), row.getString(3), row.getString(4)));
+					.add(AuthorResponse.of(row.getObject(2, UUID.class), row.getString(3), row.getString(4),
+							row.getObject(5, UUID.class)));
 			});
 		return people;
 	}
@@ -253,8 +256,8 @@ class LabRepository {
 		return new LabResponse(row.getObject("id", UUID.class),
 				new LabResponse.QuestRef(row.getObject("quest_id", UUID.class), row.getString("quest_title"),
 						QuestType.fromValue(row.getString("quest_type"))),
-				new AuthorResponse(row.getObject("host_id", UUID.class), row.getString("host_username"),
-						row.getString("host_display_name")),
+				AuthorResponse.of(row.getObject("host_id", UUID.class), row.getString("host_username"),
+						row.getString("host_display_name"), row.getObject("host_avatar_id", UUID.class)),
 				LabType.fromValue(row.getString("type")), row.getString("title"),
 				LabStatus.fromValue(row.getString("status")), instant(row, "started_at"), instant(row, "ended_at"),
 				forkedFrom == null ? null : new LabResponse.ForkRef(forkedFrom, forkedAt), row.getLong("event_count"),

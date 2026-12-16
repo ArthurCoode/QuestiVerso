@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -22,6 +23,8 @@ import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.GoneException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
+import com.questiverso.media.MediaPurpose;
+import com.questiverso.media.MediaService;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
 
@@ -42,13 +45,17 @@ class QuestService {
 
 	private final Blocks blocks;
 
+	private final MediaService media;
+
 	private final Clock clock;
 
-	QuestService(QuestRepository quests, AreaRepository areas, UserRepository users, Blocks blocks, Clock clock) {
+	QuestService(QuestRepository quests, AreaRepository areas, UserRepository users, Blocks blocks, MediaService media,
+			Clock clock) {
 		this.quests = quests;
 		this.areas = areas;
 		this.users = users;
 		this.blocks = blocks;
+		this.media = media;
 		this.clock = clock;
 	}
 
@@ -56,8 +63,9 @@ class QuestService {
 	QuestResponse create(UUID authorId, CreateQuestRequest request) {
 		User author = users.findById(authorId)
 			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
+		media.requireUsable(request.imageId(), authorId, MediaPurpose.QUEST, "imageId");
 		Quest quest = new Quest(author, request.title(), request.context(), request.type(),
-				findAreas("areas", request.areas()), now());
+				findAreas("areas", request.areas()), request.imageId(), now());
 		return QuestResponse.from(quests.save(quest), List.of());
 	}
 
@@ -81,7 +89,11 @@ class QuestService {
 	@Transactional
 	QuestResponse edit(UUID userId, UUID id, CreateQuestRequest request) {
 		Quest quest = findOwn(userId, id, "Só quem criou a quest pode editá-la");
-		quest.edit(request.title(), request.context(), request.type(), findAreas("areas", request.areas()), now());
+		if (!Objects.equals(quest.getImageId(), request.imageId())) {
+			media.requireUsable(request.imageId(), userId, MediaPurpose.QUEST, "imageId");
+		}
+		quest.edit(request.title(), request.context(), request.type(), findAreas("areas", request.areas()),
+				request.imageId(), now());
 		return QuestResponse.from(quest, quests.countContributionsByLevel(id));
 	}
 

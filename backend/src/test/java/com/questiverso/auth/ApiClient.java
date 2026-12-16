@@ -67,6 +67,17 @@ public class ApiClient {
 			.PUT(HttpRequest.BodyPublishers.ofString(json)));
 	}
 
+	public HttpResponse<String> upload(String path, String contentType, byte[] file) {
+		String boundary = "----questiverso" + System.nanoTime();
+		java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
+		body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"imagem\"\r\n"
+				+ "Content-Type: " + contentType + "\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		body.writeBytes(file);
+		body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		return sendWithCsrf(request(path).header("Content-Type", "multipart/form-data; boundary=" + boundary)
+			.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())));
+	}
+
 	public HttpResponse<String> put(String path) {
 		return sendWithCsrf(request(path).PUT(HttpRequest.BodyPublishers.noBody()));
 	}

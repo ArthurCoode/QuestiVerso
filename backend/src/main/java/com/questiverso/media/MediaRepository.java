@@ -1,0 +1,80 @@
+package com.questiverso.media;
+
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class MediaRepository {
+
+	private final JdbcClient jdbc;
+
+	MediaRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	UUID insert(UUID ownerId, MediaPurpose purpose, ImageProcessor.Processed image) {
+		return jdbc.sql("""
+				INSERT INTO media (owner_id, purpose, content_type, width, height, bytes)
+				VALUES (:owner, :purpose, 'image/jpeg', :width, :height, :bytes) RETURNING id
+				""")
+			.param("owner", ownerId)
+			.param("purpose", purpose.value())
+			.param("width", image.width())
+			.param("height", image.height())
+			.param("bytes", image.bytes())
+			.query(UUID.class)
+			.single();
+	}
+
+	long countSince(UUID ownerId, Instant since) {
+		return jdbc.sql("SELECT count(*) FROM media WHERE owner_id = :owner AND created_at >= :since")
+			.param("owner", ownerId)
+			.param("since", OffsetDateTime.ofInstant(since, ZoneOffset.UTC))
+			.query(Long.class)
+			.single();
+	}
+
+	Optional<Stored> findReadable(UUID id, UUID viewerId) {
+		return jdbc.sql("""
+				SELECT m.bytes, m.owner_id,
+				       EXISTS (SELECT 1 FROM users u WHERE u.avatar_id = m.id)
+				       OR EXISTS (SELECT 1 FROM quests q WHERE q.image_id = m.id
+				                  AND q.hidden_at IS NULL AND q.deleted_at IS NULL) AS public
+				FROM media m WHERE m.id = :id
+				""")
+			.param("id", id)
+			.query((row, number) -> new Stored(row.getBytes("bytes"), row.getBoolean("public"),
+					viewerId != null && viewerId.equals(row.getObject("owner_id", UUID.class))))
+			.optional()
+			.filter(stored -> stored.isPublic() || stored.ownedByViewer());
+	}
+
+	boolean isUsable(UUID id, UUID ownerId, MediaPurpose purpose) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM media WHERE id = :id AND owner_id = :owner AND purpose = :purpose)")
+			.param("id", id)
+			.param("owner", ownerId)
+			.param("purpose", purpose.value())
+			.query(Boolean.class)
+			.single();
+	}
+
+	int deleteUnusedBefore(Instant before) {
+		return jdbc.sql("""
+				DELETE FROM media m WHERE m.created_at < :before
+				AND NOT EXISTS (SELECT 1 FROM quests q WHERE q.image_id = m.id)
+				AND NOT EXISTS (SELECT 1 FROM users u WHERE u.avatar_id = m.id)
+				""")
+			.param("before", OffsetDateTime.ofInstant(before, ZoneOffset.UTC))
+			.update();
+	}
+
+	record Stored(byte[] bytes, boolean isPublic, boolean ownedByViewer) {
+	}
+
+}

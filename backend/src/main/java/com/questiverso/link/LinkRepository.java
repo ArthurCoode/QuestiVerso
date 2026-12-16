@@ -20,7 +20,7 @@ class LinkRepository {
 
 	private static final String LINK_COLUMNS = """
 			q.id AS quest_id, q.title, q.type, l.relation, l.created_at, l.from_quest_id,
-			u.id AS creator_id, u.username, u.display_name, l.created_by,
+			u.id AS creator_id, u.username, u.display_name, u.avatar_id, l.created_by,
 			(SELECT author_id FROM quests WHERE id = l.from_quest_id) AS from_author_id
 			""";
 
@@ -146,8 +146,8 @@ class LinkRepository {
 				new LinkResponse.QuestRef(row.getObject("quest_id", UUID.class), row.getString("title"),
 						row.getString("type")),
 				LinkRelation.fromValue(row.getString("relation")),
-				new AuthorResponse(row.getObject("creator_id", UUID.class), row.getString("username"),
-						row.getString("display_name")),
+				AuthorResponse.of(row.getObject("creator_id", UUID.class), row.getString("username"),
+						row.getString("display_name"), row.getObject("avatar_id", UUID.class)),
 				row.getTimestamp("created_at").toInstant(), removable);
 	}
 

@@ -67,11 +67,12 @@ public class Blocks {
 
 	List<AuthorResponse> blockedBy(UUID blockerId) {
 		return jdbc.sql("""
-				SELECT u.id, u.username, u.display_name FROM user_blocks b JOIN users u ON u.id = b.blocked_id
+				SELECT u.id, u.username, u.display_name, u.avatar_id FROM user_blocks b JOIN users u ON u.id = b.blocked_id
 				WHERE b.blocker_id = :blocker ORDER BY b.created_at DESC
 				""")
 			.param("blocker", blockerId)
-			.query((row, number) -> new AuthorResponse(row.getObject(1, UUID.class), row.getString(2), row.getString(3)))
+			.query((row, number) -> AuthorResponse.of(row.getObject(1, UUID.class), row.getString(2), row.getString(3),
+					row.getObject(4, UUID.class)))
 			.list();
 	}
 

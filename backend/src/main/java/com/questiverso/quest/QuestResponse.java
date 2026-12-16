@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.questiverso.media.MediaUrls;
 import com.questiverso.quest.QuestRepository.LevelCount;
 import com.questiverso.user.AuthorResponse;
 
-public record QuestResponse(UUID id, String title, String context, QuestType type, List<AreaResponse> areas,
+public record QuestResponse(UUID id, String title, String context, String image, QuestType type,
+		List<AreaResponse> areas,
 		AuthorResponse author, Map<String, Long> contributionCounts, Instant createdAt, Instant editedAt) {
 
 	public static QuestResponse from(Quest quest, List<LevelCount> counts) {
@@ -18,7 +20,8 @@ public record QuestResponse(UUID id, String title, String context, QuestType typ
 			contributionCounts.put(level.value(), 0L);
 		}
 		counts.forEach(count -> contributionCounts.put(count.getLevel().value(), count.getTotal()));
-		return new QuestResponse(quest.getId(), quest.getTitle(), quest.getContext(), quest.getType(),
+		return new QuestResponse(quest.getId(), quest.getTitle(), quest.getContext(),
+				MediaUrls.of(quest.getImageId()), quest.getType(),
 				AreaResponse.from(quest.getAreas()), AuthorResponse.from(quest.getAuthor()), contributionCounts,
 				quest.getCreatedAt(), quest.getEditedAt());
 	}

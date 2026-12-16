@@ -41,6 +41,8 @@ public class User {
 
 	private Instant suspendedUntil;
 
+	private UUID avatarId;
+
 	@Column(nullable = false, insertable = false, length = 10)
 	private String role;
 
@@ -62,6 +64,14 @@ public class User {
 
 	public boolean isSuspendedAt(Instant moment) {
 		return suspendedUntil != null && suspendedUntil.isAfter(moment);
+	}
+
+	public void changeAvatar(UUID avatarId) {
+		this.avatarId = avatarId;
+	}
+
+	public UUID getAvatarId() {
+		return avatarId;
 	}
 
 	public void changePassword(String passwordHash) {

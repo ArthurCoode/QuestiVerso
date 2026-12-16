@@ -1,0 +1,89 @@
+package com.questiverso.media;
+
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.questiverso.config.InvalidFieldException;
+import com.questiverso.config.TooManyRequestsException;
+
+@Service
+public class MediaService {
+
+	static final long MAX_BYTES = 5L * 1024 * 1024;
+
+	private static final int DAILY_LIMIT = 30;
+
+	private static final Duration DAY = Duration.ofDays(1);
+
+	private final MediaRepository media;
+
+	private final ImageProcessor processor;
+
+	private final Clock clock;
+
+	MediaService(MediaRepository media, ImageProcessor processor, Clock clock) {
+		this.media = media;
+		this.processor = processor;
+		this.clock = clock;
+	}
+
+	MediaResponse upload(UUID ownerId, String purposeValue, MultipartFile file) {
+		MediaPurpose purpose = purposeOf(purposeValue);
+		if (file == null || file.isEmpty()) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "file", "Escolha uma imagem");
+		}
+		if (file.getSize() > MAX_BYTES) {
+			throw new InvalidFieldException(HttpStatus.PAYLOAD_TOO_LARGE, "file", "Use uma imagem de até 5 MB");
+		}
+		if (media.countSince(ownerId, clock.instant().minus(DAY)) >= DAILY_LIMIT) {
+			throw new TooManyRequestsException("Você chegou ao limite de imagens de hoje", DAY);
+		}
+		ImageProcessor.Processed image = processor.process(read(file), purpose);
+		UUID id = media.insert(ownerId, purpose, image);
+		return new MediaResponse(id, MediaUrls.of(id), image.width(), image.height());
+	}
+
+	Optional<MediaRepository.Stored> read(UUID id, UUID viewerId) {
+		return media.findReadable(id, viewerId);
+	}
+
+	public void requireUsable(UUID id, UUID ownerId, MediaPurpose purpose, String field) {
+		if (id != null && !media.isUsable(id, ownerId, purpose)) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, field, "Imagem não encontrada. Envie de novo");
+		}
+	}
+
+	@Scheduled(fixedDelay = 6, initialDelay = 1, timeUnit = TimeUnit.HOURS)
+	void deleteUnused() {
+		media.deleteUnusedBefore(clock.instant().minus(DAY).truncatedTo(ChronoUnit.MICROS));
+	}
+
+	private static MediaPurpose purposeOf(String value) {
+		try {
+			return MediaPurpose.fromValue(value);
+		}
+		catch (IllegalArgumentException ex) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "purpose", "Uso de imagem desconhecido");
+		}
+	}
+
+	private static byte[] read(MultipartFile file) {
+		try {
+			return file.getBytes();
+		}
+		catch (IOException ex) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "file", "Não conseguimos receber esta imagem");
+		}
+	}
+
+}

@@ -53,7 +53,7 @@ class FeedRepository {
 				    SELECT DISTINCT ON (quest_id) quest_id, at, actor_id, depth_level, kind FROM activity
 				    ORDER BY quest_id, at DESC
 				)
-				SELECT l.quest_id, l.at, l.depth_level, l.kind, u.id AS actor_id, u.username, u.display_name
+				SELECT l.quest_id, l.at, l.depth_level, l.kind, u.id AS actor_id, u.username, u.display_name, u.avatar_id
 				FROM (SELECT * FROM latest %2$s) l JOIN users u ON u.id = l.actor_id
 				ORDER BY l.at DESC, l.quest_id DESC LIMIT :limit
 				""".formatted(Blocks.notBlocked("q.author_id"), after))
@@ -69,8 +69,8 @@ class FeedRepository {
 			return new Entry(row.getObject("quest_id", UUID.class),
 					row.getObject("at", OffsetDateTime.class).toInstant(),
 					new FeedResponse.Reason(row.getString("kind"),
-							new AuthorResponse(row.getObject("actor_id", UUID.class), row.getString("username"),
-									row.getString("display_name")),
+							AuthorResponse.of(row.getObject("actor_id", UUID.class), row.getString("username"),
+									row.getString("display_name"), row.getObject("avatar_id", UUID.class)),
 							level == null ? null : DepthLevel.fromValue(level)));
 		}).list();
 	}

@@ -52,6 +52,8 @@ public class Quest {
 	@Column(nullable = false, updatable = false)
 	private Instant createdAt;
 
+	private UUID imageId;
+
 	private Instant editedAt;
 
 	private Instant hiddenAt;
@@ -61,11 +63,13 @@ public class Quest {
 	protected Quest() {
 	}
 
-	public Quest(User author, String title, String context, QuestType type, Set<Area> areas, Instant createdAt) {
+	public Quest(User author, String title, String context, QuestType type, Set<Area> areas, UUID imageId,
+			Instant createdAt) {
 		this.author = author;
 		this.title = title;
 		this.context = context;
 		this.type = type;
+		this.imageId = imageId;
 		this.areas.addAll(areas);
 		this.createdAt = createdAt;
 	}
@@ -74,13 +78,15 @@ public class Quest {
 		return author.getId().equals(userId);
 	}
 
-	boolean edit(String title, String context, QuestType type, Set<Area> areas, Instant now) {
+	boolean edit(String title, String context, QuestType type, Set<Area> areas, UUID imageId, Instant now) {
 		boolean changed = !Objects.equals(this.title, title) || !Objects.equals(this.context, context)
-				|| this.type != type || !slugsOf(this.areas).equals(slugsOf(areas));
+				|| this.type != type || !slugsOf(this.areas).equals(slugsOf(areas))
+				|| !Objects.equals(this.imageId, imageId);
 		if (changed) {
 			this.title = title;
 			this.context = context;
 			this.type = type;
+			this.imageId = imageId;
 			this.areas.clear();
 			this.areas.addAll(areas);
 			this.editedAt = now;
@@ -126,6 +132,10 @@ public class Quest {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public UUID getImageId() {
+		return imageId;
 	}
 
 	public Instant getEditedAt() {
