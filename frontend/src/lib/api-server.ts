@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { toApiError } from "./api-error";
 import { assembleDeck } from "./deck";
-import type { Area, AuthoredAnswer, CurrentUser, Deck, FeedPage, FeedTab, Page, Person, Profile, Quest, QuestSummary } from "./types";
+import type { Area, AuthoredAnswer, CurrentUser, Deck, FeedPage, FeedTab, Lab, Page, Person, Profile, Quest, QuestSummary } from "./types";
 
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
 const SESSION_COOKIE = "SESSION";
@@ -54,6 +54,12 @@ export const getAreas = cache(() => read<Area[]>("/api/areas"));
 
 export function getFeed(tab: FeedTab): Promise<FeedPage> {
   return read(`/api/feed?tab=${tab}`);
+}
+
+export const getLab = cache((id: string) => readOrNull<Lab>(`/api/labs/${encodeURIComponent(id)}`));
+
+export function getLiveLabs(): Promise<Lab[]> {
+  return read<Lab[]>("/api/labs").catch(() => []);
 }
 
 export const getProfile = cache((username: string) => readOrNull<Profile>(`/api/users/${encodeURIComponent(username)}`));

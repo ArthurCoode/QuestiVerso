@@ -1,4 +1,11 @@
-import type { Angle, DepthLevel, QuestType, Relation } from "./types";
+import type { Angle, DepthLevel, LabType, QuestType, Relation } from "./types";
+
+export const LAB_TYPES: Record<LabType, { name: string; hint: string }> = {
+  explore: { name: "Explorar", hint: "Puxar o fio de uma ideia em grupo" },
+  debate: { name: "Debater", hint: "Duas visões sobre a quest, com público" },
+  build: { name: "Construir", hint: "Montar um modelo ou esquema juntos" },
+  solve: { name: "Resolver", hint: "Atacar um problema passo a passo" },
+};
 
 export const LEVELS: Record<DepthLevel, { name: string; to: string; in: string; description: string; sourceRequired: boolean }> = {
   surface: { name: "Superfície", to: "à Superfície", in: "na Superfície", description: "Para qualquer pessoa, com analogias.", sourceRequired: false },

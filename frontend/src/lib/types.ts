@@ -88,3 +88,21 @@ export type Person = Author & { bio: string | null; followedByMe: boolean };
 export type AuthoredAnswer = { contribution: Contribution; quest: QuestRef };
 
 export type Follow = { followers: number; followedByMe: boolean };
+
+export const LAB_TYPE_VALUES = ["explore", "debate", "build", "solve"] as const;
+
+export type LabType = (typeof LAB_TYPE_VALUES)[number];
+
+export type Lab = {
+  id: string;
+  quest: QuestRef;
+  host: Author;
+  type: LabType;
+  title: string | null;
+  status: "scheduled" | "live" | "ended";
+  startedAt: string | null;
+  endedAt: string | null;
+  forkedFrom: { id: string; seq: number } | null;
+  eventCount: number;
+  people: Author[];
+};

@@ -9,11 +9,12 @@ type Props = {
   title: string;
   text: string;
   confirmLabel: string;
+  pendingLabel?: string;
   onConfirm: () => Promise<string | null>;
   onClose: () => void;
 };
 
-export function ConfirmDialog({ open, title, text, confirmLabel, onConfirm, onClose }: Props) {
+export function ConfirmDialog({ open, title, text, confirmLabel, pendingLabel = "Apagando...", onConfirm, onClose }: Props) {
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -61,7 +62,7 @@ export function ConfirmDialog({ open, title, text, confirmLabel, onConfirm, onCl
       </p>
       <div className={styles.actions}>
         <button type="button" className={`${button.button} ${styles.danger}`} onClick={confirm} disabled={state.pending}>
-          {state.pending ? "Apagando..." : confirmLabel}
+          {state.pending ? pendingLabel : confirmLabel}
         </button>
         <button ref={cancelRef} type="button" className={`${button.button} ${button.quiet}`} onClick={cancel} disabled={state.pending}>
           Cancelar

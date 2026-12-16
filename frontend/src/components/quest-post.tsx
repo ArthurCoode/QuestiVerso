@@ -36,11 +36,12 @@ type Props = {
   onShare: () => void;
   onDelete: () => void;
   onOpenWormholes: () => void;
+  onOpenLabs: () => void;
   onError: (message: string) => void;
 };
 
 export function QuestPost(props: Props) {
-  const { quest, load, near, animate, initialDeck, initialSlide = 0, reason, headingLevel, userId, onOpenAnswers, onShare, onDelete, onOpenWormholes, onError } = props;
+  const { quest, load, near, animate, initialDeck, initialSlide = 0, reason, headingLevel, userId, onOpenAnswers, onShare, onDelete, onOpenWormholes, onOpenLabs, onError } = props;
   const router = useRouter();
   const trackRef = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(initialSlide);
@@ -192,6 +193,15 @@ export function QuestPost(props: Props) {
             <Icon name="chat" />
           </span>
           <span className={rail.count}>{deck ? totalAnswers(deck.quest.contributionCounts) : ""}</span>
+        </button>
+        <button type="button" className={rail.action} onClick={onOpenLabs}>
+          <span className="visually-hidden">Laboratórios</span>
+          <span className={rail.bubble}>
+            <Icon name="lab" />
+          </span>
+          <span className={rail.count} aria-hidden="true">
+            Lab
+          </span>
         </button>
         <button type="button" className={rail.action} onClick={onShare}>
           <span className={rail.bubble}>

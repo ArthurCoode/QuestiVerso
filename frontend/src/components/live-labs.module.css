@@ -1,0 +1,67 @@
+.strip {
+  flex: none;
+}
+
+.strip ul {
+  display: flex;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0.5rem 0.9rem 0.2rem;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.strip ul::-webkit-scrollbar {
+  display: none;
+}
+
+.lab {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  width: 4.6rem;
+  color: var(--chalk);
+  text-decoration: none;
+}
+
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 50%;
+  background: conic-gradient(var(--danger), var(--amber), var(--danger));
+}
+
+.ring > span {
+  box-shadow: 0 0 0 3px var(--ground);
+}
+
+.ring b {
+  position: absolute;
+  bottom: -0.35rem;
+  padding: 0 0.3rem;
+  border: 2px solid var(--ground);
+  border-radius: 0.3rem;
+  background: var(--danger);
+  color: #2a0f09;
+  font: 700 0.6rem var(--font-title);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.name {
+  width: 100%;
+  overflow: hidden;
+  color: var(--chalk-soft);
+  font-size: 0.75rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lab:hover .name {
+  color: var(--chalk);
+}

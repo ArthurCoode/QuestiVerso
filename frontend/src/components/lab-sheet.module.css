@@ -1,0 +1,7 @@
+.live {
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  background: var(--danger);
+  color: #2a0f09;
+  font-weight: 700;
+}

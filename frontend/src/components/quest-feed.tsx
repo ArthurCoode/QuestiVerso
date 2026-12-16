@@ -12,6 +12,7 @@ import type { Deck, FeedPage, FeedTab, Page, QuestSummary, Reason } from "@/lib/
 import { AnswersSheet, type SheetState } from "./answers-sheet";
 import button from "./button.module.css";
 import { ConfirmDialog } from "./confirm-dialog";
+import { LabSheet } from "./lab-sheet";
 import { WormholeSheet } from "./wormhole-sheet";
 import { Icon } from "./icons";
 import styles from "./quest-feed.module.css";
@@ -54,6 +55,7 @@ export function QuestFeed({ firstPage, userId, initialDecks, single, notice, fee
   const [toast, setToast] = useState<{ text: string; key: number } | undefined>(notice ? { text: notice, key: 0 } : undefined);
   const [deleting, setDeleting] = useState<QuestSummary | null>(null);
   const [wormholes, setWormholes] = useState<QuestSummary | null>(null);
+  const [labs, setLabs] = useState<QuestSummary | null>(null);
   const [reasons, setReasons] = useState(feed?.reasons ?? {});
 
   useEffect(() => {
@@ -198,6 +200,7 @@ export function QuestFeed({ firstPage, userId, initialDecks, single, notice, fee
             onShare={() => share(item)}
             onDelete={() => setDeleting(item)}
             onOpenWormholes={() => setWormholes(item)}
+            onOpenLabs={() => setLabs(item)}
             onError={say}
           />
         ))}
@@ -250,6 +253,8 @@ export function QuestFeed({ firstPage, userId, initialDecks, single, notice, fee
       )}
 
       <WormholeSheet quest={wormholes} userId={userId} onClose={() => setWormholes(null)} />
+
+      <LabSheet quest={labs} userId={userId} onClose={() => setLabs(null)} />
 
       <ConfirmDialog
         open={deleting !== null}

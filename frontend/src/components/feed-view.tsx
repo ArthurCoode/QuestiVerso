@@ -1,19 +1,21 @@
 import Link from "next/link";
-import { getCurrentUser, getFeed } from "@/lib/api-server";
+import { getCurrentUser, getFeed, getLiveLabs } from "@/lib/api-server";
 import type { FeedTab } from "@/lib/types";
 import button from "./button.module.css";
 import styles from "./feed-view.module.css";
+import { LiveLabs } from "./live-labs";
 import { QuestFeed } from "./quest-feed";
 import { Stage } from "./stage";
 
 type Props = { tab: FeedTab; notice?: string };
 
 export async function FeedView({ tab, notice }: Props) {
-  const [page, user] = await Promise.all([getFeed(tab), getCurrentUser()]);
+  const [page, user, labs] = await Promise.all([getFeed(tab), getCurrentUser(), getLiveLabs()]);
 
   return (
     <div className={styles.home}>
       <h1 className="visually-hidden">{tab === "following" ? "Quests de quem você segue" : "Feed de quests"}</h1>
+      <LiveLabs labs={labs} />
       <nav className={styles.tabs} aria-label="Feeds">
         <Link href="/" aria-current={tab === "for_you" ? "page" : undefined}>
           Para você
