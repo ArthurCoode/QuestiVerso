@@ -59,6 +59,7 @@
 | `reports` | Denúncias de usuários |
 | `moderation_actions` | Histórico de auditoria de toda ação de moderação |
 | `notifications` | Notificações de cada usuário |
+| `media` | Imagens enviadas (imagem de quest e foto de perfil), já regravadas em JPEG, com os bytes no próprio banco (V9) |
 | `spring_session` | Sessões de login. Estrutura definida pelo Spring Session, fora das convenções acima |
 | `spring_session_attributes` | Dados de cada sessão (quem está logado, token CSRF) |
 
@@ -122,6 +123,7 @@
 - **Trocar a senha** pede a atual e apaga as outras sessões da pessoa em `spring_session`. "Sair dos outros aparelhos" faz o mesmo sem trocar a senha.
 - **Regras de menores:** perfil privado por padrão e sem mensagem direta com adultos.
 - **Contador `think_count`** é atualizado na mesma transação que cria a reação.
+- **Imagens (V9):** só JPEG ou PNG de até 5 MB; o servidor regrava em JPEG (lado maior de 1600 px na quest, 512 × 512 na foto), o que apaga metadados como o GPS. No máximo 30 envios por pessoa por dia (429). Só a dona usa a imagem, e só para o fim com que ela foi enviada (`purpose`). Antes de ser usada, só a dona vê; depois, a imagem de uma quest visível e qualquer foto de perfil são públicas. Uma tarefa a cada 6 horas apaga imagens com mais de 1 dia que nenhuma quest ou pessoa usa.
 
 ---
 
@@ -146,6 +148,7 @@
 | Uma contribuição | Suas fontes e reações são apagadas |
 | Uma quest | Suas ligações e áreas são apagadas |
 | Um laboratório | Seus participantes e eventos são apagados |
+| Uma imagem em uso | O banco **impede**: `quests.image_id` e `users.avatar_id` apontam para ela. A limpeza só apaga imagens soltas |
 
 ---
 
@@ -168,6 +171,9 @@
 | `user_blocks (blocked_id)` | "Quem me bloqueou", para esconder nos dois sentidos (V8) |
 | `moderation_actions (created_at DESC)` | Histórico da moderação (V8) |
 | `notifications (user_id, created_at DESC)` parcial, só não lidas | Contador do sininho |
+| `media (owner_id, created_at DESC)` | Limite diário de imagens e limpeza das soltas (V9) |
+| `quests (image_id)` e `users (avatar_id)` parciais, só preenchidos | Saber se uma imagem está em uso (V9) |
+| `users (lower(username))` e `users (lower(display_name))` GIN com `pg_trgm` | Busca de pessoas no Explorar (V10) |
 
 ---
 

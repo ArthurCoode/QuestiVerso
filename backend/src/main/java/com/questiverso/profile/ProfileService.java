@@ -2,6 +2,7 @@ package com.questiverso.profile;
 
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -14,6 +15,9 @@ import com.questiverso.block.Blocks;
 import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
+import com.questiverso.media.MediaPurpose;
+import com.questiverso.media.MediaService;
+import com.questiverso.media.MediaUrls;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
 
@@ -22,16 +26,23 @@ class ProfileService {
 
 	private static final int PAGE_SIZE = 30;
 
+	private static final int SEARCH_SIZE = 20;
+
+	private static final int MAX_SEARCH = 60;
+
 	private final UserRepository users;
 
 	private final ProfileRepository profiles;
 
 	private final Blocks blocks;
 
-	ProfileService(UserRepository users, ProfileRepository profiles, Blocks blocks) {
+	private final MediaService media;
+
+	ProfileService(UserRepository users, ProfileRepository profiles, Blocks blocks, MediaService media) {
 		this.users = users;
 		this.profiles = profiles;
 		this.blocks = blocks;
+		this.media = media;
 	}
 
 	@Transactional(readOnly = true)
@@ -48,6 +59,16 @@ class ProfileService {
 		User user = users.findById(userId)
 			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
 		user.editProfile(request.displayName(), request.bio());
+		users.flush();
+		return toResponse(user, userId);
+	}
+
+	@Transactional
+	ProfileResponse changeAvatar(UUID userId, UUID imageId) {
+		User user = users.findById(userId)
+			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
+		media.requireUsable(imageId, userId, MediaPurpose.AVATAR, "imageId");
+		user.changeAvatar(imageId);
 		users.flush();
 		return toResponse(user, userId);
 	}
@@ -86,14 +107,36 @@ class ProfileService {
 		ProfileRepository.Row last = hasMore ? page.getLast() : null;
 		return new PeoplePageResponse(
 				page.stream()
-					.map(row -> new PeoplePageResponse.Person(row.id(), row.username(), row.displayName(), row.bio(),
+					.map(row -> new PeoplePageResponse.Person(row.id(), row.username(), row.displayName(),
+							MediaUrls.of(row.avatarId()), row.bio(),
 							followed.contains(row.id())))
 					.toList(),
 				last == null ? null : new ProfileRepository.Cursor(last.followedAt(), last.id()).value());
 	}
 
+	@Transactional(readOnly = true)
+	PeoplePageResponse search(String query, UUID viewerId) {
+		String term = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+		if (term.startsWith("@")) {
+			term = term.substring(1).strip();
+		}
+		if (term.length() > MAX_SEARCH) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "q", "Use no máximo " + MAX_SEARCH + " caracteres");
+		}
+		if (term.isEmpty()) {
+			return new PeoplePageResponse(List.of(), null);
+		}
+		List<ProfileRepository.Row> found = profiles.search(term, viewerId, SEARCH_SIZE);
+		Set<UUID> followed = profiles.followedAmong(viewerId, found.stream().map(ProfileRepository.Row::id).toList());
+		return new PeoplePageResponse(found.stream()
+			.map(row -> new PeoplePageResponse.Person(row.id(), row.username(), row.displayName(),
+					MediaUrls.of(row.avatarId()), row.bio(), followed.contains(row.id())))
+			.toList(), null);
+	}
+
 	private ProfileResponse toResponse(User user, UUID viewerId) {
-		return new ProfileResponse(user.getId(), user.getUsername(), user.getDisplayName(), user.getBio(),
+		return new ProfileResponse(user.getId(), user.getUsername(), user.getDisplayName(),
+				MediaUrls.of(user.getAvatarId()), user.getBio(),
 				profiles.countsOf(user.getId()), profiles.follows(viewerId, user.getId()),
 				blocks.blocks(viewerId, user.getId()));
 	}

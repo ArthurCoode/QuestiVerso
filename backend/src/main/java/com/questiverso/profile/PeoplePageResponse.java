@@ -5,7 +5,7 @@ import java.util.UUID;
 
 record PeoplePageResponse(List<Person> items, String nextCursor) {
 
-	record Person(UUID id, String username, String displayName, String bio, boolean followedByMe) {
+	record Person(UUID id, String username, String displayName, String avatar, String bio, boolean followedByMe) {
 	}
 
 }

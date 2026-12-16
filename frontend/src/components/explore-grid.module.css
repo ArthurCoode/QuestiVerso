@@ -2,15 +2,87 @@
   min-height: 100%;
 }
 
-.areas {
+.top {
   position: sticky;
   top: 0;
   z-index: 2;
+  background: var(--ground);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.8rem 0.7rem 0;
+  padding: 0 0.4rem 0 0.95rem;
+  border: 1px solid transparent;
+  border-radius: var(--pill);
+  background: var(--chip);
+  color: var(--chalk-soft);
+}
+
+.search:focus-within {
+  border-color: var(--amber);
+  color: var(--chalk);
+}
+
+.search svg {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--chalk);
+  font: inherit;
+}
+
+.search input::placeholder {
+  color: var(--chalk-soft);
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.clear {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--chalk-soft);
+}
+
+.clear:hover {
+  background: var(--chip-hover);
+  color: var(--chalk);
+}
+
+.results {
+  padding: 0.4rem 1rem 2rem;
+}
+
+.searching {
+  padding: 2rem 0.5rem;
+  color: var(--chalk-soft);
+  text-align: center;
+}
+
+.areas {
   display: flex;
   gap: 0.4rem;
   padding: 0.8rem 0.7rem;
   overflow-x: auto;
-  background: var(--ground);
   scrollbar-width: none;
 }
 
@@ -67,6 +139,10 @@
   width: 100%;
   height: 100%;
   transition: transform 500ms var(--ease);
+}
+
+.photo {
+  object-fit: cover;
 }
 
 .tile:hover .art {

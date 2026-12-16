@@ -22,6 +22,12 @@ class ProfileController {
 		this.profiles = profiles;
 	}
 
+	@GetMapping("/api/users")
+	PeoplePageResponse search(@AuthenticationPrincipal AuthenticatedUser viewer,
+			@RequestParam(required = false) String q) {
+		return profiles.search(q, viewer == null ? null : viewer.getId());
+	}
+
 	@GetMapping("/api/users/{username}")
 	ProfileResponse get(@AuthenticationPrincipal AuthenticatedUser viewer, @PathVariable String username) {
 		return profiles.get(username, viewer == null ? null : viewer.getId());
@@ -31,6 +37,17 @@ class ProfileController {
 	ProfileResponse update(@AuthenticationPrincipal AuthenticatedUser user,
 			@Valid @RequestBody UpdateProfileRequest request) {
 		return profiles.update(user.getId(), request);
+	}
+
+	@PutMapping("/api/me/avatar")
+	ProfileResponse changeAvatar(@AuthenticationPrincipal AuthenticatedUser user,
+			@Valid @RequestBody ChangeAvatarRequest request) {
+		return profiles.changeAvatar(user.getId(), request.imageId());
+	}
+
+	@DeleteMapping("/api/me/avatar")
+	ProfileResponse removeAvatar(@AuthenticationPrincipal AuthenticatedUser user) {
+		return profiles.changeAvatar(user.getId(), null);
 	}
 
 	@PutMapping("/api/users/{username}/follow")

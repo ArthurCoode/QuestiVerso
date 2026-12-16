@@ -18,6 +18,34 @@ type Props = {
   emptyText: string;
 };
 
+type RowProps = { person: Person; userId: string | null; returnTo: string; onError: (message: string) => void };
+
+export function PersonRow({ person, userId, returnTo, onError }: RowProps) {
+  return (
+    <li className={styles.person}>
+      <Link href={`/u/${person.username}`} className={styles.personLink}>
+        <Avatar name={person.displayName} src={person.avatar} />
+        <span>
+          <strong>{person.displayName}</strong>
+          <small>@{person.username}</small>
+          {person.bio && <span className={styles.personBio}>{person.bio}</span>}
+        </span>
+      </Link>
+      {person.id !== userId && (
+        <FollowButton
+          username={person.username}
+          displayName={person.displayName}
+          followedByMe={person.followedByMe}
+          signedIn={userId !== null}
+          returnTo={returnTo}
+          compact
+          onError={onError}
+        />
+      )}
+    </li>
+  );
+}
+
 export function PeopleList({ username, list, firstPage, userId, returnTo, emptyText }: Props) {
   const [error, setError] = useState("");
   const { page, loading, error: loadError, loadMore, sentinelRef } = usePaged(
@@ -41,27 +69,7 @@ export function PeopleList({ username, list, firstPage, userId, returnTo, emptyT
       </p>
       <ul className={styles.people}>
         {page.items.map((person) => (
-          <li key={person.id} className={styles.person}>
-            <Link href={`/u/${person.username}`} className={styles.personLink}>
-              <Avatar name={person.displayName} />
-              <span>
-                <strong>{person.displayName}</strong>
-                <small>@{person.username}</small>
-                {person.bio && <span className={styles.personBio}>{person.bio}</span>}
-              </span>
-            </Link>
-            {person.id !== userId && (
-              <FollowButton
-                username={person.username}
-                displayName={person.displayName}
-                followedByMe={person.followedByMe}
-                signedIn={userId !== null}
-                returnTo={returnTo}
-                compact
-                onError={setError}
-              />
-            )}
-          </li>
+          <PersonRow key={person.id} person={person} userId={userId} returnTo={returnTo} onError={setError} />
         ))}
       </ul>
       <div ref={sentinelRef} className={styles.more}>

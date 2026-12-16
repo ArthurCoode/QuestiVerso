@@ -79,7 +79,7 @@ class ProfileRepository {
 		String other = followers ? "follower_id" : "followed_id";
 		String after = cursor == null ? "" : "AND (f.created_at, u.id) < (:at, :after)";
 		JdbcClient.StatementSpec statement = jdbc.sql("""
-				SELECT u.id, u.username, u.display_name, u.bio, f.created_at FROM follows f
+				SELECT u.id, u.username, u.display_name, u.avatar_id, u.bio, f.created_at FROM follows f
 				JOIN users u ON u.id = f.%s
 				WHERE f.%s = :id %s AND %s
 				ORDER BY f.created_at DESC, u.id DESC LIMIT :limit
@@ -92,12 +92,38 @@ class ProfileRepository {
 				.param("after", cursor.id());
 		}
 		return statement.query((row, number) -> new Row(row.getObject("id", UUID.class), row.getString("username"),
-				row.getString("display_name"), row.getString("bio"),
+				row.getString("display_name"), row.getObject("avatar_id", UUID.class), row.getString("bio"),
 				row.getObject("created_at", OffsetDateTime.class).toInstant()))
 			.list();
 	}
 
-	record Row(UUID id, String username, String displayName, String bio, Instant followedAt) {
+	List<Row> search(String term, UUID viewerId, int limit) {
+		String contains = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+		String prefix = contains.substring(1);
+		return jdbc.sql("""
+				SELECT u.id, u.username, u.display_name, u.avatar_id, u.bio, u.created_at FROM users u
+				WHERE (lower(u.username) LIKE :contains OR lower(u.display_name) LIKE :contains) AND %s
+				ORDER BY CASE
+				    WHEN lower(u.username) = :exact THEN 0
+				    WHEN lower(u.username) LIKE :prefix THEN 1
+				    WHEN lower(u.display_name) LIKE :prefix THEN 2
+				    ELSE 3 END,
+				  (SELECT count(*) FROM follows f WHERE f.followed_id = u.id) DESC,
+				  u.username
+				LIMIT :limit
+				""".formatted(Blocks.notBlocked("u.id")))
+			.param("contains", contains)
+			.param("prefix", prefix)
+			.param("exact", term)
+			.param("viewer", viewerId)
+			.param("limit", limit)
+			.query((row, number) -> new Row(row.getObject("id", UUID.class), row.getString("username"),
+					row.getString("display_name"), row.getObject("avatar_id", UUID.class), row.getString("bio"),
+					row.getObject("created_at", OffsetDateTime.class).toInstant()))
+			.list();
+	}
+
+	record Row(UUID id, String username, String displayName, UUID avatarId, String bio, Instant followedAt) {
 	}
 
 	record Cursor(Instant at, UUID id) {

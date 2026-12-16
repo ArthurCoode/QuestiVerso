@@ -160,6 +160,34 @@ class ProfileTests {
 		assertThat(visitor.get(user(anaName) + "/followers?cursor=lixo").statusCode()).isEqualTo(400);
 	}
 
+	@Test
+	void peopleAreFoundByUsernameOrNameAndBlocksHideThem() {
+		String marker = UUID.randomUUID().toString().substring(0, 8);
+		bia.put("/api/me/profile", "{\"displayName\":\"Beatriz %s\",\"bio\":\"Gosto de estrelas.\"}".formatted(marker));
+		String exact = "s" + marker;
+		String longer = exact + "_2";
+		ApiClient.loggedIn(port, longer);
+		ApiClient.loggedIn(port, exact);
+
+		assertThat(JsonPath.<List<String>>read(visitor.get("/api/users?q=" + anaName.substring(0, 8).toUpperCase()).body(),
+				"$.items[*].username")).contains(anaName);
+		String byName = visitor.get("/api/users?q=beatriz%20" + marker).body();
+		assertThat(JsonPath.<List<String>>read(byName, "$.items[*].username")).containsExactly(biaName);
+		assertThat(JsonPath.<List<String>>read(byName, "$.items[*].bio")).containsExactly("Gosto de estrelas.");
+		assertThat(JsonPath.<List<String>>read(visitor.get("/api/users?q=%40" + exact).body(), "$.items[*].username"))
+			.containsExactly(exact, longer);
+		assertThat(JsonPath.<List<Object>>read(visitor.get("/api/users?q=100%25_").body(), "$.items")).isEmpty();
+		assertThat(JsonPath.<List<Object>>read(visitor.get("/api/users?q=%20").body(), "$.items")).isEmpty();
+		assertThat(visitor.get("/api/users?q=" + "a".repeat(61)).statusCode()).isEqualTo(400);
+
+		ana.put(user(biaName) + "/follow");
+		assertThat(JsonPath.<List<Boolean>>read(ana.get("/api/users?q=" + biaName).body(), "$.items[*].followedByMe"))
+			.containsExactly(true);
+		ana.put(user(biaName) + "/block");
+		assertThat(JsonPath.<List<Object>>read(ana.get("/api/users?q=" + biaName).body(), "$.items")).isEmpty();
+		assertThat(JsonPath.<List<Object>>read(bia.get("/api/users?q=" + anaName).body(), "$.items")).isEmpty();
+	}
+
 	private String quest(ApiClient client, String title) {
 		return JsonPath.read(client.post("/api/quests", """
 				{"title":"%s","type":"how_why","areas":["materia"]}""".formatted(title)).body(), "$.id");
