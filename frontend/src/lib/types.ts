@@ -34,13 +34,13 @@ export type QuestSummary = {
   type: QuestType;
   areas: Area[];
   author: Author;
+  contributionCounts: Record<DepthLevel, number>;
   createdAt: string;
   editedAt: string | null;
 };
 
 export type Quest = QuestSummary & {
   context: string | null;
-  contributionCounts: Record<DepthLevel, number>;
 };
 
 export type Contribution = {

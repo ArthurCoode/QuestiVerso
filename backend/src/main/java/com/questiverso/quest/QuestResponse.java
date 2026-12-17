@@ -14,16 +14,20 @@ public record QuestResponse(UUID id, String title, String context, String image,
 		List<AreaResponse> areas,
 		AuthorResponse author, Map<String, Long> contributionCounts, Instant createdAt, Instant editedAt) {
 
-	public static QuestResponse from(Quest quest, List<LevelCount> counts) {
+	public static QuestResponse from(Quest quest, List<? extends LevelCount> counts) {
+		return new QuestResponse(quest.getId(), quest.getTitle(), quest.getContext(),
+				MediaUrls.of(quest.getImageId()), quest.getType(),
+				AreaResponse.from(quest.getAreas()), AuthorResponse.from(quest.getAuthor()), countsOf(counts),
+				quest.getCreatedAt(), quest.getEditedAt());
+	}
+
+	static Map<String, Long> countsOf(List<? extends LevelCount> counts) {
 		Map<String, Long> contributionCounts = new LinkedHashMap<>();
 		for (DepthLevel level : DepthLevel.values()) {
 			contributionCounts.put(level.value(), 0L);
 		}
 		counts.forEach(count -> contributionCounts.put(count.getLevel().value(), count.getTotal()));
-		return new QuestResponse(quest.getId(), quest.getTitle(), quest.getContext(),
-				MediaUrls.of(quest.getImageId()), quest.getType(),
-				AreaResponse.from(quest.getAreas()), AuthorResponse.from(quest.getAuthor()), contributionCounts,
-				quest.getCreatedAt(), quest.getEditedAt());
+		return contributionCounts;
 	}
 
 }

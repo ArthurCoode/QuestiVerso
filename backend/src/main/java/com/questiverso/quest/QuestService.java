@@ -7,9 +7,11 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -132,7 +134,12 @@ class QuestService {
 
 		boolean hasMore = found.size() > PAGE_SIZE;
 		List<Quest> page = hasMore ? found.subList(0, PAGE_SIZE) : found;
-		return new QuestPageResponse(page.stream().map(QuestPageResponse.Item::from).toList(),
+		Map<UUID, List<QuestRepository.QuestLevelCount>> counts = page.isEmpty() ? Map.of()
+				: quests.countContributionsByQuestAndLevel(page.stream().map(Quest::getId).toList())
+					.stream()
+					.collect(Collectors.groupingBy(QuestRepository.QuestLevelCount::getQuestId));
+		return new QuestPageResponse(
+				page.stream().map(quest -> QuestPageResponse.Item.from(quest, counts.getOrDefault(quest.getId(), List.of()))).toList(),
 				hasMore ? page.getLast().getId() : null);
 	}
 

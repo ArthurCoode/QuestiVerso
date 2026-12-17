@@ -65,6 +65,9 @@ class ProfileTests {
 		assertThat(JsonPath.<Boolean>read(profile, "$.followedByMe")).isFalse();
 		assertThat(JsonPath.<List<String>>read(visitor.get("/api/quests?author=" + anaName).body(), "$.items[*].id"))
 			.containsExactly(quest);
+		String biaQuests = visitor.get("/api/quests?author=" + biaName).body();
+		assertThat(JsonPath.<Integer>read(biaQuests, "$.items[0].contributionCounts.surface")).isEqualTo(1);
+		assertThat(JsonPath.<Integer>read(biaQuests, "$.items[0].contributionCounts.abyss")).isZero();
 		String answers = visitor.get(user(anaName) + "/contributions").body();
 		assertThat(JsonPath.<List<String>>read(answers, "$.items[*].contribution.body"))
 			.containsExactly("Uma resposta da Ana");

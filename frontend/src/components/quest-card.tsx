@@ -181,6 +181,10 @@ export function QuestCard({ quest, top, reason, userId, onAnswers, onWormholes, 
       <footer className={styles.actions}>
         {best ? (
           <ThinkButton key={best.id} contribution={best} userId={userId} returnTo={href} variant="card" onError={onError} />
+        ) : answers > 0 ? (
+          <button type="button" className={styles.secondary} onClick={() => onAnswers(depth?.deepest ?? "surface")}>
+            Ver {plural(answers, "resposta", "respostas")}
+          </button>
         ) : (
           <Link href={href} prefetch={false} className={styles.secondary}>
             Responder primeiro
