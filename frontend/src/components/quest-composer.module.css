@@ -272,6 +272,23 @@ dialog.picker {
   max-height: 85dvh;
 }
 
+dialog.picker > div {
+  height: auto;
+  max-height: 85dvh;
+}
+
+@media (min-width: 56rem) {
+  dialog.picker {
+    height: 100dvh;
+    max-height: none;
+  }
+
+  dialog.picker > div {
+    height: 100%;
+    max-height: none;
+  }
+}
+
 .pickerBody {
   display: grid;
   gap: 1rem;
