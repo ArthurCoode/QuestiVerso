@@ -14,7 +14,7 @@ import styles from "./account-security.module.css";
 
 export function PasswordForm() {
   const [saved, setSaved] = useState(0);
-  const { formRef, onSubmit, pending, message, fields } = useSubmit(async (data) => {
+  const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async (data) => {
     await apiSend("PUT", "/api/me/password", {
       currentPassword: data.get("currentPassword"),
       newPassword: data.get("newPassword"),
@@ -23,7 +23,7 @@ export function PasswordForm() {
   });
 
   return (
-    <form ref={formRef} className={form.form} onSubmit={onSubmit} noValidate aria-label="Trocar a senha">
+    <form ref={formRef} className={form.form} onSubmit={onSubmit} onChange={onChange} noValidate aria-label="Trocar a senha">
       <Field label="Senha atual" error={fields.currentPassword}>
         {(control) => <input key={saved} {...control} name="currentPassword" type="password" autoComplete="current-password" />}
       </Field>

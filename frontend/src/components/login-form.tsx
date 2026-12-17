@@ -9,13 +9,13 @@ import { Field, FormMessage } from "./field";
 import form from "./form.module.css";
 
 export function LoginForm({ returnTo }: { returnTo: string }) {
-  const { formRef, onSubmit, pending, message, fields } = useSubmit(async (data) => {
+  const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async (data) => {
     await apiSend("POST", "/api/auth/login", { email: data.get("email"), password: data.get("password") });
     openFresh(returnTo);
   });
 
   return (
-    <form ref={formRef} className={form.form} onSubmit={onSubmit} method="post" noValidate>
+    <form ref={formRef} className={form.form} onSubmit={onSubmit} onChange={onChange} method="post" noValidate>
       <Field label="E-mail" error={fields.email}>
         {(control) => <input {...control} name="email" type="email" autoComplete="email" />}
       </Field>

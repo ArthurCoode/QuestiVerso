@@ -58,7 +58,7 @@ function EditorForm({ profile, onDraft, onClose }: Omit<Props, "open">) {
     onDraft({ ...draft, displayName: draft.displayName.trim() || profile.displayName });
   }
 
-  const { formRef, onSubmit, pending, message, fields } = useSubmit(async () => {
+  const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async () => {
     if (photo.url !== (profile.avatar ?? null)) {
       if (photo.id) {
         await apiSend("PUT", "/api/me/avatar", { imageId: photo.id });
@@ -95,7 +95,7 @@ function EditorForm({ profile, onDraft, onClose }: Omit<Props, "open">) {
   }
 
   return (
-    <form ref={formRef} className={styles.form} onSubmit={onSubmit} noValidate>
+    <form ref={formRef} className={styles.form} onSubmit={onSubmit} onChange={onChange} noValidate>
       <header className={styles.head}>
         <button type="button" className={styles.cancel} onClick={() => onClose(false)} disabled={pending}>
           Cancelar
@@ -131,6 +131,7 @@ function EditorForm({ profile, onDraft, onClose }: Omit<Props, "open">) {
           {(control) => (
             <input
               {...control}
+              data-field="displayName"
               value={displayName}
               maxLength={60}
               autoComplete="name"
@@ -151,6 +152,7 @@ function EditorForm({ profile, onDraft, onClose }: Omit<Props, "open">) {
           {(control) => (
             <textarea
               {...control}
+              data-field="bio"
               rows={3}
               maxLength={MAX_BIO}
               value={bio}

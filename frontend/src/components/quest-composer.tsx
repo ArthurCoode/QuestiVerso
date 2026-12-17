@@ -77,7 +77,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
     grow(contextRef.current);
   }, [context, withContext]);
 
-  const { formRef, onSubmit, pending, message, fields } = useSubmit(async () => {
+  const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async () => {
     const content = { title, context: withContext ? context : "", type, areas: chosen, imageId: picture?.id ?? null };
     const quest = editing
       ? await apiSend<Quest>("PUT", `/api/quests/${editing.id}`, content)
@@ -139,7 +139,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
   const left = MAX_TITLE - title.length;
 
   return (
-    <form ref={formRef} className={styles.composer} onSubmit={onSubmit} noValidate aria-label={editing ? "Editar quest" : "Nova quest"}>
+    <form ref={formRef} className={styles.composer} onSubmit={onSubmit} onChange={onChange} noValidate aria-label={editing ? "Editar quest" : "Nova quest"}>
       <header className={styles.bar}>
         <button type="button" className={styles.cancel} onClick={cancel}>
           Cancelar
@@ -167,6 +167,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
             <textarea
               ref={titleRef}
               id={`${id}-pergunta`}
+              data-field="title"
               className={styles.title}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -185,6 +186,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
                 <textarea
                   ref={contextRef}
                   id={`${id}-contexto`}
+                  data-field="context"
                   className={styles.context}
                   value={context}
                   onChange={(event) => setContext(event.target.value)}
@@ -300,6 +302,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
               <label key={area.slug} className={styles.area}>
                 <input
                   type="checkbox"
+                  data-field="areas"
                   checked={checked}
                   disabled={!checked && chosen.length >= MAX_AREAS}
                   onChange={() => setChosen(checked ? chosen.filter((slug) => slug !== area.slug) : [...chosen, area.slug])}

@@ -36,7 +36,7 @@ export function ContributionComposer({ questId, level, editing, onCancel, onSave
   const sourceRequired = LEVELS[chosenLevel].sourceRequired;
   const visibleSources = sourceRequired && sources.length === 0 ? [{ key: 0, url: "", title: "" }] : sources;
 
-  const { formRef, onSubmit, pending, message, fields } = useSubmit(async (data) => {
+  const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async (data) => {
     const content = {
       angle: data.get("angle"),
       body,
@@ -55,7 +55,7 @@ export function ContributionComposer({ questId, level, editing, onCancel, onSave
   }
 
   return (
-    <form ref={formRef} className={form.form} onSubmit={onSubmit} noValidate aria-label={editing ? "Editar resposta" : "Nova resposta"}>
+    <form ref={formRef} className={form.form} onSubmit={onSubmit} onChange={onChange} noValidate aria-label={editing ? "Editar resposta" : "Nova resposta"}>
       <div className={form.pair}>
         <Field
           label="Nível"
@@ -63,7 +63,7 @@ export function ContributionComposer({ questId, level, editing, onCancel, onSave
           error={fields.depthLevel}
         >
           {(control) => (
-            <select {...control} value={chosenLevel} disabled={Boolean(editing)} onChange={(event) => setChosenLevel(event.target.value as DepthLevel)}>
+            <select {...control} data-field="depthLevel" value={chosenLevel} disabled={Boolean(editing)} onChange={(event) => setChosenLevel(event.target.value as DepthLevel)}>
               {DEPTH_LEVELS.map((option) => (
                 <option key={option} value={option}>
                   {LEVELS[option].name}
@@ -94,6 +94,7 @@ export function ContributionComposer({ questId, level, editing, onCancel, onSave
         {(control) => (
           <textarea
             {...control}
+            data-field="body"
             rows={7}
             maxLength={20000}
             value={body}
@@ -116,6 +117,7 @@ export function ContributionComposer({ questId, level, editing, onCancel, onSave
               {(control) => (
                 <input
                   {...control}
+                  data-field={`sources[${index}].url`}
                   type="url"
                   inputMode="url"
                   maxLength={2048}
@@ -129,6 +131,7 @@ export function ContributionComposer({ questId, level, editing, onCancel, onSave
               {(control) => (
                 <input
                   {...control}
+                  data-field={`sources[${index}].title`}
                   maxLength={300}
                   value={source.title}
                   onChange={(event) => changeSource(source.key, { title: event.target.value })}

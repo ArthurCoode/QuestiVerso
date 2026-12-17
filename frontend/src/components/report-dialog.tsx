@@ -53,7 +53,7 @@ function ReportForm({ subject, onClose }: { subject: ReportSubject; onClose: () 
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState("");
   const [sent, setSent] = useState(false);
-  const { formRef, onSubmit, pending, message, fields } = useSubmit(async () => {
+  const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async () => {
     await apiSend("POST", "/api/reports", { targetType: subject.type, targetId: subject.id, reason, details });
     setSent(true);
   });
@@ -72,7 +72,7 @@ function ReportForm({ subject, onClose }: { subject: ReportSubject; onClose: () 
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate aria-labelledby={`${id}-titulo`}>
+    <form ref={formRef} onSubmit={onSubmit} onChange={onChange} noValidate aria-labelledby={`${id}-titulo`}>
       <div>
         <h2 id={`${id}-titulo`}>Denunciar</h2>
         <p className={form.hint}>{subject.label}</p>
@@ -93,7 +93,7 @@ function ReportForm({ subject, onClose }: { subject: ReportSubject; onClose: () 
       <div className={form.field}>
         <Field label="Detalhes (opcional)" hint={`${details.length}/${MAX_DETAILS}`} error={fields.details}>
           {(control) => (
-            <textarea {...control} rows={3} maxLength={MAX_DETAILS} value={details} onChange={(event) => setDetails(event.target.value)} />
+            <textarea {...control} data-field="details" rows={3} maxLength={MAX_DETAILS} value={details} onChange={(event) => setDetails(event.target.value)} />
           )}
         </Field>
       </div>

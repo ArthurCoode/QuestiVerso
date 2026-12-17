@@ -219,7 +219,7 @@ function ActionForm({ pending, onClose, onDone }: { pending: Pending; onClose: (
   const id = useId();
   const [days, setDays] = useState<number | null>(7);
   const suspending = pending.action === "suspend_user";
-  const { formRef, onSubmit, pending: sending, message, fields } = useSubmit(async (data) => {
+  const { formRef, onSubmit, onChange, pending: sending, message, fields } = useSubmit(async (data) => {
     await apiSend("POST", "/api/mod/actions", {
       action: pending.action,
       targetType: pending.type,
@@ -231,7 +231,7 @@ function ActionForm({ pending, onClose, onDone }: { pending: Pending; onClose: (
   });
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate aria-labelledby={`${id}-titulo`} className={styles.form}>
+    <form ref={formRef} onSubmit={onSubmit} onChange={onChange} noValidate aria-labelledby={`${id}-titulo`} className={styles.form}>
       <div>
         <h2 id={`${id}-titulo`}>{ACTION_TITLES[pending.action]}</h2>
         <p className={form.hint}>{pending.label}</p>

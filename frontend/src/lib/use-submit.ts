@@ -36,5 +36,17 @@ export function useSubmit(action: (form: FormData) => Promise<void>) {
     setState({ pending: false, fields: {} });
   }
 
-  return { formRef, onSubmit, pending: state.pending, message: state.message, fields: state.fields };
+  function onChange(event: FormEvent<HTMLFormElement>) {
+    const target = event.target as HTMLElement;
+    const key = target.dataset.field ?? target.getAttribute("name");
+    setState((current) => {
+      if (!current.message && Object.keys(current.fields).length === 0) {
+        return current;
+      }
+      const fields = key ? Object.fromEntries(Object.entries(current.fields).filter(([name]) => name !== key && !name.startsWith(`${key}[`))) : current.fields;
+      return { ...current, message: undefined, fields };
+    });
+  }
+
+  return { formRef, onSubmit, onChange, pending: state.pending, message: state.message, fields: state.fields };
 }

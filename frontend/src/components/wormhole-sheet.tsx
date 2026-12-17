@@ -250,6 +250,7 @@ function Creator({ quest, linked, onCreated }: CreatorProps) {
             onChange={(event) => {
               setTerm(event.target.value);
               setChosen(null);
+              setMessage("");
             }}
           />
         )}
@@ -266,7 +267,10 @@ function Creator({ quest, linked, onCreated }: CreatorProps) {
                   type="button"
                   className={styles.result}
                   aria-pressed={chosen?.id === item.id}
-                  onClick={() => setChosen({ id: item.id, title: item.title, type: item.type })}
+                  onClick={() => {
+                    setChosen({ id: item.id, title: item.title, type: item.type });
+                    setMessage("");
+                  }}
                 >
                   {item.title}
                 </button>

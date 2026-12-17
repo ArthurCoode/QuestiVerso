@@ -10,7 +10,7 @@ import { Field, FormMessage } from "./field";
 import form from "./form.module.css";
 
 export function RegisterForm({ returnTo }: { returnTo: string }) {
-  const { formRef, onSubmit, pending, message, fields } = useSubmit(async (data) => {
+  const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async (data) => {
     const email = data.get("email");
     const password = data.get("password");
     await apiSend("POST", "/api/auth/register", {
@@ -30,7 +30,7 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
   });
 
   return (
-    <form ref={formRef} className={form.form} onSubmit={onSubmit} method="post" noValidate>
+    <form ref={formRef} className={form.form} onSubmit={onSubmit} onChange={onChange} method="post" noValidate>
       <Field label="Nome de exibição" hint="É o nome que aparece nas suas quests." error={fields.displayName}>
         {(control) => <input {...control} name="displayName" maxLength={60} autoComplete="name" />}
       </Field>
