@@ -17,8 +17,22 @@ type Props = { areas: Area[]; area?: string; firstPage: Page<QuestSummary>; user
 
 export function ExploreGrid({ areas, area, firstPage, userId, initialSearch = "" }: Props) {
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const areasRef = useRef<HTMLElement>(null);
   const [search, setSearch] = useState(initialSearch);
   const term = search.trim();
+
+  useEffect(() => {
+    const bar = areasRef.current;
+    const active = bar?.querySelector<HTMLElement>("[aria-current='page']");
+    if (!bar || !active) {
+      return;
+    }
+    const left = active.offsetLeft - bar.offsetLeft;
+    const right = left + active.offsetWidth;
+    if (left < bar.scrollLeft || right > bar.scrollLeft + bar.clientWidth) {
+      bar.scrollLeft = left - (bar.clientWidth - active.offsetWidth) / 2;
+    }
+  }, [area, term]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -97,7 +111,7 @@ export function ExploreGrid({ areas, area, firstPage, userId, initialSearch = ""
           )}
         </form>
         {!term && (
-          <nav className={styles.areas} aria-label="Áreas">
+          <nav ref={areasRef} className={styles.areas} aria-label="Áreas">
             {[{ slug: undefined, name: "Tudo" }, ...areas].map((option) => (
               <Link
                 key={option.slug ?? "tudo"}

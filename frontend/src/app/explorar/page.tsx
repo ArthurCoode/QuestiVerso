@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { ExploreGrid } from "@/components/explore-grid";
 import { getAreas, getCurrentUser, getQuests } from "@/lib/api-server";
 import { oneOf } from "@/lib/params";
@@ -12,6 +13,9 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explorar
     params.area,
   );
   const search = typeof params.busca === "string" ? params.busca.slice(0, 60) : "";
+  if (params.area !== undefined && !area) {
+    redirect(search ? `/explorar?busca=${encodeURIComponent(search)}` : "/explorar");
+  }
   const firstPage = await getQuests(area);
 
   return (
