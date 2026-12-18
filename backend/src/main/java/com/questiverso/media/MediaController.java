@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.UUID;
 
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -11,6 +12,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -39,12 +41,18 @@ class MediaController {
 	}
 
 	@GetMapping("/{id}")
-	ResponseEntity<byte[]> read(@AuthenticationPrincipal AuthenticatedUser viewer, @PathVariable UUID id) {
+	ResponseEntity<byte[]> read(@AuthenticationPrincipal AuthenticatedUser viewer, @PathVariable UUID id,
+			@RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
 		MediaRepository.Stored stored = media.read(id, viewer == null ? null : viewer.getId())
 			.orElseThrow(() -> new NotFoundException("Imagem não encontrada"));
-		CacheControl cache = stored.isPublic() ? CacheControl.maxAge(Duration.ofHours(1)).cachePublic()
+		CacheControl cache = stored.isPublic()
+				? CacheControl.maxAge(Duration.ofDays(1)).cachePublic().staleWhileRevalidate(Duration.ofDays(7))
 				: CacheControl.noStore();
-		return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).cacheControl(cache).body(stored.bytes());
+		String etag = "\"" + id + "\"";
+		if (etag.equals(ifNoneMatch)) {
+			return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).cacheControl(cache).build();
+		}
+		return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).eTag(etag).cacheControl(cache).body(stored.bytes());
 	}
 
 }

@@ -45,8 +45,12 @@ public class ApiClient {
 	}
 
 	public HttpResponse<byte[]> getBytes(String path) {
+		return getBytes(path, "Accept", "*/*");
+	}
+
+	public HttpResponse<byte[]> getBytes(String path, String header, String value) {
 		try {
-			return http.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+			return http.send(request(path).header(header, value).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
 		}
 		catch (java.io.IOException ex) {
 			throw new java.io.UncheckedIOException(ex);

@@ -124,6 +124,9 @@
 - **Regras de menores:** perfil privado por padrão e sem mensagem direta com adultos.
 - **Contador `think_count`** é atualizado na mesma transação que cria a reação.
 - **Imagens (V9):** só JPEG ou PNG de até 5 MB; o servidor regrava em JPEG (lado maior de 1600 px na quest, 512 × 512 na foto), o que apaga metadados como o GPS. No máximo 30 envios por pessoa por dia (429). Só a dona usa a imagem, e só para o fim com que ela foi enviada (`purpose`). Antes de ser usada, só a dona vê; depois, a imagem de uma quest visível e qualquer foto de perfil são públicas. Uma tarefa a cada 6 horas apaga imagens com mais de 1 dia que nenhuma quest ou pessoa usa.
+- **Descrição da imagem (V11):** `quests.image_alt` guarda o texto alternativo que a autora escreve, com até 300 caracteres e sem caracteres de controle. Vazio vira `NULL`, e tirar a imagem apaga a descrição. Leitores de tela e buscadores usam esse texto.
+- **Cache das imagens:** uma imagem pública responde com `Cache-Control: public, max-age=86400, stale-while-revalidate=604800` e `ETag` igual ao id. Como o id muda quando a imagem muda, o navegador pode reaproveitar a cópia e só pergunta de novo com `If-None-Match`, recebendo `304` sem os bytes. Imagens ainda sem uso continuam `no-store`.
+- **Mapa do site:** `GET /api/sitemap` é público e lista só o que um visitante consegue abrir: quests visíveis de autoras não suspensas (com a data da última mudança, contando edição e resposta nova) e pessoas não suspensas que publicaram algo visível. Limite de 45 mil de cada, cache de 1 hora. O frontend transforma isso no `/sitemap.xml`.
 
 ---
 

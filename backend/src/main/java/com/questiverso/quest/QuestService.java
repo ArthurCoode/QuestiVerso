@@ -67,7 +67,7 @@ class QuestService {
 			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
 		media.requireUsable(request.imageId(), authorId, MediaPurpose.QUEST, "imageId");
 		Quest quest = new Quest(author, request.title(), request.context(), request.type(),
-				findAreas("areas", request.areas()), request.imageId(), now());
+				findAreas("areas", request.areas()), request.imageId(), request.imageAlt(), now());
 		return QuestResponse.from(quests.save(quest), List.of());
 	}
 
@@ -95,7 +95,7 @@ class QuestService {
 			media.requireUsable(request.imageId(), userId, MediaPurpose.QUEST, "imageId");
 		}
 		quest.edit(request.title(), request.context(), request.type(), findAreas("areas", request.areas()),
-				request.imageId(), now());
+				request.imageId(), request.imageAlt(), now());
 		return QuestResponse.from(quest, quests.countContributionsByLevel(id));
 	}
 

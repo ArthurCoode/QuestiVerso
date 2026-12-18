@@ -121,6 +121,33 @@ class MediaTests {
 	}
 
 	@Test
+	void aQuestImageCarriesItsDescriptionAndIsCachedByItsId() {
+		String image = JsonPath.read(ana.upload("/api/media?purpose=quest", "image/png", image("png", 400, 300, false))
+			.body(), "$.id");
+		String body = """
+				{"title":"Por que o céu fica vermelho no fim da tarde?","type":"how_why","areas":["materia"],
+				 "imageId":"%s","imageAlt":"  Pôr do sol alaranjado sobre o mar  "}""".formatted(image);
+		HttpResponse<String> created = ana.post("/api/quests", body);
+		assertThat(created.statusCode()).isEqualTo(201);
+		String questId = JsonPath.read(created.body(), "$.id");
+		assertThat(JsonPath.<String>read(created.body(), "$.imageAlt")).isEqualTo("Pôr do sol alaranjado sobre o mar");
+		assertThat(JsonPath.<String>read(visitor.get("/api/quests?author=" + anaName).body(), "$.items[0].imageAlt"))
+			.isEqualTo("Pôr do sol alaranjado sobre o mar");
+
+		HttpResponse<byte[]> first = visitor.getBytes("/api/media/" + image);
+		String etag = first.headers().firstValue("ETag").orElseThrow();
+		assertThat(first.headers().firstValue("Cache-Control").orElse("")).contains("max-age=86400");
+		HttpResponse<byte[]> again = visitor.getBytes("/api/media/" + image, "If-None-Match", etag);
+		assertThat(again.statusCode()).isEqualTo(304);
+		assertThat(again.body()).isEmpty();
+
+		assertThat(ana.post("/api/quests", body.replace("Pôr do sol alaranjado sobre o mar", "x".repeat(301)))
+			.statusCode()).isEqualTo(400);
+		HttpResponse<String> withoutImage = ana.put("/api/quests/" + questId, body.replace("\"" + image + "\"", "null"));
+		assertThat(JsonPath.<String>read(withoutImage.body(), "$.imageAlt")).isNull();
+	}
+
+	@Test
 	void peopleChangeAndRemoveTheirPhoto() {
 		String quest = JsonPath.read(ana.upload("/api/media?purpose=quest", "image/png", image("png", 50, 50, false))
 			.body(), "$.id");

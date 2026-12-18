@@ -10,13 +10,13 @@ import com.questiverso.media.MediaUrls;
 import com.questiverso.quest.QuestRepository.LevelCount;
 import com.questiverso.user.AuthorResponse;
 
-public record QuestResponse(UUID id, String title, String context, String image, QuestType type,
+public record QuestResponse(UUID id, String title, String context, String image, String imageAlt, QuestType type,
 		List<AreaResponse> areas,
 		AuthorResponse author, Map<String, Long> contributionCounts, Instant createdAt, Instant editedAt) {
 
 	public static QuestResponse from(Quest quest, List<? extends LevelCount> counts) {
 		return new QuestResponse(quest.getId(), quest.getTitle(), quest.getContext(),
-				MediaUrls.of(quest.getImageId()), quest.getType(),
+				MediaUrls.of(quest.getImageId()), quest.getImageAlt(), quest.getType(),
 				AreaResponse.from(quest.getAreas()), AuthorResponse.from(quest.getAuthor()), countsOf(counts),
 				quest.getCreatedAt(), quest.getEditedAt());
 	}

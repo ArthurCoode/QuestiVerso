@@ -54,6 +54,9 @@ public class Quest {
 
 	private UUID imageId;
 
+	@Column(length = 300)
+	private String imageAlt;
+
 	private Instant editedAt;
 
 	private Instant hiddenAt;
@@ -64,12 +67,13 @@ public class Quest {
 	}
 
 	public Quest(User author, String title, String context, QuestType type, Set<Area> areas, UUID imageId,
-			Instant createdAt) {
+			String imageAlt, Instant createdAt) {
 		this.author = author;
 		this.title = title;
 		this.context = context;
 		this.type = type;
 		this.imageId = imageId;
+		this.imageAlt = imageId == null ? null : imageAlt;
 		this.areas.addAll(areas);
 		this.createdAt = createdAt;
 	}
@@ -78,15 +82,18 @@ public class Quest {
 		return author.getId().equals(userId);
 	}
 
-	boolean edit(String title, String context, QuestType type, Set<Area> areas, UUID imageId, Instant now) {
+	boolean edit(String title, String context, QuestType type, Set<Area> areas, UUID imageId, String imageAlt,
+			Instant now) {
+		String alt = imageId == null ? null : imageAlt;
 		boolean changed = !Objects.equals(this.title, title) || !Objects.equals(this.context, context)
 				|| this.type != type || !slugsOf(this.areas).equals(slugsOf(areas))
-				|| !Objects.equals(this.imageId, imageId);
+				|| !Objects.equals(this.imageId, imageId) || !Objects.equals(this.imageAlt, alt);
 		if (changed) {
 			this.title = title;
 			this.context = context;
 			this.type = type;
 			this.imageId = imageId;
+			this.imageAlt = alt;
 			this.areas.clear();
 			this.areas.addAll(areas);
 			this.editedAt = now;
@@ -136,6 +143,10 @@ public class Quest {
 
 	public UUID getImageId() {
 		return imageId;
+	}
+
+	public String getImageAlt() {
+		return imageAlt;
 	}
 
 	public Instant getEditedAt() {
