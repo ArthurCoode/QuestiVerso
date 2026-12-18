@@ -60,19 +60,24 @@ test("a quest carries an image without its hidden data", async ({ page, browser 
   await page.goto("/nova");
   await page.getByLabel("Pergunta", { exact: true }).fill(title);
   await page.getByLabel("Adicionar imagem").setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: pngOf(2400, 1800) });
-  await expect(page.getByRole("img", { name: "Imagem da quest" })).toBeVisible();
+  await page.getByLabel(/Descreva a imagem/).fill("Um degradê colorido");
+  await expect(page.getByRole("img", { name: "Um degradê colorido" })).toBeVisible();
   await page.getByRole("button", { name: "Tirar imagem" }).click();
-  await expect(page.getByRole("img", { name: "Imagem da quest" })).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "Um degradê colorido" })).toHaveCount(0);
+  await expect(page.getByLabel(/Descreva a imagem/)).toHaveCount(0);
   await page.getByLabel("Adicionar imagem").setInputFiles({ name: "texto.txt", mimeType: "text/plain", buffer: Buffer.from("oi") });
   await expect(page.getByRole("alert").filter({ hasText: "Escolha um arquivo de imagem." })).toBeVisible();
   await page.getByLabel("Adicionar imagem").setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: pngOf(2400, 1800) });
-  await expect(page.getByRole("img", { name: "Imagem da quest" })).toBeVisible();
+  await expect(page.getByLabel(/Descreva a imagem/)).toHaveValue("");
+  await page.getByLabel(/Descreva a imagem/).fill("  Um degradê do verde ao laranja  ");
+  await expect(page.getByRole("img", { name: "Um degradê do verde ao laranja" })).toBeVisible();
   await chooseType(page, "Paradoxo");
   await chooseAreas(page, "Tempo");
   await page.getByRole("button", { name: "Publicar", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 
   const image = page.locator("article[data-quest] img").first();
+  await expect(image).toHaveAttribute("alt", "Um degradê do verde ao laranja");
   const src = await image.getAttribute("src");
   expect(src).toMatch(/^\/api\/media\//);
   const visitor = await browser.newPage();

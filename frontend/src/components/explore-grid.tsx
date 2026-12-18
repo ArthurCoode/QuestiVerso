@@ -144,7 +144,7 @@ export function ExploreGrid({ areas, area, firstPage, userId, initialSearch = ""
                 <li key={quest.id}>
                   <Link href={`/quest/${quest.id}`} className={styles.tile} prefetch={false}>
                     {quest.image ? (
-                      <Image src={quest.image} alt="" fill unoptimized sizes="(min-width: 56rem) 20rem, 50vw" className={`${styles.art} ${styles.photo}`} />
+                      <Image src={quest.image} alt={quest.imageAlt ?? ""} fill unoptimized sizes="(min-width: 56rem) 20rem, 50vw" className={`${styles.art} ${styles.photo}`} />
                     ) : (
                       <QuestArt type={quest.type} className={styles.art} />
                     )}

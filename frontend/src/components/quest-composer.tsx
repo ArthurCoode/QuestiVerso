@@ -64,6 +64,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
   const [type, setType] = useState<QuestType | null>(editing?.type ?? null);
   const [chosen, setChosen] = useState<string[]>(editing?.areas.map((area) => area.slug) ?? (start?.area ? [start.area] : []));
   const [picture, setPicture] = useState<Picture | null>(pictureOf(editing?.image));
+  const [imageAlt, setImageAlt] = useState(editing?.imageAlt ?? "");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string>();
   const [picking, setPicking] = useState<"type" | "areas" | null>(null);
@@ -78,7 +79,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
   }, [context, withContext]);
 
   const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async () => {
-    const content = { title, context: withContext ? context : "", type, areas: chosen, imageId: picture?.id ?? null };
+    const content = { title, context: withContext ? context : "", type, areas: chosen, imageId: picture?.id ?? null, imageAlt: picture ? imageAlt : null };
     const quest = editing
       ? await apiSend<Quest>("PUT", `/api/quests/${editing.id}`, content)
       : await apiSend<Quest>("POST", "/api/quests", content);
@@ -135,7 +136,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
 
   const typeName = type ? TYPES[type].name : null;
   const chosenAreas = areas.filter((area) => chosen.includes(area.slug));
-  const problem = uploadError ?? fields.title ?? fields.context ?? fields.type ?? fields.areas ?? fields.imageId ?? message;
+  const problem = uploadError ?? fields.title ?? fields.context ?? fields.type ?? fields.areas ?? fields.imageId ?? fields.imageAlt ?? message;
   const left = MAX_TITLE - title.length;
 
   return (
@@ -175,6 +176,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
               rows={2}
               placeholder="Qual pergunta não sai da sua cabeça?"
               aria-invalid={fields.title ? true : undefined}
+              aria-describedby={fields.title ? `${id}-erro` : undefined}
               autoFocus={!editing}
               autoComplete="off"
             />
@@ -194,6 +196,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
                   maxLength={5000}
                   placeholder="Contexto (opcional). Fórmulas vão entre cifrões: $E = mc^2$"
                   aria-invalid={fields.context ? true : undefined}
+                  aria-describedby={fields.context ? `${id}-erro` : undefined}
                 />
               </>
             )}
@@ -201,14 +204,41 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
             {(picture || uploading) && (
               <div className={styles.picture} aria-busy={uploading}>
                 {picture && (
-                  <Image src={picture.url} alt="Imagem da quest" fill unoptimized sizes="(min-width: 56rem) 30rem, 80vw" className={styles.photo} />
+                  <Image src={picture.url} alt={imageAlt} fill unoptimized sizes="(min-width: 56rem) 30rem, 80vw" className={styles.photo} />
                 )}
                 <p className={styles.preview}>{uploading ? "Enviando imagem..." : title.trim() || "Sua pergunta aparece aqui, por cima da imagem"}</p>
                 {picture && !uploading && (
-                  <button type="button" className={styles.remove} onClick={() => setPicture(null)} aria-label="Tirar imagem">
+                  <button
+                    type="button"
+                    className={styles.remove}
+                    onClick={() => {
+                      setPicture(null);
+                      setImageAlt("");
+                    }}
+                    aria-label="Tirar imagem"
+                  >
                     <Icon name="close" />
                   </button>
                 )}
+              </div>
+            )}
+
+            {picture && (
+              <div className={styles.alt}>
+                <label htmlFor={`${id}-descricao`}>
+                  Descreva a imagem <span>para quem usa leitor de tela e para os buscadores</span>
+                </label>
+                <input
+                  id={`${id}-descricao`}
+                  data-field="imageAlt"
+                  value={imageAlt}
+                  onChange={(event) => setImageAlt(event.target.value)}
+                  maxLength={300}
+                  placeholder="Ex.: pôr do sol alaranjado refletido no mar"
+                  aria-invalid={fields.imageAlt ? true : undefined}
+                  aria-describedby={fields.imageAlt ? `${id}-erro` : undefined}
+                  autoComplete="off"
+                />
               </div>
             )}
 
@@ -239,7 +269,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
               )}
             </p>
             {problem && (
-              <p className={styles.error} role="alert">
+              <p id={`${id}-erro`} className={styles.error} role="alert">
                 {problem}
               </p>
             )}

@@ -120,6 +120,7 @@ export function Timeline({ source, firstPage, userId, notice, empty, breaks }: P
       {page.items.map((entry, position) => (
         <Fragment key={entry.quest.id}>
           <QuestCard
+            eager={position === 0}
             quest={entry.quest}
             top={entry.top}
             reason={entry.reason}
@@ -136,7 +137,7 @@ export function Timeline({ source, firstPage, userId, notice, empty, breaks }: P
         </Fragment>
       ))}
 
-      <div ref={sentinelRef} className={styles.end} aria-label="Fim da lista">
+      <div ref={sentinelRef} className={styles.end}>
         {page.nextCursor ? (
           error ? (
             <>

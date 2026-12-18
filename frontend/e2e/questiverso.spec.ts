@@ -149,7 +149,7 @@ test("the feed is a timeline that keeps loading without repeating", async ({ pag
 
   const end = page.getByRole("heading", { name: "Você chegou ao fim." });
   await expect(async () => {
-    await page.getByLabel("Fim da lista").scrollIntoViewIfNeeded();
+    await page.getByText(/Carregando mais quests|Você chegou ao fim/).scrollIntoViewIfNeeded();
     await expect(end).toBeVisible({ timeout: 1000 });
   }).toPass();
   const ids = await feed.evaluateAll((items) => items.map((item) => item.getAttribute("data-quest")));

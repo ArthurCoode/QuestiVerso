@@ -262,6 +262,7 @@
 
 .secondary {
   border: 1px solid var(--chip-hover);
+  background: none;
   color: var(--chalk);
   font-weight: 500;
 }

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
-import { depthOf } from "@/lib/card";
+import { bestOf, depthOf } from "@/lib/card";
 import { totalAnswers } from "@/lib/feed";
 import { plural, timeAgo } from "@/lib/format";
 import { DEPTH_LEVELS, type Contribution, type DepthLevel, type Quest, type QuestSummary, type Reason, type ReportSubject } from "@/lib/types";
@@ -31,22 +31,10 @@ type Props = {
   onDelete: () => void;
   onReport: (subject: ReportSubject) => void;
   onError: (message: string) => void;
+  eager?: boolean;
 };
 
 const INTERACTIVE = "a, button, input, textarea, dialog, [role='dialog']";
-
-export function bestOf(top: Props["top"]): Contribution | null {
-  if (!top) {
-    return null;
-  }
-  for (const level of DEPTH_LEVELS) {
-    const found = top[level];
-    if (found) {
-      return found;
-    }
-  }
-  return null;
-}
 
 export function QuestTags({ quest }: { quest: QuestSummary }) {
   return (
@@ -63,13 +51,22 @@ export function QuestTags({ quest }: { quest: QuestSummary }) {
   );
 }
 
-export function QuestMedia({ quest, title, sizes, tags = true }: { quest: QuestSummary; title: ReactNode; sizes: string; tags?: boolean }) {
+export function QuestMedia({ quest, title, sizes, tags = true, eager = false }: { quest: QuestSummary; title: ReactNode; sizes: string; tags?: boolean; eager?: boolean }) {
   if (!quest.image) {
     return null;
   }
   return (
     <div className={styles.media}>
-      <Image src={quest.image} alt="" fill unoptimized sizes={sizes} className={styles.photo} />
+      <Image
+        src={quest.image}
+        alt={quest.imageAlt ?? ""}
+        fill
+        unoptimized
+        sizes={sizes}
+        className={styles.photo}
+        loading={eager ? "eager" : "lazy"}
+        fetchPriority={eager ? "high" : "auto"}
+      />
       <div className={styles.over}>
         {title}
         {tags && <QuestTags quest={quest} />}
@@ -78,7 +75,7 @@ export function QuestMedia({ quest, title, sizes, tags = true }: { quest: QuestS
   );
 }
 
-export function QuestCard({ quest, top, reason, userId, onAnswers, onWormholes, onLabs, onShare, onDelete, onReport, onError }: Props) {
+export function QuestCard({ quest, top, reason, userId, onAnswers, onWormholes, onLabs, onShare, onDelete, onReport, onError, eager = false }: Props) {
   const router = useRouter();
   const href = `/quest/${quest.id}`;
   const titleId = `card-${quest.id}`;
@@ -150,7 +147,7 @@ export function QuestCard({ quest, top, reason, userId, onAnswers, onWormholes, 
         <ActionMenu label="Opções da quest" actions={actions} className={styles.menu} />
       </header>
 
-      {quest.image ? <QuestMedia quest={quest} title={title} tags={false} sizes="(min-width: 56rem) 34rem, 90vw" /> : title}
+      {quest.image ? <QuestMedia quest={quest} title={title} tags={false} eager={eager} sizes="(min-width: 56rem) 34rem, 90vw" /> : title}
       {quest.context && <p className={styles.context}>{quest.context}</p>}
 
       {best && (

@@ -116,6 +116,48 @@
   object-fit: cover;
 }
 
+.alt {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.7rem;
+}
+
+.alt label {
+  color: var(--chalk);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.alt label span {
+  color: var(--chalk-soft);
+  font-weight: 400;
+}
+
+.alt input {
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--chip-hover);
+  border-radius: 0.7rem;
+  background: var(--field);
+  color: var(--chalk);
+  font: inherit;
+  font-size: 0.92rem;
+}
+
+.alt input::placeholder {
+  color: #6f7385;
+}
+
+.alt input:focus-visible {
+  border-color: var(--amber);
+  outline: 2px solid #f2b54466;
+  outline-offset: 1px;
+}
+
+.alt input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
 .picture::after {
   content: "";
   position: absolute;

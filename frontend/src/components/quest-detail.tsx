@@ -169,7 +169,7 @@ export function QuestDetail({ deck: initialDeck, userId, initialTab }: Props) {
           {actions.length > 0 && <ActionMenu label="Opções da quest" actions={actions} className={styles.menu} />}
         </div>
 
-        {quest.image ? <QuestMedia quest={quest} title={title} sizes="(min-width: 56rem) 40rem, 100vw" /> : title}
+        {quest.image ? <QuestMedia quest={quest} title={title} eager sizes="(min-width: 56rem) 40rem, 100vw" /> : title}
 
         {quest.context && (
           <div className={styles.context}>
