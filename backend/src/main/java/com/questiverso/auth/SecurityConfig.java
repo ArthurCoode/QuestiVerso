@@ -49,7 +49,7 @@ class SecurityConfig {
 					"/api/users/*/contributions", "/api/users/*/followers",
 					"/api/users/*/following", "/api/labs",
 					"/api/labs/*", "/api/labs/*/events", "/api/labs/*/socket",
-					"/api/quests/*/labs", "/api/media/*")
+					"/api/quests/*/labs", "/api/media/*", "/api/sitemap")
 				.permitAll()
 				.requestMatchers(HttpMethod.POST,
 					"/api/auth/register", "/api/auth/login")
