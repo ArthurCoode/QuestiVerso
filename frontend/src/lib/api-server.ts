@@ -115,7 +115,34 @@ export function getQuests(area?: string): Promise<Page<QuestSummary>> {
   return read(`/api/quests${area ? `?area=${encodeURIComponent(area)}` : ""}`);
 }
 
-export async function getQuestDeck(id: string): Promise<Deck | null> {
+export const getQuestDeck = cache(async (id: string): Promise<Deck | null> => {
   const quest = await getQuest(id);
   return quest && assembleDeck(quest, read);
+});
+
+async function readPublic<T>(path: string): Promise<T | null> {
+  try {
+    const response = await fetch(backendUrl + path, { next: { revalidate: 300 } });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+export type Sitemap = { quests: { id: string; updatedAt: string }[]; people: { username: string; updatedAt: string }[] };
+
+export function getSitemap(): Promise<Sitemap | null> {
+  return readPublic<Sitemap>("/api/sitemap");
+}
+
+export function getPublicQuest(id: string): Promise<Quest | null> {
+  return readPublic<Quest>(`/api/quests/${encodeURIComponent(id)}`);
+}
+
+export function getPublicProfile(username: string): Promise<Profile | null> {
+  return readPublic<Profile>(`/api/users/${encodeURIComponent(username)}`);
+}
+
+export function getPublicAreas(): Promise<Area[] | null> {
+  return readPublic<Area[]>("/api/areas");
 }

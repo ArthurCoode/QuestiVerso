@@ -4,7 +4,7 @@ import { FeedView } from "@/components/feed-view";
 import { getCurrentUser } from "@/lib/api-server";
 import { loginPath } from "@/lib/params";
 
-export const metadata: Metadata = { title: "Seguindo" };
+export const metadata: Metadata = { title: "Seguindo", robots: { index: false, follow: true } };
 
 export default async function FollowingFeedPage() {
   if (!(await getCurrentUser())) {

@@ -4,7 +4,7 @@ import { QuestComposer } from "@/components/quest-composer";
 import { getAreas, getCurrentUser, getQuest } from "@/lib/api-server";
 import { loginPath } from "@/lib/params";
 
-export const metadata: Metadata = { title: "Editar quest" };
+export const metadata: Metadata = { title: "Editar quest", robots: { index: false } };
 
 export default async function EditQuestPage({ params }: PageProps<"/quest/[id]/editar">) {
   const { id } = await params;

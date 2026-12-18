@@ -4,17 +4,47 @@ import { notFound } from "next/navigation";
 import button from "@/components/button.module.css";
 import { QuestDetail, type Tab } from "@/components/quest-detail";
 import { Stage } from "@/components/stage";
-import { getCurrentUser, getQuest, getQuestDeck, isQuestRemoved } from "@/lib/api-server";
+import { JsonLd } from "@/components/json-ld";
+import { getCurrentUser, getQuestDeck, isQuestRemoved } from "@/lib/api-server";
+import { bestOf } from "@/lib/card";
+import { excerpt } from "@/lib/plain-text";
+import { questGraph } from "@/lib/structured-data";
 import { oneOf } from "@/lib/params";
 import { DEPTH_LEVELS } from "@/lib/types";
+import { LEVELS, TYPES } from "@/lib/vocabulary";
 
 export async function generateMetadata({ params }: PageProps<"/quest/[id]">): Promise<Metadata> {
-  const quest = await getQuest((await params).id);
-  if (!quest) {
-    return { title: "Quest não encontrada" };
+  const deck = await getQuestDeck((await params).id);
+  if (!deck) {
+    return { title: "Quest não encontrada", robots: { index: false } };
   }
-  const description = (quest.context ?? "Veja as respostas em quatro níveis de profundidade, da Superfície ao Abismo.").slice(0, 160);
-  return { title: quest.title, description, openGraph: { title: quest.title, description, type: "article" } };
+  const { quest } = deck;
+  const best = bestOf(deck.top);
+  const answers = Object.values(quest.contributionCounts).reduce((sum, count) => sum + count, 0);
+  const description = best
+    ? excerpt(`${best.author.displayName}, ${LEVELS[best.depthLevel].in}: ${best.body}`)
+    : quest.context
+      ? excerpt(quest.context)
+      : `${TYPES[quest.type].name} sobre ${quest.areas.map((area) => area.name).join(", ")}. Responda em quatro níveis de profundidade, da Superfície ao Abismo.`;
+  const title = answers > 0 ? `${quest.title} · ${answers} ${answers === 1 ? "resposta" : "respostas"}` : quest.title;
+  const path = `/quest/${quest.id}`;
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    authors: [{ name: quest.author.displayName, url: `/u/${quest.author.username}` }],
+    openGraph: {
+      type: "article",
+      url: path,
+      title: quest.title,
+      description,
+      publishedTime: quest.createdAt,
+      modifiedTime: quest.editedAt ?? undefined,
+      section: quest.areas[0]?.name,
+      tags: [TYPES[quest.type].name, ...quest.areas.map((area) => area.name)],
+    },
+    twitter: { card: "summary_large_image", title: quest.title, description },
+  };
 }
 
 export default async function QuestPage({ params, searchParams }: PageProps<"/quest/[id]">) {
@@ -36,5 +66,10 @@ export default async function QuestPage({ params, searchParams }: PageProps<"/qu
   const nivel = (await searchParams).nivel;
   const tab: Tab = nivel === "buracos" ? "wormholes" : (oneOf(DEPTH_LEVELS, nivel) ?? "surface");
 
-  return <QuestDetail key={`${deck.quest.id}:${user?.id}`} deck={deck} userId={user?.id ?? null} initialTab={tab} />;
+  return (
+    <>
+      <JsonLd data={questGraph(deck)} />
+      <QuestDetail key={`${deck.quest.id}:${user?.id}`} deck={deck} userId={user?.id ?? null} initialTab={tab} />
+    </>
+  );
 }

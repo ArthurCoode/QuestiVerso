@@ -4,7 +4,7 @@ import { QuestComposer } from "@/components/quest-composer";
 import { getAreas, getCurrentUser, getQuest } from "@/lib/api-server";
 import { loginPath, oneOf } from "@/lib/params";
 
-export const metadata: Metadata = { title: "Criar quest" };
+export const metadata: Metadata = { title: "Criar quest", robots: { index: false } };
 
 export default async function NewQuestPage({ searchParams }: PageProps<"/nova">) {
   const params = await searchParams;

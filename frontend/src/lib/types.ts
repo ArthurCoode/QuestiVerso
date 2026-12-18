@@ -31,6 +31,7 @@ export type QuestSummary = {
   id: string;
   title: string;
   image: string | null;
+  imageAlt: string | null;
   type: QuestType;
   areas: Area[];
   author: Author;

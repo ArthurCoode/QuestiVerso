@@ -5,10 +5,16 @@ import button from "@/components/button.module.css";
 import { Stage } from "@/components/stage";
 import { getLiveLabs } from "@/lib/api-server";
 import { plural } from "@/lib/format";
+import { SHARE_IMAGE } from "@/lib/site";
 import { LAB_TYPES } from "@/lib/vocabulary";
 import styles from "./salas.module.css";
 
-export const metadata: Metadata = { title: "Salas" };
+export const metadata: Metadata = {
+  title: "Salas ao vivo",
+  description: "Laboratórios acontecendo agora no QuestiVerso: entre para debater, construir e resolver grandes perguntas junto com outras pessoas.",
+  alternates: { canonical: "/salas" },
+  openGraph: { url: "/salas", title: "Salas ao vivo no QuestiVerso", images: [SHARE_IMAGE] },
+};
 
 export default async function RoomsPage() {
   const labs = await getLiveLabs();

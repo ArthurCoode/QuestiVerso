@@ -3,7 +3,7 @@ import Link from "next/link";
 import button from "@/components/button.module.css";
 import { Stage } from "@/components/stage";
 
-export const metadata: Metadata = { title: "Página não encontrada" };
+export const metadata: Metadata = { title: "Página não encontrada", robots: { index: false } };
 
 export default function NotFound() {
   return (
