@@ -4,7 +4,9 @@ import { Suspense, type ReactNode } from "react";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { Nav } from "@/components/nav";
+import { ErrorReporter } from "@/components/error-reporter";
 import { JsonLd } from "@/components/json-ld";
+import { TermsGate } from "@/components/terms-gate";
 import { getCurrentUser } from "@/lib/api-server";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 import { siteGraph } from "@/lib/structured-data";
@@ -50,6 +52,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <Nav username={user?.username ?? null} />
           </Suspense>
         </div>
+        {user && !user.termsAccepted && <TermsGate />}
+        <ErrorReporter />
       </body>
     </html>
   );

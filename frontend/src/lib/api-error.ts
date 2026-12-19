@@ -22,5 +22,6 @@ export async function toApiError(response: Response): Promise<ApiError> {
     (isOurMessage && typeof problem?.detail === "string" && problem.detail) ||
     GENERIC_MESSAGES[response.status] ||
     "Algo deu errado do nosso lado. Tente de novo em instantes.";
-  return new ApiError(response.status, message, fields);
+  const reference = response.status >= 500 && typeof problem?.reference === "string" ? problem.reference : null;
+  return new ApiError(response.status, reference ? `${message} Se continuar, informe o código ${reference}.` : message, fields);
 }

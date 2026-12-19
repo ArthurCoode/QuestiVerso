@@ -3,6 +3,7 @@ package com.questiverso.config;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.slf4j.MDC;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -21,6 +22,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -99,6 +102,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler
 	ProblemDetail handleAccessDenied(AccessDeniedException ex) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Você não tem permissão para isso");
+	}
+
+	@ExceptionHandler
+	ProblemDetail handleUnexpected(Exception ex, HttpServletRequest request) {
+		String reference = MDC.get(RequestIdFilter.KEY);
+		logger.error("Unexpected error on " + request.getMethod() + " " + request.getRequestURI(), ex);
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+				"Algo deu errado do nosso lado. Tente de novo em instantes");
+		problem.setProperty("reference", reference);
+		return problem;
 	}
 
 	private ProblemDetail fieldProblem(HttpStatusCode status, Map<String, String> errors) {
