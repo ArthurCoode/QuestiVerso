@@ -1,0 +1,38 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    environment: __ENVIRONMENT__
+
+scrape_configs:
+  - job_name: questiverso-backend
+    metrics_path: /api/system/prometheus
+    scheme: __BACKEND_SCHEME__
+    authorization:
+      type: Bearer
+      credentials_file: /tmp/metrics-token
+    static_configs:
+      - targets: ["__BACKEND_TARGET__"]
+
+  - job_name: site-health
+    metrics_path: /probe
+    params:
+      module: [questiverso_health]
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["__SITE_HEALTH_URL__"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: __BLACKBOX_TARGET__
+
+  - job_name: blackbox
+    static_configs:
+      - targets: ["__BLACKBOX_TARGET__"]
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

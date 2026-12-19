@@ -1,0 +1,278 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: QuestiVerso
+    folder: QuestiVerso
+    interval: 1m
+    rules:
+      - uid: site-fora-do-ar
+        title: "Site fora do ar"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(probe_success{job=\"site-health\"})"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        noDataState: Alerting
+        execErrState: Error
+        for: 2m
+        annotations:
+          summary: "O /api/system/health não responde pelo domínio do site há 2 minutos."
+          description: "Veja se o front (Vercel), o backend e o banco (Railway) estão de pé. O painel mostra qual parte caiu."
+        labels:
+          severity: critical
+        isPaused: false
+      - uid: backend-sem-metricas
+        title: "Backend não responde ao monitor"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(up{job=\"questiverso-backend\"})"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        noDataState: Alerting
+        execErrState: Error
+        for: 3m
+        annotations:
+          summary: "O Prometheus não consegue ler o backend há 3 minutos."
+          description: "Veja os logs do backend na Railway. Se o site estiver no ar, confira o METRICS_TOKEN nos dois lados."
+        labels:
+          severity: critical
+        isPaused: false
+      - uid: muitos-erros
+        title: "Muitos erros do servidor"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "(sum(rate(http_server_requests_seconds_count{uri!~\"/api/system/.*\",status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_requests_seconds_count{uri!~\"/api/system/.*\"}[5m])), 0.0001)"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0.05]}
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "Mais de 5% dos pedidos terminaram em erro 5xx nos últimos 5 minutos."
+          description: "Abra o painel 'Erros do servidor por rota' e procure o código do erro nos logs do backend."
+        labels:
+          severity: critical
+        isPaused: false
+      - uid: lento
+        title: "Site lento"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~\"/api/system/.*\"}[5m])))"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [1]}
+        noDataState: OK
+        execErrState: Error
+        for: 10m
+        annotations:
+          summary: "5% dos pedidos levam mais de 1 segundo há 10 minutos."
+          description: "Veja 'Rotas mais lentas' e 'Conexões com o banco'."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: banco-congestionado
+        title: "Pedidos esperando o banco"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(hikaricp_connections_pending)"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [2]}
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "Há pedidos esperando uma conexão com o banco há 5 minutos."
+          description: "O banco está lento ou sobrecarregado. Veja o uso de CPU do PostgreSQL na Railway."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: memoria
+        title: "Memória do backend quase cheia"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "sum(jvm_memory_used_bytes{area=\"heap\"}) / sum(jvm_memory_max_bytes{area=\"heap\"} > 0)"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0.9]}
+        noDataState: OK
+        execErrState: Error
+        for: 10m
+        annotations:
+          summary: "O backend usa mais de 90% da memória há 10 minutos."
+          description: "Aumente a memória do serviço na Railway ou investigue um vazamento."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: certificado
+        title: "Certificado do site perto de vencer"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "min(probe_ssl_earliest_cert_expiry{job=\"site-health\"}) - time()"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1209600]}
+        noDataState: OK
+        execErrState: Error
+        for: 1h
+        annotations:
+          summary: "O certificado HTTPS do site vence em menos de 14 dias."
+          description: "A renovação automática falhou. Veja os domínios na Vercel."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: senhas-erradas
+        title: "Muitas senhas erradas"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "sum(increase(http_server_requests_seconds_count{uri=\"/api/auth/login\",status=~\"401|429\"}[10m]))"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [100]}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "Mais de 100 tentativas de login recusadas em 10 minutos."
+          description: "Pode ser alguém testando senhas. Os limites por IP e por e-mail já seguram; acompanhe no painel 'Entrar na conta'."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: denuncias
+        title: "Denúncias acumuladas"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(questiverso_content{kind=\"open_reports\"})"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [10]}
+        noDataState: OK
+        execErrState: Error
+        for: 1h
+        annotations:
+          summary: "Há mais de 10 itens denunciados esperando a moderação há 1 hora."
+          description: "Abra /moderacao no site."
+        labels:
+          severity: warning
+        isPaused: false

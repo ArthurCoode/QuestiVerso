@@ -61,6 +61,14 @@ class LabRooms {
 		this.json = json;
 	}
 
+	int openRooms() {
+		return rooms.size();
+	}
+
+	int connections() {
+		return roomOfSession.size();
+	}
+
 	void join(WebSocketSession session, UUID labId, UUID userId) {
 		Optional<String> status = labs.findStatus(labId);
 		if (status.isEmpty()) {

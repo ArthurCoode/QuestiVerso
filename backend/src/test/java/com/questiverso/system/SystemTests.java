@@ -32,6 +32,9 @@ class SystemTests {
 		assertThat(new ApiClient(port).get("/api/system/health/readiness").statusCode()).isEqualTo(200);
 		assertThat(new ApiClient(port).get("/api/system/env").statusCode()).isIn(401, 404);
 		assertThat(new ApiClient(port).get("/api/system/beans").statusCode()).isIn(401, 404);
+		assertThat(new ApiClient(port).withHeader("Authorization", "Bearer ").get("/api/system/prometheus").statusCode())
+			.as("without a configured token the metrics stay closed")
+			.isIn(401, 403);
 	}
 
 	@Test

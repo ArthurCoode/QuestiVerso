@@ -23,6 +23,7 @@ import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+import com.questiverso.system.MetricsAccess;
 import com.questiverso.user.UserRepository;
 
 import jakarta.servlet.DispatcherType;
@@ -36,12 +37,14 @@ class SecurityConfig {
 			CsrfTokenRepository csrfTokens,
 			UserRepository users,
 			Clock clock,
+			MetricsAccess metricsAccess,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors
 	) throws Exception {
 
 		return http
 			.authorizeHttpRequests(requests -> requests
 				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+				.requestMatchers(MetricsAccess.PATH, MetricsAccess.PATH + "/**").access(metricsAccess)
 				.requestMatchers(HttpMethod.GET,
 					"/api/auth/csrf", "/api/areas", "/api/quests", "/api/quests/*",
 					"/api/quests/*/contributions", "/api/quests/*/links", "/api/quests/*/map",
