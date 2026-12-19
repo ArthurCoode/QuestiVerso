@@ -27,6 +27,13 @@ class AccountController {
 		accounts.changePassword(user.getId(), change, request);
 	}
 
+	@DeleteMapping("/api/me")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void deleteAccount(@AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody DeleteAccountRequest confirmation,
+			HttpServletRequest request) {
+		accounts.deleteAccount(user.getId(), confirmation, request);
+	}
+
 	@DeleteMapping("/api/me/sessions")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void endOtherSessions(@AuthenticationPrincipal AuthenticatedUser user, HttpServletRequest request) {

@@ -151,3 +151,31 @@
     margin-top: 0;
   }
 }
+
+.consent {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 0.7rem;
+  line-height: 1.45;
+}
+
+.consent input {
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--amber);
+}
+
+.consent a {
+  color: var(--blue);
+}
+
+.consent[data-invalid] input {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
+}
+
+.consent + .error {
+  margin-top: -1rem;
+}

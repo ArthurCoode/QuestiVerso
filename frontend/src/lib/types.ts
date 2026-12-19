@@ -21,7 +21,7 @@ export type Author = { id: string; username: string; displayName: string; avatar
 
 export type Role = "user" | "moderator" | "admin";
 
-export type CurrentUser = Author & { email: string; role: Role };
+export type CurrentUser = Author & { email: string; role: Role; termsAccepted: boolean };
 
 export function canModerate(user: { role: Role } | null): boolean {
   return user?.role === "moderator" || user?.role === "admin";

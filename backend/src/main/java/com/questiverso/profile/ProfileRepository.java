@@ -102,7 +102,7 @@ class ProfileRepository {
 		String prefix = contains.substring(1);
 		return jdbc.sql("""
 				SELECT u.id, u.username, u.display_name, u.avatar_id, u.bio, u.created_at FROM users u
-				WHERE (lower(u.username) LIKE :contains OR lower(u.display_name) LIKE :contains) AND %s
+				WHERE u.deleted_at IS NULL AND (lower(u.username) LIKE :contains OR lower(u.display_name) LIKE :contains) AND %s
 				ORDER BY CASE
 				    WHEN lower(u.username) = :exact THEN 0
 				    WHEN lower(u.username) LIKE :prefix THEN 1

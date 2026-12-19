@@ -21,7 +21,7 @@ test("the pages a visitor sees meet WCAG AA", async ({ page, browser }, info) =>
   await answer(page, "Porque o cérebro recombina pedaços de memórias em cenas novas.");
 
   const visitor = await (await browser.newContext({ ...info.project.use, baseURL: info.project.use.baseURL, storageState: info.project.use.storageState })).newPage();
-  for (const path of ["/", "/explorar", "/explorar?area=mente", quest, `${quest}?nivel=superficie`, `/u/${account.username}`, `/u/${account.username}?aba=respostas`, "/salas", "/entrar", "/cadastro", "/pagina-que-nao-existe"]) {
+  for (const path of ["/", "/explorar", "/explorar?area=mente", quest, `${quest}?nivel=superficie`, `/u/${account.username}`, `/u/${account.username}?aba=respostas`, "/salas", "/entrar", "/cadastro", "/termos", "/privacidade", "/pagina-que-nao-existe"]) {
     await expectAccessible(visitor, path);
   }
   await visitor.close();

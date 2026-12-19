@@ -1,0 +1,73 @@
+.block {
+  display: grid;
+  justify-items: start;
+  gap: 0.7rem;
+}
+
+.block > p {
+  color: var(--chalk-soft);
+  font-size: 0.95rem;
+}
+
+.danger {
+  border: 1px solid #f2917f80;
+  background: none;
+  color: var(--danger);
+}
+
+.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: #f2917f1a;
+}
+
+.sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 92dvh;
+  margin: 0;
+  padding: 1.6rem 1.3rem max(1.4rem, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: var(--raised);
+  color: var(--chalk);
+}
+
+.sheet[open] {
+  display: grid;
+  gap: 1rem;
+}
+
+.sheet::backdrop {
+  background: #050609b0;
+}
+
+.sheet h2 {
+  font: 600 1.35rem var(--font-title);
+}
+
+.list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--chalk-soft);
+  line-height: 1.45;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+@media (min-width: 56rem) {
+  .sheet {
+    inset: 0;
+    width: min(calc(100% - 2rem), 30rem);
+    margin: auto;
+    border-radius: 1.25rem;
+  }
+}

@@ -2,17 +2,21 @@ package com.questiverso.auth;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Locale;
 
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.questiverso.config.InvalidFieldException;
+import com.questiverso.config.RateLimiter;
+import com.questiverso.privacy.Terms;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
 
@@ -29,20 +33,40 @@ class RegistrationService {
 
 	private final PasswordEncoder passwordEncoder;
 
+	private static final Duration PER_IP_WINDOW = Duration.ofHours(1);
+
+	private static final String TOO_MANY = "Muitas contas criadas desta conexão. Tente de novo mais tarde";
+
 	private final Clock clock;
 
-	RegistrationService(UserRepository users, PasswordEncoder passwordEncoder, Clock clock) {
+	private final RateLimiter limiter;
+
+	private final int registrationsPerIp;
+
+	RegistrationService(UserRepository users, PasswordEncoder passwordEncoder, Clock clock, RateLimiter limiter,
+			@Value("${questiverso.limits.registrations-per-ip:5}") int registrationsPerIp) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.clock = clock;
+		this.limiter = limiter;
+		this.registrationsPerIp = registrationsPerIp;
 	}
 
-	User register(RegisterRequest request) {
+	User register(RegisterRequest request, String ip) {
+		String key = "register-ip:" + ip;
+		limiter.check(key, registrationsPerIp, PER_IP_WINDOW, TOO_MANY);
+		User created = register(request);
+		limiter.add(key, registrationsPerIp, PER_IP_WINDOW);
+		return created;
+	}
+
+	private User register(RegisterRequest request) {
 		requireMinimumAge(request.birthDate());
 		requireSupportedLength(request.password());
 
 		User user = new User(request.username(), request.email().toLowerCase(Locale.ROOT),
 				passwordEncoder.encode(request.password()), request.displayName().strip(), request.birthDate());
+		user.acceptTerms(Terms.CURRENT_VERSION, clock.instant());
 		try {
 			return users.saveAndFlush(user);
 		}

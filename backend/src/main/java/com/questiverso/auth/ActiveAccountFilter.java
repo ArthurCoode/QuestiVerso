@@ -36,7 +36,7 @@ class ActiveAccountFilter extends OncePerRequestFilter {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser principal) {
 			Optional<User> user = users.findById(principal.getId());
-			if (user.isEmpty()) {
+			if (user.isEmpty() || user.get().isDeleted()) {
 				request.getSession().invalidate();
 				throw new InsufficientAuthenticationException("Account no longer exists");
 			}

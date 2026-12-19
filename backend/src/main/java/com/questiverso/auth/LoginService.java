@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Locale;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
@@ -16,6 +17,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Service;
 
+import com.questiverso.config.ClientIp;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
 
@@ -39,17 +41,26 @@ class LoginService {
 
 	private final Clock clock;
 
+	private final ClientIp clientIp;
+
+	private final int failuresPerIp;
+
 	LoginService(AuthenticationManager authenticationManager, SessionAuthenticationStrategy sessionStrategy,
-			UserRepository users, LoginAttempts attempts, Clock clock) {
+			UserRepository users, LoginAttempts attempts, Clock clock, ClientIp clientIp,
+			@Value("${questiverso.limits.login-failures-per-ip:30}") int failuresPerIp) {
 		this.authenticationManager = authenticationManager;
 		this.sessionStrategy = sessionStrategy;
 		this.users = users;
 		this.attempts = attempts;
 		this.clock = clock;
+		this.clientIp = clientIp;
+		this.failuresPerIp = failuresPerIp;
 	}
 
 	User login(LoginRequest credentials, HttpServletRequest request, HttpServletResponse response) {
 		String key = "login:" + credentials.email().strip().toLowerCase(Locale.ROOT);
+		String ipKey = "login-ip:" + clientIp.of(request);
+		attempts.check(ipKey, failuresPerIp);
 		attempts.check(key);
 		Authentication authentication;
 		try {
@@ -58,6 +69,7 @@ class LoginService {
 		}
 		catch (BadCredentialsException ex) {
 			attempts.failed(key);
+			attempts.failed(ipKey, failuresPerIp);
 			throw ex;
 		}
 		attempts.succeeded(key);

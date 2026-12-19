@@ -18,6 +18,8 @@ public class ApiClient {
 
 	private String csrfToken;
 
+	private final java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
+
 	public ApiClient(int port) {
 		this.baseUrl = "http://localhost:" + port;
 	}
@@ -26,13 +28,18 @@ public class ApiClient {
 		ApiClient client = new ApiClient(port).fetchCsrf();
 		client.post("/api/auth/register", """
 				{"username":"%s","email":"%s@example.com","password":"uma senha bem longa","displayName":"Ana",
-				 "birthDate":"1990-05-20"}""".formatted(username, username));
+				 "birthDate":"1990-05-20","acceptedTerms":true}""".formatted(username, username));
 		HttpResponse<String> login = client.post("/api/auth/login", """
 				{"email":"%s@example.com","password":"uma senha bem longa"}""".formatted(username));
 		if (login.statusCode() != 200) {
 			throw new IllegalStateException("Login failed: " + login.body());
 		}
 		return client.fetchCsrf();
+	}
+
+	public ApiClient withHeader(String name, String value) {
+		headers.put(name, value);
+		return this;
 	}
 
 	public ApiClient fetchCsrf() {
@@ -90,6 +97,11 @@ public class ApiClient {
 		return sendWithCsrf(request(path).DELETE());
 	}
 
+	public HttpResponse<String> delete(String path, String json) {
+		return sendWithCsrf(request(path).header("Content-Type", "application/json")
+			.method("DELETE", HttpRequest.BodyPublishers.ofString(json)));
+	}
+
 	private HttpResponse<String> sendWithCsrf(HttpRequest.Builder request) {
 		if (csrfToken != null) {
 			request.header("X-CSRF-TOKEN", csrfToken);
@@ -108,7 +120,9 @@ public class ApiClient {
 	}
 
 	private HttpRequest.Builder request(String path) {
-		return HttpRequest.newBuilder(URI.create(baseUrl + path));
+		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path));
+		headers.forEach(request::header);
+		return request;
 	}
 
 	private HttpResponse<String> send(HttpRequest.Builder request) {

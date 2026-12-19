@@ -2,6 +2,7 @@ package com.questiverso.auth;
 
 import java.time.LocalDate;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -22,5 +23,9 @@ record RegisterRequest(
 				message = "Use no máximo 60 caracteres") @Pattern(regexp = "\\P{Cntrl}*",
 						message = "O nome contém caracteres inválidos") String displayName,
 
-		@NotNull(message = "Informe a data de nascimento") LocalDate birthDate) {
+		@NotNull(message = "Informe a data de nascimento") LocalDate birthDate,
+
+		@NotNull(message = TERMS) @AssertTrue(message = TERMS) Boolean acceptedTerms) {
+
+	static final String TERMS = "Aceite os Termos de Uso e a Política de Privacidade para criar a conta";
 }

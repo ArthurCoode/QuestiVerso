@@ -49,10 +49,11 @@ class SecurityConfig {
 					"/api/users/*/contributions", "/api/users/*/followers",
 					"/api/users/*/following", "/api/labs",
 					"/api/labs/*", "/api/labs/*/events", "/api/labs/*/socket",
-					"/api/quests/*/labs", "/api/media/*", "/api/sitemap")
+					"/api/quests/*/labs", "/api/media/*", "/api/sitemap",
+					"/api/system/health", "/api/system/health/**")
 				.permitAll()
 				.requestMatchers(HttpMethod.POST,
-					"/api/auth/register", "/api/auth/login")
+					"/api/auth/register", "/api/auth/login", "/api/client-errors")
 				.permitAll()
 				.anyRequest().authenticated())
 			.csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))

@@ -100,3 +100,7 @@
     border-inline: 1px solid var(--line);
   }
 }
+
+.soft a {
+  color: var(--blue);
+}

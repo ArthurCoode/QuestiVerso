@@ -46,6 +46,14 @@ public class User {
 	@Column(nullable = false, insertable = false, length = 10)
 	private String role;
 
+	@Column(length = 20)
+	private String termsVersion;
+
+	private Instant termsAcceptedAt;
+
+	@Column(insertable = false, updatable = false)
+	private Instant deletedAt;
+
 	protected User() {
 	}
 
@@ -55,6 +63,27 @@ public class User {
 		this.passwordHash = passwordHash;
 		this.displayName = displayName;
 		this.birthDate = birthDate;
+	}
+
+	public void acceptTerms(String version, Instant at) {
+		this.termsVersion = version;
+		this.termsAcceptedAt = at;
+	}
+
+	public boolean hasAcceptedTerms(String version) {
+		return version.equals(termsVersion);
+	}
+
+	public String getTermsVersion() {
+		return termsVersion;
+	}
+
+	public Instant getTermsAcceptedAt() {
+		return termsAcceptedAt;
+	}
+
+	public boolean isDeleted() {
+		return deletedAt != null;
 	}
 
 	public void editProfile(String displayName, String bio) {

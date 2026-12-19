@@ -46,6 +46,11 @@ export function Nav({ username }: { username: string | null }) {
           <span>{item.label}</span>
         </Link>
       ))}
+      <p className={styles.legal}>
+        <Link href="/termos">Termos</Link>
+        <span aria-hidden="true"> · </span>
+        <Link href="/privacidade">Privacidade</Link>
+      </p>
     </nav>
   );
 }

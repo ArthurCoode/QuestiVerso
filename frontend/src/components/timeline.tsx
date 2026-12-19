@@ -112,7 +112,14 @@ export function Timeline({ source, firstPage, userId, notice, empty, breaks }: P
   }
 
   if (page.items.length === 0 && empty) {
-    return <>{empty}</>;
+    return (
+      <>
+        {empty}
+        <p className={styles.toast} role="status" data-on={toast ? "" : undefined}>
+          {toast?.text}
+        </p>
+      </>
+    );
   }
 
   return (

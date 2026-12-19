@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { BlockedPeople, OtherSessionsButton, PasswordForm } from "@/components/account-security";
 import { Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
+import { DeleteAccount, DownloadData } from "@/components/privacy-settings";
 import { getBlockedPeople, getCurrentUser } from "@/lib/api-server";
 import { loginPath } from "@/lib/params";
 import { canModerate } from "@/lib/types";
@@ -62,6 +63,15 @@ export default async function SettingsPage() {
       <section className={styles.section} aria-labelledby="bloqueados-titulo">
         <h2 id="bloqueados-titulo">Pessoas bloqueadas</h2>
         <BlockedPeople people={blocked} />
+      </section>
+
+      <section id="seus-dados" className={styles.section} aria-labelledby="dados-titulo">
+        <h2 id="dados-titulo">Seus dados e privacidade</h2>
+        <DownloadData />
+        <DeleteAccount />
+        <p className={styles.soft}>
+          Leia os <Link href="/termos">Termos de Uso</Link> e a <Link href="/privacidade">Política de Privacidade</Link>.
+        </p>
       </section>
 
       <section className={styles.section}>

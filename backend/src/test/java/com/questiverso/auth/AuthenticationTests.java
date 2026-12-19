@@ -65,7 +65,8 @@ class AuthenticationTests {
 	@Test
 	void storesThePasswordHashedAndIgnoresARoleSentByTheClient() {
 		HttpResponse<String> response = client.post("/api/auth/register", """
-				{"username":"%s","email":"%s","password":"%s","displayName":"Ana","birthDate":"1990-05-20","role":"admin"}
+				{"username":"%s","email":"%s","password":"%s","displayName":"Ana","birthDate":"1990-05-20","role":"admin",
+				 "acceptedTerms":true}
 				""".formatted(username, email, PASSWORD));
 
 		assertThat(response.statusCode()).isEqualTo(201);
@@ -128,7 +129,7 @@ class AuthenticationTests {
 	void rejectsInvalidFields(String field, String username, String email, String password, String displayName,
 			String birthDate) {
 		HttpResponse<String> response = client.post("/api/auth/register", """
-				{"username":"%s","email":"%s","password":"%s","displayName":"%s","birthDate":"%s"}
+				{"username":"%s","email":"%s","password":"%s","displayName":"%s","birthDate":"%s","acceptedTerms":true}
 				""".formatted(username, email, password, displayName, birthDate));
 
 		assertThat(response.statusCode()).isEqualTo(400);
@@ -194,7 +195,7 @@ class AuthenticationTests {
 
 	private HttpResponse<String> register(String username, String email, String password, String birthDate) {
 		return client.post("/api/auth/register", """
-				{"username":"%s","email":"%s","password":"%s","displayName":"Ana","birthDate":"%s"}
+				{"username":"%s","email":"%s","password":"%s","displayName":"Ana","birthDate":"%s","acceptedTerms":true}
 				""".formatted(username, email, password, birthDate));
 	}
 

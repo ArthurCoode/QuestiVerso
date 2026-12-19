@@ -17,6 +17,7 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
       username: data.get("username"),
       displayName: data.get("displayName"),
       birthDate: data.get("birthDate") || null,
+      acceptedTerms: data.get("acceptedTerms") === "on",
       email,
       password,
     });
@@ -48,6 +49,32 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
       <Field label="Senha" hint="Pelo menos 10 caracteres." error={fields.password}>
         {(control) => <input {...control} name="password" type="password" autoComplete="new-password" />}
       </Field>
+      <div>
+        <label className={form.consent} data-invalid={fields.acceptedTerms ? "" : undefined}>
+          <input
+            type="checkbox"
+            name="acceptedTerms"
+            aria-invalid={fields.acceptedTerms ? true : undefined}
+            aria-describedby={fields.acceptedTerms ? "aceite-erro" : undefined}
+          />
+          <span>
+            Tenho 18 anos ou mais e li e aceito os{" "}
+            <Link href="/termos" target="_blank">
+              Termos de Uso
+            </Link>{" "}
+            e a{" "}
+            <Link href="/privacidade" target="_blank">
+              Política de Privacidade
+            </Link>
+            .
+          </span>
+        </label>
+        {fields.acceptedTerms && (
+          <p id="aceite-erro" className={form.error}>
+            {fields.acceptedTerms}
+          </p>
+        )}
+      </div>
       <FormMessage>{message}</FormMessage>
       <div>
         <button type="submit" className={`${button.button} ${button.primary} ${button.wide}`} disabled={pending}>

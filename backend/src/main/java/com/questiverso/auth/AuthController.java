@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.questiverso.config.ClientIp;
 import com.questiverso.user.UserResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,9 +24,12 @@ class AuthController {
 
 	private final LoginService login;
 
-	AuthController(RegistrationService registration, LoginService login) {
+	private final ClientIp clientIp;
+
+	AuthController(RegistrationService registration, LoginService login, ClientIp clientIp) {
 		this.registration = registration;
 		this.login = login;
+		this.clientIp = clientIp;
 	}
 
 	@GetMapping("/csrf")
@@ -35,8 +39,8 @@ class AuthController {
 
 	@PostMapping("/register")
 	@ResponseStatus(HttpStatus.CREATED)
-	UserResponse register(@Valid @RequestBody RegisterRequest request) {
-		return UserResponse.from(registration.register(request));
+	UserResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
+		return UserResponse.from(registration.register(request, clientIp.of(http)));
 	}
 
 	@PostMapping("/login")

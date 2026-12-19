@@ -1,0 +1,189 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { LegalPage } from "@/components/legal-page";
+import { legalContact } from "@/lib/legal";
+
+export const metadata: Metadata = {
+  title: "Política de Privacidade",
+  description: "Quais dados o QuestiVerso guarda, por que, por quanto tempo e como você baixa, corrige ou apaga tudo.",
+  alternates: { canonical: "/privacidade" },
+};
+
+export default function PrivacyPage() {
+  const { controller, email } = legalContact();
+  const contact = email ? <a href={`mailto:${email}`}>{email}</a> : <b>e-mail de contato a definir</b>;
+
+  return (
+    <LegalPage
+      title="Política de Privacidade"
+      lead="Como o QuestiVerso trata os seus dados pessoais, de acordo com a Lei Geral de Proteção de Dados (Lei 13.709/2018)."
+      other={{ href: "/termos", label: "Termos de Uso" }}
+      summary={[
+        "Guardamos só o necessário para a sua conta e as suas perguntas funcionarem.",
+        "E-mail, data de nascimento e senha nunca aparecem para outras pessoas.",
+        "Não vendemos dados, não temos anúncios e não usamos rastreadores de terceiros.",
+        <>
+          Em <Link href="/configuracoes">Configurações</Link> você baixa uma cópia dos seus dados ou exclui a conta, na hora.
+        </>,
+      ]}
+    >
+      <section id="quem">
+        <h2>1. Quem cuida dos seus dados</h2>
+        <p>
+          O controlador dos dados é <b>{controller ?? "o responsável pelo QuestiVerso (a definir)"}</b>. Para qualquer assunto sobre privacidade,
+          inclusive para falar com o encarregado de dados, escreva para {contact}.
+        </p>
+      </section>
+
+      <section id="dados">
+        <h2>2. Quais dados guardamos</h2>
+        <ul>
+          <li>
+            <b>Cadastro:</b> nome de exibição, username, e-mail, data de nascimento e senha. A senha é guardada embaralhada (bcrypt) e nem nós
+            conseguimos lê-la.
+          </li>
+          <li>
+            <b>Perfil:</b> bio e foto, se você quiser colocar.
+          </li>
+          <li>
+            <b>O que você publica:</b> quests, respostas, fontes, imagens e as descrições delas, buracos de minhoca e o que você escreve ou
+            desenha nos laboratórios, que fica gravado para o replay. Toda imagem é regravada no nosso servidor, o que apaga metadados como a
+            localização do GPS.
+          </li>
+          <li>
+            <b>Interações:</b> quem você segue, quem segue você, o que fez você pensar, quem você bloqueou e as denúncias que fez.
+          </li>
+          <li>
+            <b>Dados técnicos:</b> um cookie de sessão para manter você conectado; o endereço IP, usado na hora para limitar tentativas de
+            login e de cadastro e guardado só na memória do servidor por até uma hora; e registros de erro (página, mensagem e um código do
+            pedido), sem o conteúdo do que você escreveu. Os provedores de hospedagem também podem registrar o IP de acesso por períodos
+            curtos, para segurança.
+          </li>
+        </ul>
+        <p>Não coletamos sua localização, sua lista de contatos nem dados de navegação em outros sites.</p>
+      </section>
+
+      <section id="por-que">
+        <h2>3. Por que usamos e com qual base legal</h2>
+        <ul>
+          <li>
+            <b>Para prestar o serviço</b> que você pediu ao criar a conta: entrar, publicar, responder, seguir e participar de laboratórios
+            (execução de contrato, art. 7º, V).
+          </li>
+          <li>
+            <b>Para confirmar que você tem 18 anos ou mais</b>, porque o QuestiVerso ainda não está preparado para menores de idade (execução
+            de contrato e proteção de crianças e adolescentes).
+          </li>
+          <li>
+            <b>Para manter a comunidade segura:</b> limitar abusos, receber denúncias, moderar e corrigir erros técnicos (legítimo interesse,
+            art. 7º, IX).
+          </li>
+          <li>
+            <b>Para cumprir a lei</b> e responder a ordens de autoridades (obrigação legal, art. 7º, II).
+          </li>
+        </ul>
+      </section>
+
+      <section id="publico">
+        <h2>4. O que é público</h2>
+        <p>
+          Qualquer pessoa, mesmo sem conta, vê o seu nome de exibição, username, foto, bio, número de quests, respostas e seguidores, e tudo o
+          que você publica, inclusive os replays dos laboratórios. Buscadores como o Google podem mostrar essas páginas.
+        </p>
+        <p>E-mail, data de nascimento, senha, bloqueios e denúncias são privados.</p>
+      </section>
+
+      <section id="compartilhamento">
+        <h2>5. Com quem compartilhamos</h2>
+        <p>
+          Só com os provedores que fazem o QuestiVerso funcionar, como a hospedagem do site e a hospedagem do servidor e do banco de dados. Eles
+          tratam os dados em nosso nome e não podem usá-los para outros fins. Alguns ficam fora do Brasil, como a Vercel, nos Estados Unidos;
+          nesses casos a transferência segue as garantias do art. 33 da LGPD, como cláusulas contratuais.
+        </p>
+        <p>Também entregamos dados a autoridades quando a lei ou uma ordem judicial exigir. Nunca vendemos dados.</p>
+      </section>
+
+      <section id="cookies">
+        <h2>6. Cookies</h2>
+        <ul>
+          <li>
+            <b>SESSION:</b> mantém você conectado. Expira depois de 7 dias sem uso ou quando você sai.
+          </li>
+          <li>
+            <b>qv_abertura:</b> lembra que você já viu a animação de abertura nesta visita.
+          </li>
+        </ul>
+        <p>São cookies necessários para o site funcionar. Não usamos cookies de publicidade nem de análise, por isso não pedimos consentimento.</p>
+      </section>
+
+      <section id="tempo">
+        <h2>7. Por quanto tempo guardamos</h2>
+        <p>Enquanto a sua conta existir. Quando você exclui a conta, na mesma hora:</p>
+        <ul>
+          <li>nome, username, e-mail, data de nascimento, bio e senha são trocados por valores sem significado;</li>
+          <li>a foto e todas as imagens que você enviou são apagadas;</li>
+          <li>suas quests e respostas saem do ar, e os laboratórios que você abriu deixam de aparecer;</li>
+          <li>quem você segue, seus seguidores, bloqueios, &quot;me fez pensar&quot; e notificações são apagados;</li>
+          <li>o seu login para de funcionar, e o username e o e-mail ficam livres para uma conta nova.</li>
+        </ul>
+        <p>
+          O texto das quests e respostas fica guardado fora do ar, ligado a uma conta sem identificação, para apurar abusos denunciados e cumprir
+          obrigações legais (art. 16). O que você escreveu no quadro de laboratórios abertos por outras pessoas continua no replay, sem o seu
+          nome. Denúncias que você fez continuam no histórico da moderação, também sem o seu nome. Se quiser que algum desses textos seja
+          apagado de vez, escreva para {contact}.
+        </p>
+      </section>
+
+      <section id="direitos">
+        <h2>8. Seus direitos</h2>
+        <p>A LGPD (art. 18) garante que você pode, a qualquer momento:</p>
+        <ul>
+          <li>
+            <b>saber quais dados temos e receber uma cópia</b>: em <Link href="/configuracoes">Configurações</Link>, &quot;Baixar meus dados&quot;
+            gera um arquivo com tudo;
+          </li>
+          <li>
+            <b>corrigir</b> nome, foto e bio em &quot;Editar perfil&quot;;
+          </li>
+          <li>
+            <b>excluir a conta</b> em Configurações, sem precisar pedir a ninguém;
+          </li>
+          <li>
+            <b>levar seus dados para outro serviço</b>: o arquivo baixado vem em JSON, um formato aberto;
+          </li>
+          <li>
+            <b>saber com quem compartilhamos</b>, <b>se opor</b> a um tratamento e <b>pedir revisão</b> de uma decisão da moderação, escrevendo
+            para {contact}.
+          </li>
+        </ul>
+        <p>
+          Respondemos pedidos por e-mail em até 15 dias. Se não ficar satisfeito, você pode reclamar à Autoridade Nacional de Proteção de Dados
+          (ANPD), em <a href="https://www.gov.br/anpd">gov.br/anpd</a>.
+        </p>
+      </section>
+
+      <section id="seguranca">
+        <h2>9. Segurança</h2>
+        <p>
+          Usamos conexão criptografada (HTTPS), senhas embaralhadas, limite de tentativas de login, a opção de sair de todos os aparelhos e
+          moderação. Nenhum sistema é perfeito: se acontecer um incidente que possa trazer risco a você, avisaremos você e a ANPD (art. 48).
+        </p>
+      </section>
+
+      <section id="menores">
+        <h2>10. Menores de idade</h2>
+        <p>
+          O QuestiVerso é só para maiores de 18 anos. Se soubermos de uma conta de alguém mais novo, ela será encerrada. Avise pelo botão
+          Denunciar ou por {contact}.
+        </p>
+      </section>
+
+      <section id="mudancas">
+        <h2>11. Mudanças nesta política</h2>
+        <p>
+          Quando esta política mudar de forma importante, publicamos uma versão nova com data e pedimos que você a aceite no próximo acesso.
+        </p>
+      </section>
+    </LegalPage>
+  );
+}

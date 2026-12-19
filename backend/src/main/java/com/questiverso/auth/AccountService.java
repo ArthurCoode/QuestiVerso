@@ -1,10 +1,12 @@
 package com.questiverso.auth;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.questiverso.config.InvalidFieldException;
+import com.questiverso.privacy.AccountEraser;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
 
@@ -30,12 +33,35 @@ class AccountService {
 
 	private final FindByIndexNameSessionRepository<? extends Session> sessions;
 
+	private final AccountEraser eraser;
+
+	private final Clock clock;
+
 	AccountService(UserRepository users, PasswordEncoder passwordEncoder, LoginAttempts attempts,
-			FindByIndexNameSessionRepository<? extends Session> sessions) {
+			FindByIndexNameSessionRepository<? extends Session> sessions, AccountEraser eraser, Clock clock) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.attempts = attempts;
 		this.sessions = sessions;
+		this.eraser = eraser;
+		this.clock = clock;
+	}
+
+	@Transactional
+	void deleteAccount(UUID userId, DeleteAccountRequest confirmation, HttpServletRequest request) {
+		User user = users.findById(userId)
+			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
+		String key = "password:" + userId;
+		attempts.check(key);
+		if (!passwordEncoder.matches(confirmation.password(), user.getPasswordHash())) {
+			attempts.failed(key);
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "password", "A senha não confere");
+		}
+		attempts.succeeded(key);
+		eraser.erase(userId, passwordEncoder.encode(UUID.randomUUID().toString() + UUID.randomUUID()), clock.instant());
+		endOtherSessions(userId, "");
+		request.getSession().invalidate();
+		SecurityContextHolder.clearContext();
 	}
 
 	@Transactional

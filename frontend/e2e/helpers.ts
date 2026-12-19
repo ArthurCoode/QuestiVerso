@@ -24,6 +24,7 @@ export async function register(page: Page, account: Account, returnTo = "/") {
   await page.getByLabel("Data de nascimento").fill("1990-05-20");
   await page.getByLabel("E-mail").fill(account.email);
   await page.getByLabel("Senha").fill(PASSWORD);
+  await page.getByRole("checkbox", { name: /aceito os Termos de Uso/ }).check();
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page.getByRole("link", { name: "Perfil" })).toBeVisible();
 }
