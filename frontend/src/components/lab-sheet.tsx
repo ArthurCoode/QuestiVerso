@@ -7,6 +7,7 @@ import { apiGet, apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
 import { formatDate } from "@/lib/format";
 import { loginPath } from "@/lib/params";
+import { formatWhen, fromLocalInput, MAX_NOTICE_DAYS, MIN_NOTICE_MINUTES, toLocalInput } from "@/lib/schedule";
 import { LAB_TYPE_VALUES, type Lab, type LabType, type QuestSummary } from "@/lib/types";
 import { LAB_TYPES } from "@/lib/vocabulary";
 import sheet from "./answers-sheet.module.css";
@@ -87,6 +88,7 @@ function LabBody({ quest, userId }: { quest: QuestSummary; userId: string | null
   }, [quest.id]);
 
   const live = loaded.status === "ready" ? loaded.labs.filter((lab) => lab.status === "live") : [];
+  const scheduled = loaded.status === "ready" ? loaded.labs.filter((lab) => lab.status === "scheduled") : [];
   const replays = loaded.status === "ready" ? loaded.labs.filter((lab) => lab.status === "ended") : [];
 
   return (
@@ -105,6 +107,7 @@ function LabBody({ quest, userId }: { quest: QuestSummary; userId: string | null
       {loaded.status === "ready" && (
         <>
           <LabList title="Ao vivo agora" labs={live} empty="Nenhum laboratório ao vivo nesta quest." />
+          {scheduled.length > 0 && <LabList title="Agendados" labs={scheduled} empty="" />}
           <LabList title="Replays" labs={replays} empty="Nenhum replay ainda." />
         </>
       )}
@@ -124,12 +127,18 @@ function LabList({ title, labs, empty }: { title: string; labs: Lab[]; empty: st
             <li key={lab.id}>
               <Link href={`/lab/${lab.id}`} className={styles.door}>
                 <small>
-                  {lab.status === "live" ? <b className={labStyles.live}>Ao vivo</b> : formatDate(lab.endedAt ?? lab.startedAt ?? "")}
+                  {lab.status === "live" ? (
+                    <b className={labStyles.live}>Ao vivo</b>
+                  ) : lab.status === "scheduled" && lab.scheduledFor ? (
+                    formatWhen(lab.scheduledFor)
+                  ) : (
+                    formatDate(lab.endedAt ?? lab.startedAt ?? "")
+                  )}
                   {" · "}
                   {LAB_TYPES[lab.type].name} com {lab.host.displayName}
                   {lab.people.length > 1 ? ` e mais ${lab.people.length - 1}` : ""}
                 </small>
-                <span>{lab.title ?? (lab.status === "live" ? "Entrar no laboratório" : "Assistir ao replay")}</span>
+                <span>{lab.title ?? (lab.status === "live" ? "Entrar no laboratório" : lab.status === "scheduled" ? "Ver laboratório agendado" : "Assistir ao replay")}</span>
                 <Icon name="right" />
               </Link>
             </li>
@@ -144,18 +153,35 @@ function Creator({ quest }: { quest: QuestSummary }) {
   const router = useRouter();
   const [type, setType] = useState<LabType>("explore");
   const [title, setTitle] = useState("");
+  const [later, setLater] = useState(false);
+  const [when, setWhen] = useState("");
+  const [bounds] = useState(() => ({
+    min: toLocalInput(new Date(Date.now() + (MIN_NOTICE_MINUTES + 1) * 60_000)),
+    max: toLocalInput(new Date(Date.now() + MAX_NOTICE_DAYS * 86_400_000)),
+  }));
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
+  const [whenError, setWhenError] = useState<string | undefined>();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
     setMessage("");
+    setWhenError(undefined);
+    const scheduledFor = later ? fromLocalInput(when) : null;
+    if (later && !scheduledFor) {
+      setWhenError("Escolha o dia e a hora");
+      return;
+    }
+    setPending(true);
     try {
-      const lab = await apiSend<Lab>("POST", "/api/labs", { questId: quest.id, type, title: title.trim() || null });
+      const lab = await apiSend<Lab>("POST", "/api/labs", { questId: quest.id, type, title: title.trim() || null, scheduledFor });
       router.push(`/lab/${lab.id}`);
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : "Não foi possível abrir o laboratório.");
+      if (error instanceof ApiError && error.fields.scheduledFor) {
+        setWhenError(error.fields.scheduledFor);
+      } else {
+        setMessage(error instanceof ApiError ? error.message : "Não foi possível abrir o laboratório.");
+      }
       setPending(false);
     }
   }
@@ -175,10 +201,26 @@ function Creator({ quest }: { quest: QuestSummary }) {
       <Field label="Título (opcional)" hint="Sem título, o laboratório usa o da quest.">
         {(control) => <input {...control} value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} />}
       </Field>
+      <fieldset className={styles.relations}>
+        <legend>Quando</legend>
+        <label className={styles.relation}>
+          <input type="radio" name="lab-when" checked={!later} onChange={() => setLater(false)} />
+          Agora
+        </label>
+        <label className={styles.relation}>
+          <input type="radio" name="lab-when" checked={later} onChange={() => setLater(true)} />
+          Agendar
+        </label>
+      </fieldset>
+      {later && (
+        <Field label="Dia e hora" hint="Horário de Brasília. Quem segue você recebe um aviso, e você é lembrado na hora." error={whenError}>
+          {(control) => <input {...control} type="datetime-local" value={when} min={bounds.min} max={bounds.max} onChange={(event) => setWhen(event.target.value)} />}
+        </Field>
+      )}
       <FormMessage>{message}</FormMessage>
       <div className={form.actions}>
         <button type="submit" className={`${button.button} ${button.primary}`} disabled={pending}>
-          {pending ? "Abrindo..." : "Abrir laboratório"}
+          {pending ? (later ? "Agendando..." : "Abrindo...") : later ? "Agendar laboratório" : "Abrir laboratório"}
         </button>
       </div>
     </form>

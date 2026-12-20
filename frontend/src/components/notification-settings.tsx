@@ -11,6 +11,9 @@ const LABELS: Record<MutableNotification, string> = {
   reaction: "Quando sua resposta fizer alguém pensar",
   new_follower: "Novos seguidores",
   new_link: "Buracos de minhoca ligados às suas quests",
+  lab_scheduled: "Laboratórios agendados por quem você segue",
+  lab_starting: "Laboratórios começando ao vivo",
+  follow_request: "Pedidos para seguir seu perfil privado",
 };
 
 export function NotificationSettings({ muted: initial }: { muted: MutableNotification[] }) {

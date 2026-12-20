@@ -20,6 +20,19 @@ describe("breakAfter", () => {
     ]);
   });
 
+  it("brings replays into the rotation after live labs", () => {
+    const kinds = [4, 9, 14, 19, 24, 29].map((position) => breakAfter(position, 0, 24, 1, 2));
+    expect(kinds).toEqual([
+      { kind: "fact", index: 0 },
+      { kind: "lab", index: 0 },
+      { kind: "replay", index: 0 },
+      { kind: "fact", index: 1 },
+      { kind: "lab", index: 0 },
+      { kind: "replay", index: 1 },
+    ]);
+    expect(breakAfter(9, 0, 24, 0, 1)).toEqual({ kind: "replay", index: 0 });
+  });
+
   it("does not repeat a fact before going through the list", () => {
     const seen = Array.from({ length: 24 }, (_, slot) => breakAfter(slot * 5 + 4, 11, 24, 0)?.index);
     expect(new Set(seen).size).toBe(24);

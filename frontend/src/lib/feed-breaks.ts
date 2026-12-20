@@ -1,17 +1,28 @@
 export const BREAK_EVERY = 5;
 
-export type Break = { kind: "fact"; index: number } | { kind: "lab"; index: number };
+export type Break = { kind: "fact" | "lab" | "replay"; index: number };
 
-export function breakAfter(position: number, seed: number, facts: number, labs: number): Break | null {
+export function breakAfter(position: number, seed: number, facts: number, labs: number, replays = 0): Break | null {
   if ((position + 1) % BREAK_EVERY !== 0 || facts === 0) {
     return null;
   }
   const slot = (position + 1) / BREAK_EVERY - 1;
-  if (labs > 0 && slot % 2 === 1) {
-    return { kind: "lab", index: Math.floor(slot / 2) % labs };
+  const cycle: Break["kind"][] = ["fact"];
+  if (labs > 0) {
+    cycle.push("lab");
   }
-  const factSlot = labs > 0 ? Math.floor(slot / 2) : slot;
-  return { kind: "fact", index: (((seed * 7 + factSlot) % facts) + facts) % facts };
+  if (replays > 0) {
+    cycle.push("replay");
+  }
+  const kind = cycle[slot % cycle.length] ?? "fact";
+  const turn = Math.floor(slot / cycle.length);
+  if (kind === "lab") {
+    return { kind, index: turn % labs };
+  }
+  if (kind === "replay") {
+    return { kind, index: turn % replays };
+  }
+  return { kind, index: (((seed * 7 + turn) % facts) + facts) % facts };
 }
 
 export function daySeed(now: number = Date.now()): number {

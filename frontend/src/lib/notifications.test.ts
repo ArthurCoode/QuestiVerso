@@ -39,3 +39,19 @@ describe("describeNotification", () => {
     expect(badgeLabel(12)).toBe("9+");
   });
 });
+
+describe("lab notifications", () => {
+  const lab: AppNotification = { ...base, targetType: "lab", link: "/lab/9", questTitle: "O tempo existe?" };
+
+  it("tells followers about scheduled and live labs", () => {
+    expect(describeNotification({ ...lab, type: "lab_scheduled" })).toEqual({ actor: "Ana", text: "agendou um laboratório sobre “O tempo existe?”" });
+    expect(describeNotification({ ...lab, type: "lab_starting" }).text).toBe("abriu um laboratório ao vivo sobre “O tempo existe?”");
+  });
+
+  it("reminds the host without naming anyone", () => {
+    expect(describeNotification({ ...lab, type: "lab_starting", actor: null, detail: "host" })).toEqual({
+      actor: null,
+      text: "Chegou a hora do seu laboratório sobre “O tempo existe?”. Abra a sala para começar.",
+    });
+  });
+});

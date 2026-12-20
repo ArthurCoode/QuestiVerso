@@ -7,9 +7,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -37,6 +39,36 @@ class LabController {
 	@GetMapping("/api/labs")
 	List<LabResponse> live(@AuthenticationPrincipal AuthenticatedUser viewer) {
 		return labs.live(idOf(viewer));
+	}
+
+	@GetMapping("/api/labs/upcoming")
+	List<LabResponse> upcoming(@AuthenticationPrincipal AuthenticatedUser viewer) {
+		return labs.upcoming(idOf(viewer));
+	}
+
+	@GetMapping("/api/labs/replays")
+	List<LabResponse> replays(@AuthenticationPrincipal AuthenticatedUser viewer) {
+		return labs.replays(idOf(viewer));
+	}
+
+	@PostMapping("/api/labs/{id}/start")
+	LabResponse start(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
+		return labs.start(user.getId(), id);
+	}
+
+	@PostMapping("/api/labs/{id}/cancel")
+	LabResponse cancel(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
+		return labs.cancel(user.getId(), id);
+	}
+
+	@PutMapping("/api/labs/{id}/reminder")
+	LabResponse remind(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
+		return labs.remind(user.getId(), id, true);
+	}
+
+	@DeleteMapping("/api/labs/{id}/reminder")
+	LabResponse forget(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
+		return labs.remind(user.getId(), id, false);
 	}
 
 	@GetMapping("/api/labs/{id}")

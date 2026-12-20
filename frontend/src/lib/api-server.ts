@@ -3,12 +3,14 @@ import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { toApiError } from "./api-error";
+import type { RegistrationRules } from "./age";
 import { assembleDeck } from "./deck";
 import type {
   Area,
   Author,
   AuthoredAnswer,
   CurrentUser,
+  DailyQuestion,
   Deck,
   FeedPage,
   FeedTab,
@@ -19,10 +21,13 @@ import type {
   TeamMember,
   Page,
   Person,
+  PlannedDay,
   Profile,
   Quest,
   QuestSummary,
   QueueItem,
+  Rituals,
+  WeeklyAnswer,
 } from "./types";
 
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
@@ -48,7 +53,7 @@ async function read<T>(path: string): Promise<T> {
 
 async function readOrNull<T>(path: string): Promise<T | null> {
   const response = await get(path, true);
-  if (response.status === 404 || response.status === 400 || response.status === 410) {
+  if (response.status === 404 || response.status === 400 || response.status === 410 || response.status === 403) {
     return null;
   }
   if (!response.ok) {
@@ -81,6 +86,30 @@ export function getLiveLabs(): Promise<Lab[]> {
   return read<Lab[]>("/api/labs").catch(() => []);
 }
 
+export function getRituals(): Promise<Rituals> {
+  return read<Rituals>("/api/rituals/today").catch(() => ({ daily: null, weekly: null }));
+}
+
+export function getDailyArchive(): Promise<DailyQuestion[]> {
+  return read<DailyQuestion[]>("/api/rituals/daily").catch(() => []);
+}
+
+export function getWeeklyArchive(): Promise<WeeklyAnswer[]> {
+  return read<WeeklyAnswer[]>("/api/rituals/weekly").catch(() => []);
+}
+
+export function getDailyPlan(): Promise<PlannedDay[]> {
+  return read<PlannedDay[]>("/api/mod/daily");
+}
+
+export function getUpcomingLabs(): Promise<Lab[]> {
+  return read<Lab[]>("/api/labs/upcoming").catch(() => []);
+}
+
+export function getReplays(): Promise<Lab[]> {
+  return read<Lab[]>("/api/labs/replays").catch(() => []);
+}
+
 export const getProfile = cache((username: string) => readOrNull<Profile>(`/api/users/${encodeURIComponent(username)}`));
 
 export function getAuthorQuests(username: string): Promise<Page<QuestSummary>> {
@@ -98,6 +127,24 @@ export function getPeople(username: string, list: "followers" | "following"): Pr
 export async function isQuestRemoved(id: string): Promise<boolean> {
   const response = await get(`/api/quests/${encodeURIComponent(id)}`, true);
   return response.status === 410;
+}
+
+export async function isQuestPrivate(id: string): Promise<boolean> {
+  const response = await get(`/api/quests/${encodeURIComponent(id)}`, true);
+  return response.status === 403;
+}
+
+export async function getGuardianRequest(token: string): Promise<{ childName: string; guardianName: string } | null> {
+  const response = await get(`/api/auth/guardian?token=${encodeURIComponent(token)}`, false);
+  return response.ok ? response.json() : null;
+}
+
+export function getRegistrationRules(): Promise<RegistrationRules> {
+  return read<RegistrationRules>("/api/auth/registration-rules").catch(() => ({ minimumAge: 18, minorsEnabled: false }));
+}
+
+export function getFollowRequests(): Promise<Page<Person>> {
+  return read<Page<Person>>("/api/me/follow-requests");
 }
 
 export function getBlockedPeople(): Promise<Author[]> {

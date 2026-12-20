@@ -5,8 +5,8 @@ import java.util.Optional;
 
 enum NotificationType {
 
-	NEW_CONTRIBUTION(true), REACTION(true), NEW_FOLLOWER(true), NEW_LINK(true), LAB_STARTING(false),
-	MODERATION(false);
+	NEW_CONTRIBUTION(true), REACTION(true), NEW_FOLLOWER(true), NEW_LINK(true), LAB_SCHEDULED(true), LAB_STARTING(true),
+	MODERATION(false), WEEKLY_ANSWER(false), FOLLOW_REQUEST(true), FOLLOW_ACCEPTED(false);
 
 	private final boolean mutable;
 

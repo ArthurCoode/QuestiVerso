@@ -5,7 +5,9 @@ import { LAB_TYPES } from "@/lib/vocabulary";
 import { Icon } from "./icons";
 import styles from "./lab.module.css";
 
-export function LabHeader({ lab, live, children }: { lab: Lab; live: boolean; children?: ReactNode }) {
+const BADGES = { replay: "Replay", scheduled: "Agendado", canceled: "Cancelado" } as const;
+
+export function LabHeader({ lab, state, children }: { lab: Lab; state: "live" | keyof typeof BADGES; children?: ReactNode }) {
   return (
     <header className={styles.top}>
       <Link href={`/quest/${lab.quest.id}`} className={styles.back} aria-label="Voltar para a quest">
@@ -13,7 +15,7 @@ export function LabHeader({ lab, live, children }: { lab: Lab; live: boolean; ch
       </Link>
       <div className={styles.heading}>
         <p className={styles.kicker}>
-          {live ? <span className={styles.live}>Ao vivo</span> : <span className={styles.replayBadge}>Replay</span>}
+          {state === "live" ? <span className={styles.live}>Ao vivo</span> : <span className={styles.replayBadge} data-state={state}>{BADGES[state]}</span>}
           Laboratório · {LAB_TYPES[lab.type].name}
         </p>
         <h1>{lab.title ?? lab.quest.title}</h1>

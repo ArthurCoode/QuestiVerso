@@ -8,7 +8,7 @@ import { forgetDeck, loadDeck } from "@/lib/deck-store";
 import { FACTS } from "@/lib/facts";
 import { breakAfter } from "@/lib/feed-breaks";
 import { shareLink } from "@/lib/share";
-import type { Area, Contribution, DepthLevel, FeedItem, FeedTab, Lab, Page, QuestSummary, Reason, ReportSubject } from "@/lib/types";
+import type { Area, Contribution, DepthLevel, FeedItem, FeedTab, Lab, Page, QuestSummary, Reason, ReportSubject, WeeklyAnswer } from "@/lib/types";
 import { usePaged } from "@/lib/use-paged";
 import { AnswersSheet, type SheetState } from "./answers-sheet";
 import button from "./button.module.css";
@@ -16,6 +16,8 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { FactBreak, LabBreak } from "./feed-break";
 import { LabSheet } from "./lab-sheet";
 import { QuestCard, type CardQuest } from "./quest-card";
+import { ReplayBreak } from "./replay-break";
+import { WeeklyCard } from "./rituals";
 import { ReportDialog } from "./report-dialog";
 import styles from "./timeline.module.css";
 import { WormholeSheet } from "./wormhole-sheet";
@@ -24,18 +26,27 @@ export type Entry = { quest: CardQuest; top?: Partial<Record<DepthLevel, Contrib
 
 export type Source = { kind: "feed"; tab: FeedTab } | { kind: "author"; username: string };
 
-export type Breaks = { seed: number; labs: Lab[]; areas: Area[] };
+export type Breaks = { seed: number; labs: Lab[]; replays: Lab[]; areas: Area[]; weekly?: WeeklyAnswer | null };
+
+const WEEKLY_AFTER = 1;
 
 type Props = { source: Source; firstPage: Page<Entry>; userId: string | null; notice?: string; empty?: ReactNode; breaks?: Breaks };
 
 function BreakAt({ position, breaks }: { position: number; breaks: Breaks }) {
-  const found = breakAfter(position, breaks.seed, FACTS.length, breaks.labs.length);
+  if (position === WEEKLY_AFTER && breaks.weekly) {
+    return <WeeklyCard weekly={breaks.weekly} />;
+  }
+  const found = breakAfter(position, breaks.seed, FACTS.length, breaks.labs.length, breaks.replays.length);
   if (!found) {
     return null;
   }
   if (found.kind === "lab") {
     const lab = breaks.labs[found.index];
     return lab ? <LabBreak lab={lab} /> : null;
+  }
+  if (found.kind === "replay") {
+    const replay = breaks.replays[found.index];
+    return replay ? <ReplayBreak lab={replay} /> : null;
   }
   const fact = FACTS[found.index];
   return fact ? <FactBreak fact={fact} area={breaks.areas.find((area) => area.slug === fact.area)} /> : null;

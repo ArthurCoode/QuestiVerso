@@ -8,7 +8,8 @@ import com.questiverso.quest.QuestType;
 import com.questiverso.user.AuthorResponse;
 
 record LabResponse(UUID id, QuestRef quest, AuthorResponse host, LabType type, String title, LabStatus status,
-		Instant startedAt, Instant endedAt, ForkRef forkedFrom, long eventCount, List<AuthorResponse> people) {
+		Instant scheduledFor, Instant startedAt, Instant endedAt, ForkRef forkedFrom, long eventCount,
+		long reminders, boolean reminded, List<AuthorResponse> people) {
 
 	record QuestRef(UUID id, String title, QuestType type) {
 	}
@@ -17,8 +18,13 @@ record LabResponse(UUID id, QuestRef quest, AuthorResponse host, LabType type, S
 	}
 
 	LabResponse withPeople(List<AuthorResponse> people) {
-		return new LabResponse(id, quest, host, type, title, status, startedAt, endedAt, forkedFrom, eventCount,
-				people);
+		return new LabResponse(id, quest, host, type, title, status, scheduledFor, startedAt, endedAt, forkedFrom,
+				eventCount, reminders, reminded, people);
+	}
+
+	LabResponse withReminded(boolean reminded) {
+		return new LabResponse(id, quest, host, type, title, status, scheduledFor, startedAt, endedAt, forkedFrom,
+				eventCount, reminders, reminded, people);
 	}
 
 }

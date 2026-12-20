@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.questiverso.block.Blocks;
+import com.questiverso.user.Audience;
 import com.questiverso.quest.QuestType;
 import com.questiverso.user.AuthorResponse;
 
@@ -24,10 +25,11 @@ import com.questiverso.user.AuthorResponse;
 class LabRepository {
 
 	private static final String LAB_COLUMNS = """
-			l.id, l.type, l.title, l.status, l.started_at, l.ended_at, l.forked_from_lab_id, l.forked_at_seq,
+			l.id, l.type, l.title, l.status, l.scheduled_for, l.started_at, l.ended_at, l.forked_from_lab_id, l.forked_at_seq,
 			l.host_id, h.username AS host_username, h.display_name AS host_display_name, h.avatar_id AS host_avatar_id,
 			q.id AS quest_id, q.title AS quest_title, q.type AS quest_type,
-			(SELECT count(*) FROM lab_events e WHERE e.lab_id = l.id) AS event_count
+			(SELECT count(*) FROM lab_events e WHERE e.lab_id = l.id) AS event_count,
+			(SELECT count(*) FROM lab_reminders r WHERE r.lab_id = l.id) AS reminder_count
 			FROM labs l
 			JOIN quests q ON q.id = l.quest_id AND q.hidden_at IS NULL AND q.deleted_at IS NULL AND l.hidden_at IS NULL
 			JOIN users h ON h.id = l.host_id
@@ -74,6 +76,113 @@ class LabRepository {
 		return id;
 	}
 
+	UUID createScheduled(UUID questId, UUID hostId, LabType type, String title, Instant at) {
+		UUID id = jdbc.sql("""
+				INSERT INTO labs (quest_id, host_id, type, title, status, scheduled_for)
+				VALUES (:quest, :host, :type, :title, 'scheduled', :at)
+				RETURNING id
+				""")
+			.param("quest", questId)
+			.param("host", hostId)
+			.param("type", type.value())
+			.param("title", title)
+			.param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
+			.query(UUID.class)
+			.single();
+		jdbc.sql("INSERT INTO lab_participants (lab_id, user_id, role) VALUES (:lab, :user, 'host')")
+			.param("lab", id)
+			.param("user", hostId)
+			.update();
+		return id;
+	}
+
+	int countScheduledBy(UUID hostId) {
+		return jdbc.sql("SELECT count(*) FROM labs WHERE host_id = :host AND status = 'scheduled'")
+			.param("host", hostId)
+			.query(Integer.class)
+			.single();
+	}
+
+	boolean start(UUID labId) {
+		return jdbc.sql("UPDATE labs SET status = 'live', started_at = now() WHERE id = :id AND status = 'scheduled'")
+			.param("id", labId)
+			.update() > 0;
+	}
+
+	boolean cancel(UUID labId) {
+		return jdbc.sql("UPDATE labs SET status = 'canceled' WHERE id = :id AND status = 'scheduled'")
+			.param("id", labId)
+			.update() > 0;
+	}
+
+	void remind(UUID labId, UUID userId) {
+		jdbc.sql("INSERT INTO lab_reminders (lab_id, user_id) VALUES (:lab, :user) ON CONFLICT DO NOTHING")
+			.param("lab", labId)
+			.param("user", userId)
+			.update();
+	}
+
+	void forgetReminder(UUID labId, UUID userId) {
+		jdbc.sql("DELETE FROM lab_reminders WHERE lab_id = :lab AND user_id = :user")
+			.param("lab", labId)
+			.param("user", userId)
+			.update();
+	}
+
+	boolean isReminded(UUID labId, UUID userId) {
+		if (userId == null) {
+			return false;
+		}
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM lab_reminders WHERE lab_id = :lab AND user_id = :user)")
+			.param("lab", labId)
+			.param("user", userId)
+			.query(Boolean.class)
+			.single();
+	}
+
+	List<LabResponse> findUpcoming(UUID viewerId, int limit) {
+		return withPeople(jdbc.sql("SELECT " + LAB_COLUMNS + " WHERE l.status = 'scheduled' AND "
+				+ Blocks.notBlocked("l.host_id") + " AND " + Audience.canSee("q.author_id") + " ORDER BY l.scheduled_for, l.id LIMIT :limit")
+			.param("viewer", viewerId)
+			.param("limit", limit)
+			.query(LabRepository::toLab)
+			.list());
+	}
+
+	List<LabResponse> findReplays(UUID viewerId, int minEvents, int days, int limit) {
+		return withPeople(jdbc.sql("SELECT " + LAB_COLUMNS + """
+				WHERE l.status = 'ended' AND l.ended_at > now() - make_interval(days => :days)
+				AND (SELECT count(*) FROM lab_events e WHERE e.lab_id = l.id) >= :minEvents
+				AND %s
+				ORDER BY EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = CAST(:viewer AS uuid) AND f.followed_id = l.host_id) DESC,
+				         l.ended_at DESC
+				LIMIT :limit
+				""".formatted(Blocks.notBlocked("l.host_id") + " AND " + Audience.canSee("q.author_id")))
+			.param("viewer", viewerId, java.sql.Types.OTHER)
+			.param("days", days)
+			.param("minEvents", minEvents)
+			.param("limit", limit)
+			.query(LabRepository::toLab)
+			.list());
+	}
+
+	List<Due> remindHosts(Instant now) {
+		return jdbc.sql("""
+				UPDATE labs SET host_reminded_at = now()
+				WHERE status = 'scheduled' AND scheduled_for <= :now AND host_reminded_at IS NULL
+				RETURNING id, host_id
+				""")
+			.param("now", OffsetDateTime.ofInstant(now, ZoneOffset.UTC))
+			.query((row, number) -> new Due(row.getObject(1, UUID.class), row.getObject(2, UUID.class)))
+			.list();
+	}
+
+	int cancelScheduledBefore(Instant limit) {
+		return jdbc.sql("UPDATE labs SET status = 'canceled' WHERE status = 'scheduled' AND scheduled_for < :limit")
+			.param("limit", OffsetDateTime.ofInstant(limit, ZoneOffset.UTC))
+			.update();
+	}
+
 	Optional<LabResponse> find(UUID labId) {
 		return jdbc.sql("SELECT " + LAB_COLUMNS + " WHERE l.id = :id")
 			.param("id", labId)
@@ -84,7 +193,7 @@ class LabRepository {
 
 	List<LabResponse> findLive(UUID viewerId, int limit) {
 		return withPeople(jdbc.sql("SELECT " + LAB_COLUMNS + " WHERE l.status = 'live' AND "
-				+ Blocks.notBlocked("l.host_id") + " ORDER BY l.created_at DESC LIMIT :limit")
+				+ Blocks.notBlocked("l.host_id") + " AND " + Audience.canSee("q.author_id") + " ORDER BY l.created_at DESC LIMIT :limit")
 			.param("viewer", viewerId)
 			.param("limit", limit)
 			.query(LabRepository::toLab)
@@ -93,11 +202,12 @@ class LabRepository {
 
 	List<LabResponse> findByQuest(UUID questId, UUID viewerId, int limit) {
 		return withPeople(jdbc.sql("SELECT " + LAB_COLUMNS + """
-				WHERE l.quest_id = :quest AND (l.status = 'live' OR EXISTS (SELECT 1 FROM lab_events e WHERE e.lab_id = l.id))
+				WHERE l.quest_id = :quest
+				AND (l.status IN ('live', 'scheduled') OR (l.status = 'ended' AND EXISTS (SELECT 1 FROM lab_events e WHERE e.lab_id = l.id)))
 				AND %s
-				ORDER BY l.status = 'live' DESC, l.created_at DESC
+				ORDER BY l.status = 'live' DESC, l.status = 'scheduled' DESC, l.scheduled_for, l.created_at DESC
 				LIMIT :limit
-				""".formatted(Blocks.notBlocked("l.host_id")))
+				""".formatted(Blocks.notBlocked("l.host_id") + " AND " + Audience.canSee("q.author_id")))
 			.param("quest", questId)
 			.param("viewer", viewerId)
 			.param("limit", limit)
@@ -186,6 +296,15 @@ class LabRepository {
 			.optional();
 	}
 
+	boolean visibleTo(UUID labId, UUID viewerId) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM labs l JOIN quests q ON q.id = l.quest_id WHERE l.id = :lab AND coalesce("
+				+ Audience.canSee("q.author_id") + ", false))")
+			.param("lab", labId)
+			.param("viewer", viewerId, java.sql.Types.OTHER)
+			.query(Boolean.class)
+			.single();
+	}
+
 	boolean isRemoved(UUID labId, UUID userId) {
 		return jdbc.sql("""
 				SELECT EXISTS (SELECT 1 FROM lab_participants WHERE lab_id = :lab AND user_id = :user AND removed_at IS NOT NULL)
@@ -266,9 +385,9 @@ class LabRepository {
 				AuthorResponse.of(row.getObject("host_id", UUID.class), row.getString("host_username"),
 						row.getString("host_display_name"), row.getObject("host_avatar_id", UUID.class)),
 				LabType.fromValue(row.getString("type")), row.getString("title"),
-				LabStatus.fromValue(row.getString("status")), instant(row, "started_at"), instant(row, "ended_at"),
-				forkedFrom == null ? null : new LabResponse.ForkRef(forkedFrom, forkedAt), row.getLong("event_count"),
-				List.of());
+				LabStatus.fromValue(row.getString("status")), instant(row, "scheduled_for"), instant(row, "started_at"),
+				instant(row, "ended_at"), forkedFrom == null ? null : new LabResponse.ForkRef(forkedFrom, forkedAt),
+				row.getLong("event_count"), row.getLong("reminder_count"), false, List.of());
 	}
 
 	private static Instant instant(ResultSet row, String column) throws SQLException {
@@ -281,6 +400,9 @@ class LabRepository {
 	}
 
 	record Totals(long lastSeq, long count, long bytes) {
+	}
+
+	record Due(UUID labId, UUID hostId) {
 	}
 
 }

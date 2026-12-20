@@ -42,7 +42,7 @@ export function LabReplay({ lab, userId }: { lab: Lab; userId: string | null }) 
 
   return (
     <div className={styles.lab}>
-      <LabHeader lab={lab} live={false}>
+      <LabHeader lab={lab} state="replay">
         <p className={styles.viewers}>{lab.endedAt ? `Encerrado em ${formatDate(lab.endedAt)}` : "Encerrado"}</p>
         {userId && userId !== lab.host.id && (
           <ActionMenu

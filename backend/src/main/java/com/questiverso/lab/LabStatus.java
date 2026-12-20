@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum LabStatus {
 
-	SCHEDULED, LIVE, ENDED;
+	SCHEDULED, LIVE, ENDED, CANCELED;
 
 	@JsonValue
 	public String value() {

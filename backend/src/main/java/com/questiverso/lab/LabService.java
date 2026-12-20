@@ -2,6 +2,7 @@ package com.questiverso.lab;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -16,6 +17,8 @@ import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
 import com.questiverso.moderation.ModerationLog;
+import com.questiverso.notification.Notifications;
+import com.questiverso.user.Audience;
 import com.questiverso.user.AuthorResponse;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
@@ -29,7 +32,21 @@ class LabService {
 
 	static final int EVENTS_PAGE = 1000;
 
+	static final Duration MIN_NOTICE = Duration.ofMinutes(5);
+
+	static final Duration MAX_NOTICE = Duration.ofDays(30);
+
+	static final Duration NO_SHOW = Duration.ofHours(2);
+
+	static final int MAX_SCHEDULED = 5;
+
+	static final int REPLAY_MIN_EVENTS = 5;
+
+	static final int REPLAY_DAYS = 14;
+
 	private static final int LIST_LIMIT = 20;
+
+	private static final int REPLAY_LIMIT = 6;
 
 	private final LabRepository labs;
 
@@ -41,10 +58,13 @@ class LabService {
 
 	private final ModerationLog log;
 
+	private final Notifications notifications;
+
 	private final Clock clock;
 
 	LabService(LabRepository labs, LabRooms rooms, Blocks blocks, UserRepository users, ModerationLog log,
-			Clock clock) {
+			Notifications notifications, Clock clock) {
+		this.notifications = notifications;
 		this.labs = labs;
 		this.rooms = rooms;
 		this.blocks = blocks;
@@ -57,6 +77,9 @@ class LabService {
 	LabResponse create(UUID hostId, CreateLabRequest request) {
 		if (!labs.isQuestVisible(request.questId())) {
 			throw new NotFoundException("Quest não encontrada");
+		}
+		if (request.scheduledFor() != null) {
+			return schedule(hostId, request);
 		}
 		if (labs.findLiveLabOf(hostId).isPresent()) {
 			throw alreadyLive();
@@ -85,12 +108,108 @@ class LabService {
 		if (seed != null) {
 			labs.append(id, 1, hostId, seed);
 		}
+		notifications.labStarted(hostId, id);
 		return labs.find(id).orElseThrow();
+	}
+
+	private LabResponse schedule(UUID hostId, CreateLabRequest request) {
+		if (request.from() != null) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "scheduledFor", "Continuar um replay só funciona ao vivo");
+		}
+		Instant now = clock.instant();
+		Instant at = request.scheduledFor();
+		if (at.isBefore(now.plus(MIN_NOTICE))) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "scheduledFor", "Escolha um horário daqui a pelo menos 5 minutos");
+		}
+		if (at.isAfter(now.plus(MAX_NOTICE))) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "scheduledFor", "Agende para os próximos 30 dias");
+		}
+		if (labs.countScheduledBy(hostId) >= MAX_SCHEDULED) {
+			throw new InvalidFieldException(HttpStatus.CONFLICT, "scheduledFor",
+					"Você já tem 5 laboratórios agendados. Abra ou cancele um antes de marcar outro");
+		}
+		UUID id = labs.createScheduled(request.questId(), hostId, request.type(), request.cleanTitle(), at);
+		notifications.labScheduled(hostId, id);
+		return labs.find(id).orElseThrow();
+	}
+
+	@Transactional
+	LabResponse start(UUID userId, UUID labId) {
+		LabResponse lab = labs.find(labId).orElseThrow(LabService::notFound);
+		if (!lab.host().id().equals(userId)) {
+			throw new ForbiddenException("Só quem agendou o laboratório pode abri-lo");
+		}
+		if (lab.status() != LabStatus.SCHEDULED) {
+			throw new InvalidFieldException(HttpStatus.CONFLICT, "lab", "Este laboratório não está agendado");
+		}
+		if (labs.findLiveLabOf(userId).isPresent()) {
+			throw alreadyLive();
+		}
+		try {
+			labs.start(labId);
+		}
+		catch (DuplicateKeyException ex) {
+			throw alreadyLive();
+		}
+		notifications.labStarted(userId, labId);
+		return labs.find(labId).orElseThrow();
+	}
+
+	@Transactional
+	LabResponse cancel(UUID userId, UUID labId) {
+		LabResponse lab = labs.find(labId).orElseThrow(LabService::notFound);
+		boolean host = lab.host().id().equals(userId);
+		if (!host && !isModerator(userId)) {
+			throw new ForbiddenException("Só quem agendou o laboratório pode cancelá-lo");
+		}
+		if (!labs.cancel(labId)) {
+			throw new InvalidFieldException(HttpStatus.CONFLICT, "lab", "Este laboratório não está agendado");
+		}
+		if (!host) {
+			log.record(userId, "end_lab", "lab", labId, "Cancelou o agendamento");
+		}
+		return labs.find(labId).orElseThrow();
+	}
+
+	@Transactional
+	LabResponse remind(UUID userId, UUID labId, boolean on) {
+		LabResponse lab = findFor(labId, userId);
+		if (lab.status() != LabStatus.SCHEDULED) {
+			throw new InvalidFieldException(HttpStatus.CONFLICT, "lab", "Este laboratório não está agendado");
+		}
+		if (lab.host().id().equals(userId)) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "lab", "Você será lembrado por ter agendado");
+		}
+		if (on) {
+			labs.remind(labId, userId);
+		}
+		else {
+			labs.forgetReminder(labId, userId);
+		}
+		return labs.find(labId).orElseThrow().withReminded(on);
+	}
+
+	@Transactional(readOnly = true)
+	List<LabResponse> upcoming(UUID viewerId) {
+		return labs.findUpcoming(viewerId, LIST_LIMIT);
+	}
+
+	@Transactional(readOnly = true)
+	List<LabResponse> replays(UUID viewerId) {
+		return labs.findReplays(viewerId, REPLAY_MIN_EVENTS, REPLAY_DAYS, REPLAY_LIMIT);
+	}
+
+	@Transactional
+	void followSchedule() {
+		Instant now = clock.instant();
+		labs.remindHosts(now).forEach(due -> notifications.labTimeToStart(due.hostId(), due.labId()));
+		labs.cancelScheduledBefore(now.minus(NO_SHOW));
 	}
 
 	@Transactional(readOnly = true)
 	LabResponse get(UUID labId, UUID viewerId) {
-		return findFor(labId, viewerId);
+		LabResponse lab = findFor(labId, viewerId);
+		return lab.status() == LabStatus.SCHEDULED ? lab.withReminded(labs.isReminded(labId, viewerId)) : lab;
 	}
 
 	@Transactional(readOnly = true)
@@ -155,7 +274,8 @@ class LabService {
 
 	@Transactional(readOnly = true)
 	Events events(UUID labId, long after, UUID viewerId) {
-		if (labs.findStatus(labId).isEmpty() || blocks.between(viewerId, labs.findHost(labId).orElse(null))) {
+		if (labs.findStatus(labId).isEmpty() || blocks.between(viewerId, labs.findHost(labId).orElse(null))
+				|| !labs.visibleTo(labId, viewerId)) {
 			throw notFound();
 		}
 		List<LabEvent> page = labs.findEvents(labId, Math.max(0, after), EVENTS_PAGE);
@@ -170,6 +290,9 @@ class LabService {
 		LabResponse lab = labs.find(labId).orElseThrow(LabService::notFound);
 		if (blocks.between(viewerId, lab.host().id())) {
 			throw notFound();
+		}
+		if (!labs.visibleTo(labId, viewerId) && (viewerId == null || !isModerator(viewerId))) {
+			throw new ForbiddenException(Audience.PRIVATE);
 		}
 		return lab;
 	}

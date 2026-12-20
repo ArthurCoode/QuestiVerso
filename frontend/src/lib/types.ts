@@ -21,7 +21,28 @@ export type Author = { id: string; username: string; displayName: string; avatar
 
 export type Role = "user" | "moderator" | "admin";
 
-export type CurrentUser = Author & { email: string; role: Role; termsAccepted: boolean; emailVerified: boolean };
+export type CurrentUser = Author & {
+  email: string;
+  role: Role;
+  termsAccepted: boolean;
+  emailVerified: boolean;
+  privateProfile: boolean;
+  guardianPending: boolean;
+};
+
+export type Video = {
+  id: string;
+  status: "uploading" | "processing" | "ready" | "failed";
+  error: string | null;
+  src: string | null;
+  poster: string | null;
+  captions: string | null;
+  durationMs: number | null;
+  width: number | null;
+  height: number | null;
+};
+
+export type VideoConfig = { enabled: boolean; maxBytes: number; maxSeconds: number; types: string[] };
 
 export function canModerate(user: { role: Role } | null): boolean {
   return user?.role === "moderator" || user?.role === "admin";
@@ -32,6 +53,7 @@ export type QuestSummary = {
   title: string;
   image: string | null;
   imageAlt: string | null;
+  video: Video | null;
   type: QuestType;
   areas: Area[];
   author: Author;
@@ -90,13 +112,17 @@ export type Profile = Author & {
   counts: { quests: number; answers: number; followers: number; following: number };
   followedByMe: boolean;
   blockedByMe: boolean;
+  privateProfile: boolean;
+  requestedByMe: boolean;
+  contentVisible: boolean;
+  pendingRequests: number | null;
 };
 
 export type Person = Author & { bio: string | null; followedByMe: boolean };
 
 export type AuthoredAnswer = { contribution: Contribution; quest: QuestRef };
 
-export type Follow = { followers: number; followedByMe: boolean };
+export type Follow = { followers: number; followedByMe: boolean; requestedByMe: boolean };
 
 export const LAB_TYPE_VALUES = ["explore", "debate", "build", "solve"] as const;
 
@@ -108,11 +134,14 @@ export type Lab = {
   host: Author;
   type: LabType;
   title: string | null;
-  status: "scheduled" | "live" | "ended";
+  status: "scheduled" | "live" | "ended" | "canceled";
+  scheduledFor: string | null;
   startedAt: string | null;
   endedAt: string | null;
   forkedFrom: { id: string; seq: number } | null;
   eventCount: number;
+  reminders: number;
+  reminded: boolean;
   people: Author[];
 };
 
@@ -132,7 +161,8 @@ export type ModerationAction =
   | "warn_user"
   | "end_lab"
   | "dismiss_report"
-  | "remove_image";
+  | "remove_image"
+  | "remove_video";
 
 export type QueueItem = {
   targetType: ReportTarget;
@@ -146,6 +176,7 @@ export type QueueItem = {
     suspendedUntil: string | null;
     image: string | null;
     imageAlt: string | null;
+    video: string | null;
   };
   reports: number;
   reasons: Partial<Record<ReportReason, number>>;
@@ -156,10 +187,30 @@ export type QueueItem = {
 
 export type TeamMember = { person: Author; role: Role };
 
-export const NOTIFICATION_TYPES = ["new_contribution", "reaction", "new_follower", "new_link", "lab_starting", "moderation"] as const;
+export type RitualQuest = { id: string; title: string; type: QuestType; author: Author; answers: number; thinks: number };
+
+export type DailyQuestion = { day: string; quest: RitualQuest; chosen: boolean };
+
+export type WeeklyAnswer = {
+  week: string;
+  contributionId: string;
+  excerpt: string;
+  depthLevel: DepthLevel;
+  angle: Angle;
+  author: Author;
+  questId: string;
+  questTitle: string;
+  reactions: number;
+};
+
+export type Rituals = { daily: DailyQuestion | null; weekly: WeeklyAnswer | null };
+
+export type PlannedDay = { day: string; quest: RitualQuest | null; chosen: boolean };
+
+export const NOTIFICATION_TYPES = ["new_contribution", "reaction", "new_follower", "new_link", "lab_scheduled", "lab_starting", "moderation", "weekly_answer", "follow_request", "follow_accepted"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-export const MUTABLE_NOTIFICATIONS = ["new_contribution", "reaction", "new_follower", "new_link"] as const;
+export const MUTABLE_NOTIFICATIONS = ["new_contribution", "reaction", "new_follower", "new_link", "lab_scheduled", "lab_starting", "follow_request"] as const;
 export type MutableNotification = (typeof MUTABLE_NOTIFICATIONS)[number];
 
 export type AppNotification = {

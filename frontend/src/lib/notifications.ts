@@ -10,6 +10,7 @@ const MODERATION: Record<string, string> = {
   suspend_user: "Sua conta foi suspensa pela moderação",
   warn_user: "Você recebeu um aviso da moderação. Releia os Termos de Uso",
   remove_image: "A moderação removeu uma imagem sua",
+  remove_video: "A moderação removeu um vídeo seu",
 };
 
 function quoted(title: string | null): string {
@@ -35,10 +36,20 @@ export function describeNotification(notification: AppNotification): Notificatio
         : { actor, text: "disse que sua resposta fez pensar" };
     case "new_follower":
       return { actor, text: "começou a seguir você" };
+    case "follow_request":
+      return { actor, text: "pediu para seguir você" };
+    case "follow_accepted":
+      return { actor, text: "aceitou seu pedido para seguir" };
     case "new_link":
       return { actor, text: `ligou sua quest${quoted(notification.questTitle)} a outra por um buraco de minhoca` };
+    case "lab_scheduled":
+      return { actor, text: `agendou um laboratório sobre${quoted(notification.questTitle)}` };
     case "lab_starting":
-      return { actor, text: `abriu um laboratório${quoted(notification.questTitle)}` };
+      return notification.detail === "host"
+        ? { actor: null, text: `Chegou a hora do seu laboratório sobre${quoted(notification.questTitle)}. Abra a sala para começar.` }
+        : { actor, text: `abriu um laboratório ao vivo sobre${quoted(notification.questTitle)}` };
+    case "weekly_answer":
+      return { actor: null, text: `Sua resposta em${quoted(notification.questTitle)} foi a mais pensada da semana. Ela está em destaque no feed.` };
     case "moderation": {
       const base = MODERATION[notification.detail ?? ""] ?? "A moderação analisou algo seu";
       return { actor: null, text: `${base}${notification.questTitle && notification.detail !== "suspend_user" && notification.detail !== "warn_user" ? ` em${quoted(notification.questTitle)}` : ""}.` };

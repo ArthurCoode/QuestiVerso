@@ -13,7 +13,7 @@ public class Notifications {
 			INSERT INTO notifications (user_id, type, actor_id, target_type, target_id, detail)
 			SELECT r.id, :type, CAST(:actor AS uuid), :targetType, :targetId, :detail
 			FROM users r
-			WHERE r.id = %s
+			WHERE r.id IN (%s)
 			  AND r.deleted_at IS NULL
 			  AND NOT (:type = ANY (r.muted_notifications))
 			  AND (CAST(:actor AS uuid) IS NULL OR (
@@ -49,9 +49,37 @@ public class Notifications {
 		insert(":recipient", followedId, NotificationType.NEW_FOLLOWER, followerId, "user", followerId, null);
 	}
 
+	public void followRequest(UUID targetId, UUID requesterId) {
+		insert(":recipient", targetId, NotificationType.FOLLOW_REQUEST, requesterId, "user", requesterId, null);
+	}
+
+	public void followAccepted(UUID requesterId, UUID targetId) {
+		insert(":recipient", requesterId, NotificationType.FOLLOW_ACCEPTED, targetId, "user", targetId, null);
+	}
+
 	public void newLink(UUID linkerId, Collection<UUID> questIds) {
 		questIds.forEach(questId -> insert("(SELECT author_id FROM quests WHERE id = CAST(:targetId AS uuid))", null,
 				NotificationType.NEW_LINK, linkerId, "quest", questId, null));
+	}
+
+	public void labScheduled(UUID hostId, UUID labId) {
+		insert("SELECT follower_id FROM follows WHERE followed_id = CAST(:actor AS uuid)", null,
+				NotificationType.LAB_SCHEDULED, hostId, "lab", labId, null);
+	}
+
+	public void labStarted(UUID hostId, UUID labId) {
+		insert("""
+				SELECT follower_id FROM follows WHERE followed_id = CAST(:actor AS uuid)
+				UNION SELECT user_id FROM lab_reminders WHERE lab_id = CAST(:targetId AS uuid)""", null,
+				NotificationType.LAB_STARTING, hostId, "lab", labId, null);
+	}
+
+	public void labTimeToStart(UUID hostId, UUID labId) {
+		insert(":recipient", hostId, NotificationType.LAB_STARTING, null, "lab", labId, "host");
+	}
+
+	public void weeklyAnswer(UUID authorId, UUID contributionId) {
+		insert(":recipient", authorId, NotificationType.WEEKLY_ANSWER, null, "contribution", contributionId, null);
 	}
 
 	public void moderation(UUID userId, String targetType, UUID targetId, String decision) {

@@ -48,7 +48,7 @@
   transform: scale(0.995);
 }
 
-.room h2 {
+.room h3 {
   font: 700 1.2rem / 1.25 var(--font-title);
   overflow-wrap: anywhere;
 }
@@ -95,4 +95,21 @@
   background: var(--chalk);
   color: var(--ground);
   font-weight: 600;
+}
+
+.section {
+  margin: 1.2rem 0.25rem 0.6rem;
+  color: var(--chalk-soft);
+  font: 600 0.8rem var(--font-title);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.soon {
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--amber) 18%, transparent);
+  color: var(--amber);
+  font-weight: 700;
+  white-space: nowrap;
 }

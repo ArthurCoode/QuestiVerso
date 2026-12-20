@@ -170,7 +170,7 @@ export function LiveLab({ lab, user, socketBase }: Props) {
 
   return (
     <div className={styles.lab}>
-      <LabHeader lab={lab} live>
+      <LabHeader lab={lab} state="live">
         <ul className={styles.presence} aria-label="Quem está no laboratório">
           {state.people.slice(0, 5).map((person) => (
             <li key={person.id} data-tone={tone(person.id)} title={person.displayName}>

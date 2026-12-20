@@ -33,7 +33,8 @@ class NotificationRepository {
 			  AND NOT EXISTS (SELECT 1 FROM user_blocks b
 			                  WHERE (b.blocker_id = n.user_id AND b.blocked_id = n.actor_id)
 			                     OR (b.blocker_id = n.actor_id AND b.blocked_id = n.user_id))
-			  AND (n.type = 'moderation' OR n.type = 'new_follower' OR (
+			  AND (l.id IS NULL OR l.hidden_at IS NULL)
+			  AND (n.type IN ('moderation', 'new_follower', 'follow_request', 'follow_accepted') OR (
 			        q.id IS NOT NULL AND q.hidden_at IS NULL AND q.deleted_at IS NULL
 			    AND (c.id IS NULL OR (c.hidden_at IS NULL AND c.deleted_at IS NULL))))
 			""";
@@ -48,7 +49,7 @@ class NotificationRepository {
 		String after = beforeAt == null ? "" : "AND (n.created_at, n.id) < (:at, :id)";
 		JdbcClient.StatementSpec statement = jdbc.sql("""
 				SELECT n.id, n.type, a.id, a.username, a.display_name, a.avatar_id, n.actor_count, n.detail, n.target_type,
-				       n.target_id, q.id, q.title, c.body, n.read_at IS NOT NULL, n.created_at
+				       n.target_id, q.id, q.title, coalesce(c.body, l.title), n.read_at IS NOT NULL, n.created_at
 				%s %s
 				ORDER BY n.created_at DESC, n.id DESC LIMIT :limit
 				""".formatted(VISIBLE, after)).param("user", userId).param("limit", limit);
@@ -110,7 +111,8 @@ class NotificationRepository {
 		UUID targetId = row.getObject(10, UUID.class);
 		UUID questId = row.getObject(11, UUID.class);
 		String link = switch (type) {
-			case "new_follower" -> actor == null ? null : "/u/" + actor.username();
+			case "new_follower", "follow_accepted" -> actor == null ? null : "/u/" + actor.username();
+			case "follow_request" -> "/pedidos";
 			default -> switch (targetType == null ? "" : targetType) {
 				case "lab" -> "/lab/" + targetId;
 				case "quest", "contribution" -> questId == null ? null : "/quest/" + questId;

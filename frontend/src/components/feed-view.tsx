@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { getAreas, getCurrentUser, getFeed, getLiveLabs } from "@/lib/api-server";
+import { getAreas, getCurrentUser, getFeed, getLiveLabs, getReplays, getRituals } from "@/lib/api-server";
 import { shortName } from "@/lib/card";
 import { daySeed } from "@/lib/feed-breaks";
 import { OPENING_COOKIE } from "@/lib/opening";
@@ -12,13 +12,22 @@ import styles from "./feed-view.module.css";
 import { Icon } from "./icons";
 import { LiveLabs } from "./live-labs";
 import { Opening } from "./opening";
+import { DailyCard } from "./rituals";
 import { Stage } from "./stage";
 import { Timeline } from "./timeline";
 
 type Props = { tab: FeedTab; notice?: string };
 
 export async function FeedView({ tab, notice }: Props) {
-  const [page, user, labs, areas, jar] = await Promise.all([getFeed(tab), getCurrentUser(), getLiveLabs(), getAreas(), cookies()]);
+  const [page, user, labs, replays, areas, rituals, jar] = await Promise.all([
+    getFeed(tab),
+    getCurrentUser(),
+    getLiveLabs(),
+    getReplays(),
+    getAreas(),
+    tab === "for_you" ? getRituals() : Promise.resolve({ daily: null, weekly: null }),
+    cookies(),
+  ]);
   const opening = !jar.has(OPENING_COOKIE);
 
   const empty =
@@ -81,6 +90,7 @@ export async function FeedView({ tab, notice }: Props) {
             Seguindo
           </Link>
         </nav>
+        {rituals.daily && <DailyCard daily={rituals.daily} />}
         <Timeline
           key={`${tab}:${user?.id ?? "visitante"}`}
           source={{ kind: "feed", tab }}
@@ -88,7 +98,7 @@ export async function FeedView({ tab, notice }: Props) {
           userId={user?.id ?? null}
           notice={notice}
           empty={empty}
-          breaks={{ seed: daySeed(), labs, areas }}
+          breaks={{ seed: daySeed(), labs, replays, areas, weekly: rituals.weekly }}
         />
       </div>
       {labs.length > 0 && (

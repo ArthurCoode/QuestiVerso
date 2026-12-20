@@ -1,5 +1,6 @@
 .fact,
-.lab {
+.lab,
+.replay {
   display: grid;
   gap: 0.75rem;
   margin: 0.4rem 0.85rem 1.5rem;
@@ -179,6 +180,121 @@
   margin-left: -0.55rem;
 }
 
+.replay {
+  border: 1px solid #b9a6f238;
+  background:
+    radial-gradient(110% 80% at 100% 0%, #b9a6f224, #b9a6f200 60%),
+    var(--raised);
+}
+
+.replayKicker {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #c9b9f7;
+  font: 600 0.78rem var(--font-title);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.replayKicker svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.board {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border-radius: 0.8rem;
+  background-color: var(--abyss);
+  background-image: radial-gradient(circle, #ffffff14 1px, transparent 1.2px);
+  background-size: 14px 14px;
+}
+
+.board svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.board path {
+  animation: draw 420ms var(--ease) both;
+}
+
+.card {
+  animation: pop 360ms var(--ease) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.card rect {
+  fill: #1d2130;
+  stroke: #ffffff26;
+  stroke-width: 2;
+}
+
+.card text {
+  fill: var(--chalk);
+  font: 500 24px var(--font-text);
+}
+
+.boardNote {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--chalk-soft);
+  font-size: 0.85rem;
+}
+
+.again {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid #ffffff2e;
+  border-radius: 50%;
+  background: #0d0f16cc;
+  color: var(--chalk);
+  cursor: pointer;
+  animation: arrive 300ms var(--ease) both;
+}
+
+.again svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.again:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.watch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  border: 1px solid #ffffff24;
+  border-radius: 0.7rem;
+  color: var(--chalk);
+  font: 600 0.85rem var(--font-text);
+  text-decoration: none;
+  transition: border-color 160ms, transform 160ms var(--ease);
+}
+
+.watch:hover {
+  border-color: #ffffff4d;
+}
+
+.watch:active {
+  transform: scale(0.98);
+}
+
 .enter {
   flex: none;
   background: var(--chalk);
@@ -187,6 +303,19 @@
 
 .enter:hover {
   background: #fff;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes draw {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes arrive {
@@ -208,7 +337,11 @@
 @media (prefers-reduced-motion: reduce) {
   .fact,
   .lab,
-  .pulse {
+  .replay,
+  .pulse,
+  .board path,
+  .card,
+  .again {
     animation: none;
   }
 }
