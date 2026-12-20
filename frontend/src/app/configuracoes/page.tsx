@@ -5,7 +5,8 @@ import { BlockedPeople, OtherSessionsButton, PasswordForm } from "@/components/a
 import { Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
 import { DeleteAccount, DownloadData } from "@/components/privacy-settings";
-import { getBlockedPeople, getCurrentUser } from "@/lib/api-server";
+import { NotificationSettings } from "@/components/notification-settings";
+import { getBlockedPeople, getCurrentUser, getNotificationSettings } from "@/lib/api-server";
 import { loginPath } from "@/lib/params";
 import { canModerate } from "@/lib/types";
 import styles from "./configuracoes.module.css";
@@ -17,7 +18,7 @@ export default async function SettingsPage() {
   if (!user) {
     redirect(loginPath("/configuracoes"));
   }
-  const blocked = await getBlockedPeople();
+  const [blocked, settings] = await Promise.all([getBlockedPeople(), getNotificationSettings()]);
   const profile = `/u/${user.username}`;
 
   return (
@@ -41,13 +42,14 @@ export default async function SettingsPage() {
         </Link>
         <p className={styles.soft}>
           Você entra com <b>{user.email}</b>
+          {user.emailVerified ? " · confirmado" : " · ainda não confirmado"}
         </p>
         {canModerate(user) && (
           <Link href="/moderacao" className={styles.link}>
             <Icon name="shield" />
             <span>
               Painel de moderação
-              <small>Denúncias e histórico</small>
+              <small>{user.role === "admin" ? "Denúncias, histórico e equipe" : "Denúncias e histórico"}</small>
             </span>
             <Icon name="right" />
           </Link>
@@ -58,6 +60,11 @@ export default async function SettingsPage() {
         <h2 id="seguranca-titulo">Segurança</h2>
         <PasswordForm />
         <OtherSessionsButton />
+      </section>
+
+      <section id="avisos" className={styles.section} aria-labelledby="avisos-titulo">
+        <h2 id="avisos-titulo">Avisos</h2>
+        <NotificationSettings muted={settings.muted} />
       </section>
 
       <section className={styles.section} aria-labelledby="bloqueados-titulo">

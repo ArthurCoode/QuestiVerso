@@ -14,6 +14,9 @@ import type {
   FeedTab,
   Lab,
   ModerationEntry,
+  MutableNotification,
+  NotificationPage,
+  TeamMember,
   Page,
   Person,
   Profile,
@@ -107,6 +110,18 @@ export function getModerationQueue(): Promise<QueueItem[]> {
 
 export function getModerationHistory(): Promise<ModerationEntry[]> {
   return read("/api/mod/actions");
+}
+
+export function getTeam(): Promise<TeamMember[]> {
+  return read("/api/mod/team");
+}
+
+export function getNotifications(): Promise<NotificationPage> {
+  return read("/api/me/notifications");
+}
+
+export function getNotificationSettings(): Promise<{ muted: MutableNotification[] }> {
+  return read("/api/me/notifications/settings");
 }
 
 export const getQuest = cache((id: string) => readOrNull<Quest>(`/api/quests/${encodeURIComponent(id)}`));

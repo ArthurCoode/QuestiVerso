@@ -19,6 +19,7 @@ import com.questiverso.block.Blocks;
 import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
+import com.questiverso.notification.Notifications;
 import com.questiverso.quest.DepthLevel;
 import com.questiverso.quest.Quest;
 import com.questiverso.quest.QuestRepository;
@@ -46,8 +47,11 @@ class ContributionService {
 
 	private final Clock clock;
 
+	private final Notifications notifications;
+
 	ContributionService(ContributionRepository contributions, ReactionRepository reactions, QuestRepository quests,
-			UserRepository users, Blocks blocks, Clock clock) {
+			UserRepository users, Blocks blocks, Clock clock, Notifications notifications) {
+		this.notifications = notifications;
 		this.contributions = contributions;
 		this.reactions = reactions;
 		this.quests = quests;
@@ -69,7 +73,9 @@ class ContributionService {
 		Contribution contribution = new Contribution(quest, author, request.depthLevel(), request.angle(),
 				request.body(), now());
 		request.sources().forEach(source -> contribution.addSource(source.url(), source.title()));
-		return ContributionResponse.from(contributions.save(contribution), false);
+		ContributionResponse created = ContributionResponse.from(contributions.save(contribution), false);
+		notifications.newAnswer(quest.getAuthor().getId(), authorId, questId);
+		return created;
 	}
 
 	@Transactional

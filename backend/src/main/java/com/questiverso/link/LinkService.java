@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
+import com.questiverso.notification.Notifications;
 
 @Service
 class LinkService {
@@ -21,8 +22,11 @@ class LinkService {
 
 	private final LinkRepository links;
 
-	LinkService(LinkRepository links) {
+	private final Notifications notifications;
+
+	LinkService(LinkRepository links, Notifications notifications) {
 		this.links = links;
+		this.notifications = notifications;
 	}
 
 	@Transactional(readOnly = true)
@@ -49,6 +53,7 @@ class LinkService {
 		catch (DuplicateKeyException ex) {
 			throw new InvalidFieldException(HttpStatus.CONFLICT, "to", "Essas quests já estão ligadas");
 		}
+		notifications.newLink(userId, List.of(questId, request.to()));
 		return links.findOne(questId, request.to(), userId).orElseThrow();
 	}
 

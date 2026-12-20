@@ -1,0 +1,51 @@
+import type { AppNotification } from "./types";
+
+export const NOTIFICATIONS_READ_EVENT = "qv:notifications-read";
+
+export type NotificationText = { actor: string | null; text: string };
+
+const MODERATION: Record<string, string> = {
+  hide_content: "A moderação ocultou o que você publicou",
+  auto_hide: "O que você publicou recebeu várias denúncias e saiu do ar até a moderação revisar",
+  suspend_user: "Sua conta foi suspensa pela moderação",
+  warn_user: "Você recebeu um aviso da moderação. Releia os Termos de Uso",
+  remove_image: "A moderação removeu uma imagem sua",
+};
+
+function quoted(title: string | null): string {
+  return title ? ` “${title}”` : "";
+}
+
+function others(count: number): string {
+  const rest = count - 1;
+  return rest === 1 ? "e mais 1 pessoa" : `e mais ${rest} pessoas`;
+}
+
+export function describeNotification(notification: AppNotification): NotificationText {
+  const actor = notification.actor?.displayName ?? null;
+  const count = notification.count;
+  switch (notification.type) {
+    case "new_contribution":
+      return count > 1
+        ? { actor, text: `${others(count)} responderam sua quest${quoted(notification.questTitle)}` }
+        : { actor, text: `respondeu sua quest${quoted(notification.questTitle)}` };
+    case "reaction":
+      return count > 1
+        ? { actor, text: `${others(count)} disseram que sua resposta fez pensar` }
+        : { actor, text: "disse que sua resposta fez pensar" };
+    case "new_follower":
+      return { actor, text: "começou a seguir você" };
+    case "new_link":
+      return { actor, text: `ligou sua quest${quoted(notification.questTitle)} a outra por um buraco de minhoca` };
+    case "lab_starting":
+      return { actor, text: `abriu um laboratório${quoted(notification.questTitle)}` };
+    case "moderation": {
+      const base = MODERATION[notification.detail ?? ""] ?? "A moderação analisou algo seu";
+      return { actor: null, text: `${base}${notification.questTitle && notification.detail !== "suspend_user" && notification.detail !== "warn_user" ? ` em${quoted(notification.questTitle)}` : ""}.` };
+    }
+  }
+}
+
+export function badgeLabel(count: number): string {
+  return count > 9 ? "9+" : String(count);
+}
