@@ -2,6 +2,8 @@ package com.questiverso.lab;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -14,6 +16,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -43,7 +47,11 @@ class LabRooms {
 
 	static final long MAX_BYTES = 16L * 1024 * 1024;
 
+	static final Duration PRESENCE_TTL = Duration.ofSeconds(90);
+
 	private static final Logger log = LoggerFactory.getLogger(LabRooms.class);
+
+	private static final UUID EVERY_LAB = new UUID(0, 0);
 
 	private final Map<UUID, Room> rooms = new ConcurrentHashMap<>();
 
@@ -55,10 +63,14 @@ class LabRooms {
 
 	private final JsonMapper json;
 
-	LabRooms(LabRepository labs, Blocks blocks, JsonMapper json) {
+	private final LabBus bus;
+
+	LabRooms(LabRepository labs, Blocks blocks, JsonMapper json, LabBus bus) {
 		this.labs = labs;
 		this.blocks = blocks;
 		this.json = json;
+		this.bus = bus;
+		bus.listen(this::remote);
 	}
 
 	int openRooms() {
@@ -79,7 +91,7 @@ class LabRooms {
 			refuse(session, Map.of("type", "ended"));
 			return;
 		}
-		if (userId != null
+		if (!labs.visibleTo(labId, userId) || userId != null
 				&& (labs.isRemoved(labId, userId) || blocks.between(labs.findHost(labId).orElse(null), userId))) {
 			refuse(session, Map.of("type", "removed"));
 			return;
@@ -139,10 +151,10 @@ class LabRooms {
 				ByteBuffer out = ByteBuffer.allocate(1 + 16 + 2 * Float.BYTES);
 				out.put(CURSOR).putLong(member.person.id().getMostSignificantBits())
 					.putLong(member.person.id().getLeastSignificantBits()).put(message);
-				broadcast(room, new BinaryMessage(out.flip()), member);
+				relay(room, out.flip().array(), member);
 			}
 			else if (kind == CURSOR_GONE) {
-				broadcast(room, cursorGone(member.person.id()), member);
+				relay(room, cursorGoneFrame(member.person.id()), member);
 			}
 		}
 	}
@@ -159,11 +171,12 @@ class LabRooms {
 			}
 			if (member.editor && !room.editorIds().contains(member.person.id())) {
 				labs.left(room.labId, member.person.id());
-				broadcast(room, cursorGone(member.person.id()), null);
+				relay(room, cursorGoneFrame(member.person.id()), null);
 			}
 			if (room.members.isEmpty()) {
 				room.closed = true;
 				rooms.remove(room.labId, room);
+				publishPresence(room);
 			}
 			else {
 				broadcastPresence(room);
@@ -172,6 +185,11 @@ class LabRooms {
 	}
 
 	void close(UUID labId) {
+		bus.publish(LabBus.CLOSE, labId, new byte[0]);
+		closeHere(labId);
+	}
+
+	private void closeHere(UUID labId) {
 		Room room = rooms.get(labId);
 		if (room == null) {
 			return;
@@ -188,6 +206,11 @@ class LabRooms {
 	}
 
 	void kick(UUID labId, UUID userId) {
+		bus.publish(LabBus.KICK, labId, bytesOf(userId));
+		kickHere(labId, userId);
+	}
+
+	private void kickHere(UUID labId, UUID userId) {
 		Room room = rooms.get(labId);
 		if (room == null) {
 			return;
@@ -205,7 +228,73 @@ class LabRooms {
 	}
 
 	void disconnect(UUID userId) {
-		List.copyOf(rooms.keySet()).forEach(labId -> kick(labId, userId));
+		bus.publish(LabBus.DISCONNECT, EVERY_LAB, bytesOf(userId));
+		disconnectHere(userId);
+	}
+
+	private void disconnectHere(UUID userId) {
+		List.copyOf(rooms.keySet()).forEach(labId -> kickHere(labId, userId));
+	}
+
+	@Scheduled(initialDelayString = "PT30S", fixedDelayString = "PT30S")
+	void heartbeat() {
+		if (!bus.distributed()) {
+			return;
+		}
+		for (Room room : List.copyOf(rooms.values())) {
+			synchronized (room) {
+				if (!room.closed) {
+					publishPresence(room);
+				}
+			}
+		}
+	}
+
+	private void remote(byte kind, UUID labId, String instance, byte[] payload) {
+		if (kind == LabBus.DISCONNECT) {
+			disconnectHere(uuidOf(payload));
+			return;
+		}
+		if (kind == LabBus.CLOSE) {
+			closeHere(labId);
+			return;
+		}
+		if (kind == LabBus.KICK) {
+			kickHere(labId, uuidOf(payload));
+			return;
+		}
+		Room room = rooms.get(labId);
+		if (room == null) {
+			return;
+		}
+		synchronized (room) {
+			if (room.closed) {
+				return;
+			}
+			if (kind == LabBus.EVENTS) {
+				ByteBuffer buffer = ByteBuffer.wrap(payload);
+				long lastSeq = buffer.getLong();
+				if (room.loaded) {
+					room.nextSeq = Math.max(room.nextSeq, lastSeq + 1);
+				}
+				byte[] frame = new byte[buffer.remaining()];
+				buffer.get(frame);
+				broadcast(room, new BinaryMessage(frame), null);
+			}
+			else if (kind == LabBus.FRAME) {
+				broadcast(room, new BinaryMessage(payload), null);
+			}
+			else if (kind == LabBus.PRESENCE) {
+				RemotePresence presence = json.readValue(payload, RemotePresence.class);
+				if (presence.people().isEmpty() && presence.viewers() == 0) {
+					room.remote.remove(instance);
+				}
+				else {
+					room.remote.put(instance, new Seen(presence, Instant.now()));
+				}
+				sendPresence(room);
+			}
+		}
 	}
 
 	boolean inject(UUID labId, UUID authorId, byte[] payload) {
@@ -220,11 +309,9 @@ class LabRooms {
 					if (room.count >= MAX_EVENTS || room.bytes + payload.length > MAX_BYTES) {
 						return false;
 					}
-					LabEvent event = labs.append(room.labId, room.nextSeq, authorId, payload);
-					room.nextSeq++;
-					room.count++;
-					room.bytes += payload.length;
+					LabEvent event = append(room, authorId, payload);
 					broadcast(room, events(List.of(event)), null);
+					publishEvent(room, event);
 					return true;
 				}
 				finally {
@@ -253,11 +340,37 @@ class LabRooms {
 					"O quadro chegou ao limite de mudanças. Encerre e continue num laboratório novo")));
 			return;
 		}
-		LabEvent event = labs.append(room.labId, room.nextSeq, member.person.id(), payload);
-		room.nextSeq++;
+		LabEvent event = append(room, member.person.id(), payload);
+		broadcast(room, events(List.of(event)), member);
+		publishEvent(room, event);
+	}
+
+	private LabEvent append(Room room, UUID authorId, byte[] payload) {
+		LabEvent event;
+		try {
+			event = labs.append(room.labId, room.nextSeq, authorId, payload);
+		}
+		catch (DuplicateKeyException ex) {
+			room.loaded = false;
+			room.load();
+			event = labs.append(room.labId, room.nextSeq, authorId, payload);
+		}
+		room.nextSeq = event.seq() + 1;
 		room.count++;
 		room.bytes += payload.length;
-		broadcast(room, events(List.of(event)), member);
+		return event;
+	}
+
+	private void publishEvent(Room room, LabEvent event) {
+		if (bus.distributed()) {
+			byte[] frame = toBytes(events(List.of(event)));
+			bus.publish(LabBus.EVENTS, room.labId, ByteBuffer.allocate(Long.BYTES + frame.length).putLong(event.seq()).put(frame).array());
+		}
+	}
+
+	private void relay(Room room, byte[] frame, Member except) {
+		broadcast(room, new BinaryMessage(frame), except);
+		bus.publish(LabBus.FRAME, room.labId, frame);
 	}
 
 	private void sendHistory(Room room, Member member) {
@@ -276,6 +389,11 @@ class LabRooms {
 	}
 
 	private void broadcastPresence(Room room) {
+		publishPresence(room);
+		sendPresence(room);
+	}
+
+	private RemotePresence localPresence(Room room) {
 		Map<UUID, AuthorResponse> people = new LinkedHashMap<>();
 		long viewers = 0;
 		for (Member member : room.members.values()) {
@@ -285,6 +403,26 @@ class LabRooms {
 			else {
 				viewers++;
 			}
+		}
+		return new RemotePresence(List.copyOf(people.values()), viewers);
+	}
+
+	private void publishPresence(Room room) {
+		if (bus.distributed()) {
+			bus.publish(LabBus.PRESENCE, room.labId, json.writeValueAsBytes(localPresence(room)));
+		}
+	}
+
+	private void sendPresence(Room room) {
+		RemotePresence local = localPresence(room);
+		Map<UUID, AuthorResponse> people = new LinkedHashMap<>();
+		local.people().forEach(person -> people.putIfAbsent(person.id(), person));
+		long viewers = local.viewers();
+		Instant fresh = Instant.now().minus(PRESENCE_TTL);
+		room.remote.values().removeIf(seen -> seen.at().isBefore(fresh));
+		for (Seen seen : room.remote.values()) {
+			seen.presence().people().forEach(person -> people.putIfAbsent(person.id(), person));
+			viewers += seen.presence().viewers();
 		}
 		Map<String, Object> presence = new LinkedHashMap<>();
 		presence.put("type", "presence");
@@ -336,12 +474,34 @@ class LabRooms {
 		return new BinaryMessage(ByteBuffer.allocate(1 + records.length).put(UPDATE).put(records).flip());
 	}
 
-	private static BinaryMessage cursorGone(UUID userId) {
-		return new BinaryMessage(ByteBuffer.allocate(1 + 16)
+	private static byte[] cursorGoneFrame(UUID userId) {
+		return ByteBuffer.allocate(1 + 16)
 			.put(CURSOR_GONE)
 			.putLong(userId.getMostSignificantBits())
 			.putLong(userId.getLeastSignificantBits())
-			.flip());
+			.array();
+	}
+
+	private static byte[] toBytes(BinaryMessage message) {
+		ByteBuffer payload = message.getPayload().duplicate();
+		byte[] bytes = new byte[payload.remaining()];
+		payload.get(bytes);
+		return bytes;
+	}
+
+	private static byte[] bytesOf(UUID id) {
+		return ByteBuffer.allocate(16).putLong(id.getMostSignificantBits()).putLong(id.getLeastSignificantBits()).array();
+	}
+
+	private static UUID uuidOf(byte[] bytes) {
+		ByteBuffer buffer = ByteBuffer.wrap(bytes);
+		return new UUID(buffer.getLong(), buffer.getLong());
+	}
+
+	record RemotePresence(List<AuthorResponse> people, long viewers) {
+	}
+
+	private record Seen(RemotePresence presence, Instant at) {
 	}
 
 	private TextMessage text(Map<String, ?> message) {
@@ -353,6 +513,8 @@ class LabRooms {
 		private final UUID labId;
 
 		private final Map<String, Member> members = new LinkedHashMap<>();
+
+		private final Map<String, Seen> remote = new LinkedHashMap<>();
 
 		private boolean loaded;
 

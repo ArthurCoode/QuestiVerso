@@ -15,6 +15,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.TooManyRequestsException;
+import com.questiverso.storage.BlobStore;
+import com.questiverso.storage.StorageJobs;
 
 @Service
 public class MediaService {
@@ -31,7 +33,10 @@ public class MediaService {
 
 	private final Clock clock;
 
-	MediaService(MediaRepository media, ImageProcessor processor, Clock clock) {
+	private final BlobStore store;
+
+	MediaService(MediaRepository media, ImageProcessor processor, Clock clock, BlobStore store) {
+		this.store = store;
 		this.media = media;
 		this.processor = processor;
 		this.clock = clock;
@@ -49,12 +54,19 @@ public class MediaService {
 			throw new TooManyRequestsException("Você chegou ao limite de imagens de hoje", DAY);
 		}
 		ImageProcessor.Processed image = processor.process(read(file), purpose);
-		UUID id = media.insert(ownerId, purpose, image);
+		UUID id = media.newId();
+		String key = null;
+		if (store.remote()) {
+			key = StorageJobs.imageKey(id);
+			store.put(key, image.bytes(), "image/jpeg");
+		}
+		media.insert(id, ownerId, purpose, image, key);
 		return new MediaResponse(id, MediaUrls.of(id), image.width(), image.height());
 	}
 
 	Optional<MediaRepository.Stored> read(UUID id, UUID viewerId) {
-		return media.findReadable(id, viewerId);
+		return media.findReadable(id, viewerId).flatMap(stored -> stored.bytes() != null ? Optional.of(stored)
+				: store.read(stored.storageKey()).map(stored::withBytes));
 	}
 
 	public void requireUsable(UUID id, UUID ownerId, MediaPurpose purpose, String field) {

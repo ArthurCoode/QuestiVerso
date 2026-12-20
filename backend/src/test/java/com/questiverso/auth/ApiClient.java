@@ -89,6 +89,10 @@ public class ApiClient {
 			.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())));
 	}
 
+	public HttpResponse<String> putBytes(String path, String contentType, byte[] body) {
+		return sendWithCsrf(request(path).header("Content-Type", contentType).PUT(HttpRequest.BodyPublishers.ofByteArray(body)));
+	}
+
 	public HttpResponse<String> put(String path) {
 		return sendWithCsrf(request(path).PUT(HttpRequest.BodyPublishers.noBody()));
 	}

@@ -25,7 +25,10 @@ class ContentGauges {
 			"answers", "SELECT count(*) FROM contributions WHERE deleted_at IS NULL AND hidden_at IS NULL",
 			"open_reports", "SELECT count(DISTINCT (target_type, target_id)) FROM reports WHERE status IN ('open', 'reviewing')",
 			"live_labs", "SELECT count(*) FROM labs WHERE status = 'live' AND hidden_at IS NULL",
-			"images_bytes", "SELECT coalesce(sum(octet_length(bytes)), 0) FROM media");
+			"images_bytes", "SELECT coalesce(sum(size_bytes), 0) FROM media",
+			"videos_bytes", "SELECT coalesce(sum(coalesce(size_bytes, declared_bytes)), 0) FROM videos",
+			"videos_processing", "SELECT count(*) FROM videos WHERE status IN ('uploading', 'processing')",
+			"videos_failed_last_day", "SELECT count(*) FROM videos WHERE status = 'failed' AND created_at > now() - interval '1 day'");
 
 	private final JdbcClient jdbc;
 
