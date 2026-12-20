@@ -1,0 +1,109 @@
+.page {
+  width: min(100%, 40rem);
+  margin-inline: auto;
+  padding: calc(1.2rem + env(safe-area-inset-top)) 0 5rem;
+}
+
+.head {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0 1.1rem 1rem;
+}
+
+.head h1 {
+  font: 700 1.7rem var(--font-title);
+  letter-spacing: -0.02em;
+}
+
+.head p {
+  color: var(--chalk-soft);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 0.85rem 0.6rem;
+  padding: 0.25rem;
+  border-radius: var(--pill);
+  background: var(--raised);
+}
+
+.tabs a {
+  flex: 1;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--pill);
+  color: var(--chalk-soft);
+  font: 600 0.85rem var(--font-text);
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 180ms, color 180ms;
+}
+
+.tabs a[aria-current="page"] {
+  background: var(--chip);
+  color: var(--chalk);
+}
+
+.section {
+  margin: 1.4rem 1.1rem 0.6rem;
+  color: var(--chalk-soft);
+  font: 600 0.8rem var(--font-title);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.list,
+.days {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.days {
+  gap: 0.5rem;
+  padding: 0 0.85rem;
+}
+
+.dayLink {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--raised);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 180ms, transform 180ms var(--ease);
+}
+
+.dayLink:hover {
+  border-color: var(--chip-hover);
+}
+
+.dayLink:active {
+  transform: scale(0.995);
+}
+
+.dayLink span {
+  font: 600 1.05rem / 1.3 var(--font-title);
+  overflow-wrap: anywhere;
+}
+
+.dayLink small {
+  color: var(--chalk-soft);
+  font-size: 0.78rem;
+}
+
+.dayLink small:first-child {
+  color: var(--amber);
+  text-transform: capitalize;
+}
+
+.empty {
+  margin: 1rem 1.1rem;
+  color: var(--chalk-soft);
+}

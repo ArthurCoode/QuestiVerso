@@ -6,10 +6,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { formatDate, plural } from "@/lib/format";
 import { ApiError } from "@/lib/api-error";
-import type { ModerationAction, ModerationEntry, QueueItem, ReportReason, ReportTarget, TeamMember } from "@/lib/types";
+import type { ModerationAction, ModerationEntry, QueueItem, ReportReason, ReportTarget, PlannedDay, TeamMember } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
 import { MODERATION_ACTIONS, REPORT_REASONS, REPORT_TARGETS } from "@/lib/vocabulary";
 import { Avatar } from "./avatar";
+import { DailyPlan } from "./daily-plan";
 import button from "./button.module.css";
 import confirm from "./confirm-dialog.module.css";
 import { Field, FormMessage } from "./field";
@@ -27,6 +28,7 @@ const ACTION_TITLES: Record<ModerationAction, string> = {
   end_lab: "Encerrar o laboratório",
   dismiss_report: "Descartar as denúncias",
   remove_image: "Remover só a imagem",
+  remove_video: "Remover só o vídeo",
 };
 
 const SUSPENSIONS = [
@@ -36,11 +38,11 @@ const SUSPENSIONS = [
   { days: null, label: "Para sempre" },
 ];
 
-type Props = { queue: QueueItem[]; history: ModerationEntry[]; team: TeamMember[] | null };
+type Props = { queue: QueueItem[]; history: ModerationEntry[]; team: TeamMember[] | null; plan: PlannedDay[] };
 
-export function ModerationPanel({ queue, history, team }: Props) {
+export function ModerationPanel({ queue, history, team, plan }: Props) {
   const router = useRouter();
-  const [tab, setTab] = useState<"queue" | "history" | "team">("queue");
+  const [tab, setTab] = useState<"queue" | "history" | "team" | "daily">("queue");
   const [pending, setPending] = useState<Pending | null>(null);
   const [done, setDone] = useState("");
 
@@ -55,6 +57,9 @@ export function ModerationPanel({ queue, history, team }: Props) {
           </button>
           <button type="button" aria-pressed={tab === "history"} onClick={() => setTab("history")}>
             Histórico
+          </button>
+          <button type="button" aria-pressed={tab === "daily"} onClick={() => setTab("daily")}>
+            Pergunta do dia
           </button>
           {team && (
             <button type="button" aria-pressed={tab === "team"} onClick={() => setTab("team")}>
@@ -79,6 +84,14 @@ export function ModerationPanel({ queue, history, team }: Props) {
             ))}
           </ul>
         )
+      ) : tab === "daily" ? (
+        <DailyPlan
+          days={plan}
+          onDone={(text) => {
+            setDone(text);
+            router.refresh();
+          }}
+        />
       ) : tab === "team" && team ? (
         <Team
           members={team}
@@ -128,6 +141,7 @@ function QueueCard({ item, onAct }: { item: QueueItem; onAct: (pending: Pending)
         // eslint-disable-next-line @next/next/no-img-element
         <img className={styles.image} src={preview.image} alt={preview.imageAlt ?? "Imagem denunciada"} loading="lazy" />
       )}
+      {preview.video && <video className={styles.image} src={preview.video} controls muted playsInline preload="metadata" aria-label="Vídeo denunciado" />}
       <Link href={`/u/${author.username}`} className={styles.author}>
         <Avatar name={author.displayName} src={author.avatar} />
         <span>
@@ -166,6 +180,11 @@ function QueueCard({ item, onAct }: { item: QueueItem; onAct: (pending: Pending)
         {preview.image && (
           <button type="button" className={`${button.button} ${button.quiet} ${button.small}`} onClick={() => act("remove_image")}>
             Remover imagem
+          </button>
+        )}
+        {preview.video && (
+          <button type="button" className={`${button.button} ${button.quiet} ${button.small}`} onClick={() => act("remove_video")}>
+            Remover vídeo
           </button>
         )}
         {item.targetType === "lab" && preview.text === "Ao vivo agora" && (

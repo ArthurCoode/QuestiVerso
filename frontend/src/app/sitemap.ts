@@ -10,6 +10,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absolute("/"), changeFrequency: "hourly", priority: 1 },
     { url: absolute("/explorar"), changeFrequency: "hourly", priority: 0.9 },
     { url: absolute("/salas"), changeFrequency: "hourly", priority: 0.5 },
+    { url: absolute("/rituais"), changeFrequency: "daily", priority: 0.6 },
     { url: absolute("/termos"), changeFrequency: "yearly", priority: 0.2 },
     { url: absolute("/privacidade"), changeFrequency: "yearly", priority: 0.2 },
     ...(areas ?? []).map((area) => ({ url: absolute(`/explorar?area=${area.slug}`), changeFrequency: "daily" as const, priority: 0.8 })),

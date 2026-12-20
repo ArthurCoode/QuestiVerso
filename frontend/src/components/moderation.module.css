@@ -258,3 +258,83 @@
   font-size: 0.85rem;
   font-weight: 600;
 }
+
+.plan {
+  display: grid;
+  gap: 1rem;
+}
+
+.plan ol {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planHint {
+  margin: 0;
+  color: var(--chalk-soft);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.planDay {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.planDay h2 {
+  margin: 0;
+  color: var(--amber);
+  font: 600 0.85rem var(--font-title);
+  text-transform: capitalize;
+}
+
+.planQuest {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+}
+
+.planQuest a {
+  color: var(--chalk);
+  font-weight: 600;
+}
+
+.planQuest small {
+  color: var(--chalk-soft);
+  font-size: 0.78rem;
+}
+
+.planForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.planForm input {
+  flex: 1 1 12rem;
+  min-height: 2.4rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.6rem;
+  background: var(--field);
+  color: var(--chalk);
+  font: inherit;
+}
+
+.planForm input:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.planError {
+  min-height: 1em;
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}

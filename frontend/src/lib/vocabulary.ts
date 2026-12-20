@@ -28,7 +28,9 @@ export const MODERATION_ACTIONS: Record<string, string> = {
   kick_from_lab: "Removeu do laboratório",
   revert_lab: "Voltou o quadro",
   remove_image: "Removeu a imagem",
+  remove_video: "Removeu o vídeo",
   change_role: "Mudou o papel na equipe",
+  pick_daily: "Escolheu a Pergunta do dia",
 };
 
 export const LAB_TYPES: Record<LabType, { name: string; hint: string }> = {
