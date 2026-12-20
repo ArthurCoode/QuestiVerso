@@ -175,6 +175,13 @@ class ModerationService {
 				moderation.closeReports(target, id, "resolved", moderatorId);
 				notifications.moderation(owner, target.value(), id, "remove_image");
 			}
+			case REMOVE_VIDEO -> {
+				if (target != ReportTarget.QUEST || !moderation.removeVideo(id)) {
+					throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "action", "Não há vídeo para remover");
+				}
+				moderation.closeReports(target, id, "resolved", moderatorId);
+				notifications.moderation(owner, target.value(), id, "remove_video");
+			}
 		}
 		log.record(moderatorId, request.action().value(), target.value(), id, note);
 	}

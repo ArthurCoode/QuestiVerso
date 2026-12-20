@@ -30,7 +30,7 @@ class DataExport {
 	Map<String, Object> of(UUID userId) {
 		Map<String, Object> account = rows("""
 				SELECT id, username, email, display_name, bio, birth_date, role, created_at, updated_at,
-				       suspended_until, terms_version, terms_accepted_at,
+				       suspended_until, terms_version, terms_accepted_at, private_profile,
 				       CASE WHEN avatar_id IS NULL THEN NULL ELSE '/api/media/' || avatar_id END AS avatar
 				FROM users WHERE id = :user
 				""", userId).getFirst();
@@ -64,6 +64,22 @@ class DataExport {
 		data.put("followers", rows("""
 				SELECT u.username, f.created_at FROM follows f JOIN users u ON u.id = f.follower_id
 				WHERE f.followed_id = :user ORDER BY f.created_at
+				""", userId));
+		data.put("followRequestsSent", rows("""
+				SELECT u.username, r.created_at FROM follow_requests r JOIN users u ON u.id = r.target_id
+				WHERE r.requester_id = :user ORDER BY r.created_at
+				""", userId));
+		data.put("followRequestsReceived", rows("""
+				SELECT u.username, r.created_at FROM follow_requests r JOIN users u ON u.id = r.requester_id
+				WHERE r.target_id = :user ORDER BY r.created_at
+				""", userId));
+		data.put("videos", rows("""
+				SELECT id, status, duration_ms, width, height, size_bytes, captions IS NOT NULL AS captioned, created_at,
+				       CASE WHEN status = 'ready' THEN '/api/videos/' || id || '/stream' END AS video
+				FROM videos WHERE owner_id = :user ORDER BY created_at
+				""", userId));
+		data.put("guardianConsent", rows("""
+				SELECT guardian_name, guardian_email, consented_at, revoked_at, created_at FROM guardian_consents WHERE user_id = :user
 				""", userId));
 		data.put("blocked", rows("""
 				SELECT u.username, b.created_at FROM user_blocks b JOIN users u ON u.id = b.blocked_id

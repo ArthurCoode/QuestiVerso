@@ -36,7 +36,7 @@ public class AccountEraser {
 			.list();
 
 		update("UPDATE quests SET deleted_at = :at WHERE author_id = :user AND deleted_at IS NULL", userId, at);
-		update("UPDATE quests SET image_id = NULL, image_alt = NULL WHERE author_id = :user", userId, null);
+		update("UPDATE quests SET image_id = NULL, image_alt = NULL, video_id = NULL WHERE author_id = :user", userId, null);
 		update("UPDATE contributions SET deleted_at = :at WHERE author_id = :user AND deleted_at IS NULL", userId, at);
 		update("""
 				UPDATE contributions c SET think_count = c.think_count - 1
@@ -44,8 +44,10 @@ public class AccountEraser {
 				""", userId, null);
 		update("DELETE FROM reactions WHERE user_id = :user", userId, null);
 		update("DELETE FROM follows WHERE follower_id = :user OR followed_id = :user", userId, null);
+		update("DELETE FROM follow_requests WHERE requester_id = :user OR target_id = :user", userId, null);
 		update("DELETE FROM user_blocks WHERE blocker_id = :user OR blocked_id = :user", userId, null);
 		update("DELETE FROM lab_participants WHERE user_id = :user", userId, null);
+		update("DELETE FROM lab_reminders WHERE user_id = :user", userId, null);
 		update("UPDATE lab_events SET author_id = NULL WHERE author_id = :user", userId, null);
 		update("DELETE FROM notifications WHERE user_id = :user", userId, null);
 		update("DELETE FROM notifications WHERE actor_id = :user", userId, null);
@@ -53,6 +55,7 @@ public class AccountEraser {
 		update("DELETE FROM email_tokens WHERE user_id = :user", userId, null);
 		update("UPDATE users SET avatar_id = NULL WHERE id = :user", userId, null);
 		update("DELETE FROM media WHERE owner_id = :user", userId, null);
+		update("DELETE FROM videos WHERE owner_id = :user", userId, null);
 
 		jdbc.sql("""
 				UPDATE users SET

@@ -24,6 +24,7 @@ const deck: Deck = {
     title: "Como 0 pode ser nada?",
     image: "/api/media/img",
     imageAlt: "Um zero desenhado no quadro",
+    video: null,
     type: "paradox",
     areas: [{ slug: "matematica", name: "Matemática" }],
     author: ana,
@@ -69,7 +70,7 @@ describe("questGraph", () => {
 
 describe("profileGraph", () => {
   it("describes a person with followers and what they wrote", () => {
-    const profile = { ...ana, bio: "Curiosa.", counts: { quests: 2, answers: 3, followers: 4, following: 1 }, followedByMe: false, blockedByMe: false };
+    const profile = { ...ana, bio: "Curiosa.", counts: { quests: 2, answers: 3, followers: 4, following: 1 }, followedByMe: false, blockedByMe: false, privateProfile: false, requestedByMe: false, contentVisible: true, pendingRequests: null };
     expect(profileGraph(profile)).toMatchObject({
       "@type": "ProfilePage",
       mainEntity: {

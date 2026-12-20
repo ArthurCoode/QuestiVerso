@@ -9,14 +9,16 @@ import java.util.UUID;
 import com.questiverso.media.MediaUrls;
 import com.questiverso.quest.QuestRepository.LevelCount;
 import com.questiverso.user.AuthorResponse;
+import com.questiverso.video.VideoResponse;
 
-public record QuestResponse(UUID id, String title, String context, String image, String imageAlt, QuestType type,
+public record QuestResponse(UUID id, String title, String context, String image, String imageAlt, VideoResponse video,
+		QuestType type,
 		List<AreaResponse> areas,
 		AuthorResponse author, Map<String, Long> contributionCounts, Instant createdAt, Instant editedAt) {
 
 	public static QuestResponse from(Quest quest, List<? extends LevelCount> counts) {
 		return new QuestResponse(quest.getId(), quest.getTitle(), quest.getContext(),
-				MediaUrls.of(quest.getImageId()), quest.getImageAlt(), quest.getType(),
+				MediaUrls.of(quest.getImageId()), quest.getImageAlt(), VideoResponse.of(quest.getVideo()), quest.getType(),
 				AreaResponse.from(quest.getAreas()), AuthorResponse.from(quest.getAuthor()), countsOf(counts),
 				quest.getCreatedAt(), quest.getEditedAt());
 	}

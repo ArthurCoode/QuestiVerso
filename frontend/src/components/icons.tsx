@@ -100,6 +100,24 @@ const PATHS = {
   shield: <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z" />,
   rewind: <path d="M11 7l-6 5 6 5zM19 7l-6 5 6 5z" />,
   exit: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />
+    </>
+  ),
+  video: (
+    <>
+      <rect x="3" y="6" width="13" height="12" rx="2.5" />
+      <path d="M16 10.5l5-3v9l-5-3" />
+    </>
+  ),
+  captions: (
+    <>
+      <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+      <path d="M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17 10.2a2.3 2.3 0 1 0 0 3.6" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

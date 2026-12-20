@@ -123,28 +123,29 @@ class ModerationRepository {
 				AuthorResponse person = person(row, 1);
 				return new ModerationQueueItem.Preview("@" + person.username(), row.getString(4), person,
 						"/u/" + person.username(), false, nullableInstant(row, 5),
-						MediaUrls.of(row.getObject(6, UUID.class)), "Foto de perfil de @" + person.username());
+						MediaUrls.of(row.getObject(6, UUID.class)), "Foto de perfil de @" + person.username(), null);
 			}).optional();
 			case QUEST -> jdbc.sql("""
 					SELECT u.id, u.username, u.display_name, q.title, q.context, q.hidden_at IS NOT NULL, q.id, q.image_id,
-					       q.image_alt
+					       q.image_alt, q.video_id
 					FROM quests q JOIN users u ON u.id = q.author_id WHERE q.id = :id AND q.deleted_at IS NULL
 					""").param("id", id).query((row, number) -> new ModerationQueueItem.Preview(row.getString(4),
 					excerpt(row.getString(5)), person(row, 1), "/quest/" + row.getObject(7, UUID.class),
-					row.getBoolean(6), null, MediaUrls.of(row.getObject(8, UUID.class)), row.getString(9))).optional();
+					row.getBoolean(6), null, MediaUrls.of(row.getObject(8, UUID.class)), row.getString(9),
+					row.getObject(10, UUID.class) == null ? null : "/api/videos/" + row.getObject(10, UUID.class) + "/stream")).optional();
 			case CONTRIBUTION -> jdbc.sql("""
 					SELECT u.id, u.username, u.display_name, q.title, c.body, c.hidden_at IS NOT NULL, q.id
 					FROM contributions c JOIN quests q ON q.id = c.quest_id JOIN users u ON u.id = c.author_id
 					WHERE c.id = :id AND c.deleted_at IS NULL
 					""").param("id", id).query((row, number) -> new ModerationQueueItem.Preview(row.getString(4),
 					excerpt(row.getString(5)), person(row, 1), "/quest/" + row.getObject(7, UUID.class),
-					row.getBoolean(6), null, null, null)).optional();
+					row.getBoolean(6), null, null, null, null)).optional();
 			case LAB -> jdbc.sql("""
 					SELECT u.id, u.username, u.display_name, coalesce(l.title, q.title), l.status, l.hidden_at IS NOT NULL, l.id
 					FROM labs l JOIN quests q ON q.id = l.quest_id JOIN users u ON u.id = l.host_id WHERE l.id = :id
 					""").param("id", id).query((row, number) -> new ModerationQueueItem.Preview(row.getString(4),
 					row.getString(5).equals("live") ? "Ao vivo agora" : "Encerrado", person(row, 1),
-					"/lab/" + row.getObject(7, UUID.class), row.getBoolean(6), null, null, null)).optional();
+					"/lab/" + row.getObject(7, UUID.class), row.getBoolean(6), null, null, null, null)).optional();
 		};
 	}
 
@@ -166,6 +167,16 @@ class ModerationRepository {
 		}
 		jdbc.sql("UPDATE %s SET %s = NULL%s WHERE id = :id".formatted(table, column, alt)).param("id", id).update();
 		jdbc.sql("DELETE FROM media WHERE id = :image").param("image", image).update();
+		return true;
+	}
+
+	boolean removeVideo(UUID questId) {
+		UUID video = jdbc.sql("SELECT video_id FROM quests WHERE id = :id").param("id", questId).query(UUID.class).optional().orElse(null);
+		if (video == null) {
+			return false;
+		}
+		jdbc.sql("UPDATE quests SET video_id = NULL WHERE id = :id").param("id", questId).update();
+		jdbc.sql("DELETE FROM videos WHERE id = :video").param("video", video).update();
 		return true;
 	}
 

@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.hibernate.annotations.UuidGenerator;
 
 import com.questiverso.user.User;
+import com.questiverso.video.Video;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -57,6 +58,10 @@ public class Quest {
 	@Column(length = 300)
 	private String imageAlt;
 
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "video_id")
+	private Video video;
+
 	private Instant editedAt;
 
 	private Instant hiddenAt;
@@ -67,7 +72,8 @@ public class Quest {
 	}
 
 	public Quest(User author, String title, String context, QuestType type, Set<Area> areas, UUID imageId,
-			String imageAlt, Instant createdAt) {
+			String imageAlt, Video video, Instant createdAt) {
+		this.video = video;
 		this.author = author;
 		this.title = title;
 		this.context = context;
@@ -83,17 +89,19 @@ public class Quest {
 	}
 
 	boolean edit(String title, String context, QuestType type, Set<Area> areas, UUID imageId, String imageAlt,
-			Instant now) {
+			Video video, Instant now) {
 		String alt = imageId == null ? null : imageAlt;
 		boolean changed = !Objects.equals(this.title, title) || !Objects.equals(this.context, context)
 				|| this.type != type || !slugsOf(this.areas).equals(slugsOf(areas))
-				|| !Objects.equals(this.imageId, imageId) || !Objects.equals(this.imageAlt, alt);
+				|| !Objects.equals(this.imageId, imageId) || !Objects.equals(this.imageAlt, alt)
+				|| !Objects.equals(getVideoId(), video == null ? null : video.getId());
 		if (changed) {
 			this.title = title;
 			this.context = context;
 			this.type = type;
 			this.imageId = imageId;
 			this.imageAlt = alt;
+			this.video = video;
 			this.areas.clear();
 			this.areas.addAll(areas);
 			this.editedAt = now;
@@ -143,6 +151,14 @@ public class Quest {
 
 	public UUID getImageId() {
 		return imageId;
+	}
+
+	public Video getVideo() {
+		return video;
+	}
+
+	public UUID getVideoId() {
+		return video == null ? null : video.getId();
 	}
 
 	public String getImageAlt() {

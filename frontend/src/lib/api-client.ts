@@ -17,6 +17,17 @@ export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
   return readJson<T>(await sendWithCsrf("POST", path, form));
 }
 
+export async function csrfHeaders(): Promise<Record<string, string>> {
+  csrf ??= apiGet<Csrf>("/api/auth/csrf");
+  try {
+    const token = await csrf;
+    return { [token.headerName]: token.token };
+  } catch (error) {
+    forgetCsrf();
+    throw error;
+  }
+}
+
 export function forgetCsrf(): void {
   csrf = null;
 }

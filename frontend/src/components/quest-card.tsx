@@ -16,6 +16,7 @@ import { Icon } from "./icons";
 import styles from "./quest-card.module.css";
 import { RichText } from "./rich-text";
 import { ThinkButton } from "./think-button";
+import { QuestVideo } from "./quest-video";
 
 export type CardQuest = QuestSummary & Partial<Pick<Quest, "context" | "contributionCounts">>;
 
@@ -34,7 +35,7 @@ type Props = {
   eager?: boolean;
 };
 
-const INTERACTIVE = "a, button, input, textarea, dialog, [role='dialog']";
+const INTERACTIVE = "a, button, input, textarea, video, dialog, [role='dialog']";
 
 export function QuestTags({ quest }: { quest: QuestSummary }) {
   return (
@@ -148,6 +149,7 @@ export function QuestCard({ quest, top, reason, userId, onAnswers, onWormholes, 
       </header>
 
       {quest.image ? <QuestMedia quest={quest} title={title} tags={false} eager={eager} sizes="(min-width: 56rem) 34rem, 90vw" /> : title}
+      {quest.video && <QuestVideo video={quest.video} title={quest.title} />}
       {quest.context && <p className={styles.context}>{quest.context}</p>}
 
       {best && (

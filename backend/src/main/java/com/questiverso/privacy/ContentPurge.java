@@ -37,12 +37,19 @@ public class ContentPurge {
 			.param("days", days)
 			.query(UUID.class)
 			.list();
+		List<UUID> purgedVideos = jdbc.sql("SELECT video_id FROM quests WHERE video_id IS NOT NULL AND " + oldQuests)
+			.param("days", days)
+			.query(UUID.class)
+			.list();
 		int quests = jdbc.sql("""
-				UPDATE quests SET title = :title, context = NULL, image_id = NULL, image_alt = NULL, purged_at = now()
+				UPDATE quests SET title = :title, context = NULL, image_id = NULL, image_alt = NULL, video_id = NULL, purged_at = now()
 				WHERE %s
 				""".formatted(oldQuests)).param("days", days).param("title", PURGED_QUEST_TITLE).update();
 		if (!images.isEmpty()) {
 			jdbc.sql("DELETE FROM media WHERE id IN (:images)").param("images", images).update();
+		}
+		if (!purgedVideos.isEmpty()) {
+			jdbc.sql("DELETE FROM videos WHERE id IN (:videos)").param("videos", purgedVideos).update();
 		}
 		jdbc.sql("""
 				DELETE FROM sources WHERE contribution_id IN (

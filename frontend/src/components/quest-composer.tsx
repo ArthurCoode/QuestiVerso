@@ -9,14 +9,16 @@ import { forgetDeck } from "@/lib/deck-store";
 import { uploadImage } from "@/lib/image-upload";
 import { forgetLinks } from "@/lib/links-store";
 import { jump, type Step } from "@/lib/trail";
-import { QUEST_TYPES, type Area, type Author, type Quest, type QuestType } from "@/lib/types";
+import { QUEST_TYPES, type Area, type Author, type Quest, type QuestType, type Video } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
+import { sendCaptions, uploadVideo, type VideoProgress } from "@/lib/video-upload";
 import { TYPES } from "@/lib/vocabulary";
 import sheet from "./answers-sheet.module.css";
 import { Avatar } from "./avatar";
 import button from "./button.module.css";
 import { Icon } from "./icons";
 import styles from "./quest-composer.module.css";
+import { QuestVideo } from "./quest-video";
 
 const MAX_AREAS = 3;
 const MAX_TITLE = 200;
@@ -67,6 +69,9 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
   const [imageAlt, setImageAlt] = useState(editing?.imageAlt ?? "");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string>();
+  const [video, setVideo] = useState<Video | null>(editing?.video ?? null);
+  const [videoProgress, setVideoProgress] = useState<VideoProgress | null>(null);
+  const [captionStatus, setCaptionStatus] = useState("");
   const [picking, setPicking] = useState<"type" | "areas" | null>(null);
   const missing = missingOf(title, type, chosen);
 
@@ -79,7 +84,15 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
   }, [context, withContext]);
 
   const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async () => {
-    const content = { title, context: withContext ? context : "", type, areas: chosen, imageId: picture?.id ?? null, imageAlt: picture ? imageAlt : null };
+    const content = {
+      title,
+      context: withContext ? context : "",
+      type,
+      areas: chosen,
+      imageId: picture?.id ?? null,
+      imageAlt: picture ? imageAlt : null,
+      videoId: video?.id ?? null,
+    };
     const quest = editing
       ? await apiSend<Quest>("PUT", `/api/quests/${editing.id}`, content)
       : await apiSend<Quest>("POST", "/api/quests", content);
@@ -107,10 +120,46 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
     try {
       const uploaded = await uploadImage(file, "quest");
       setPicture({ id: uploaded.id, url: uploaded.url });
+      setVideo(null);
     } catch (error) {
       setUploadError(error instanceof ApiError ? error.message : "Não foi possível enviar a imagem.");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function attachVideo(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+    setUploadError(undefined);
+    setCaptionStatus("");
+    try {
+      const ready = await uploadVideo(file, setVideoProgress);
+      setVideo(ready);
+      setPicture(null);
+      setImageAlt("");
+    } catch (error) {
+      setUploadError(error instanceof ApiError ? error.message : "Não foi possível enviar o vídeo.");
+    } finally {
+      setVideoProgress(null);
+    }
+  }
+
+  async function attachCaptions(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !video) {
+      return;
+    }
+    setCaptionStatus("Enviando legenda...");
+    try {
+      setVideo(await sendCaptions(video.id, file));
+      setCaptionStatus("Legenda adicionada.");
+    } catch (error) {
+      setCaptionStatus(error instanceof ApiError ? error.message : "Não foi possível enviar a legenda.");
     }
   }
 
@@ -136,7 +185,8 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
 
   const typeName = type ? TYPES[type].name : null;
   const chosenAreas = areas.filter((area) => chosen.includes(area.slug));
-  const problem = uploadError ?? fields.title ?? fields.context ?? fields.type ?? fields.areas ?? fields.imageId ?? fields.imageAlt ?? message;
+  const problem = uploadError ?? fields.title ?? fields.context ?? fields.type ?? fields.areas ?? fields.imageId ?? fields.imageAlt ?? fields.videoId ?? message;
+  const sendingVideo = videoProgress !== null;
   const left = MAX_TITLE - title.length;
 
   return (
@@ -145,7 +195,7 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
         <button type="button" className={styles.cancel} onClick={cancel}>
           Cancelar
         </button>
-        <button type="submit" className={`${button.button} ${button.primary} ${button.small}`} disabled={pending || uploading || missing.length > 0}>
+        <button type="submit" className={`${button.button} ${button.primary} ${button.small}`} disabled={pending || uploading || sendingVideo || missing.length > 0}>
           {editing ? (pending ? "Salvando..." : "Salvar") : pending ? "Publicando..." : "Publicar"}
         </button>
       </header>
@@ -223,6 +273,43 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
               </div>
             )}
 
+            {(video || videoProgress) && (
+              <div className={styles.video}>
+                {videoProgress ? (
+                  <div className={styles.videoProgress} role="status">
+                    <span>
+                      {videoProgress.stage === "checking"
+                        ? "Conferindo o vídeo..."
+                        : videoProgress.stage === "sending"
+                          ? `Enviando o vídeo... ${videoProgress.percent}%`
+                          : "Convertendo para tocar leve no celular..."}
+                    </span>
+                    <progress max={100} value={videoProgress.stage === "converting" ? undefined : videoProgress.percent} aria-label="Andamento do vídeo" />
+                  </div>
+                ) : (
+                  video && (
+                    <>
+                      <QuestVideo video={video} title={title.trim() || "Prévia do vídeo"} />
+                      <div className={styles.videoTools}>
+                        <label className={styles.chip}>
+                          <input type="file" accept=".vtt,.srt,text/vtt" className="visually-hidden" onChange={attachCaptions} aria-label="Adicionar legenda" />
+                          <Icon name="captions" />
+                          {video.captions ? "Trocar legenda" : "Adicionar legenda (.vtt ou .srt)"}
+                        </label>
+                        <button type="button" className={styles.chip} onClick={() => setVideo(null)} aria-label="Tirar vídeo">
+                          <Icon name="close" />
+                          Tirar vídeo
+                        </button>
+                      </div>
+                      <p role="status" className={styles.missing}>
+                        {captionStatus}
+                      </p>
+                    </>
+                  )
+                )}
+              </div>
+            )}
+
             {picture && (
               <div className={styles.alt}>
                 <label htmlFor={`${id}-descricao`}>
@@ -282,6 +369,17 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
           <label className={styles.tool} title="Adicionar imagem">
             <input type="file" accept="image/*" className="visually-hidden" onChange={attach} disabled={uploading} aria-label="Adicionar imagem" />
             <Icon name="image" />
+          </label>
+          <label className={styles.tool} title="Adicionar vídeo" data-busy={sendingVideo ? "" : undefined}>
+            <input
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
+              className="visually-hidden"
+              onChange={attachVideo}
+              disabled={sendingVideo}
+              aria-label="Adicionar vídeo"
+            />
+            <Icon name="video" />
           </label>
           <button type="button" className={styles.tool} aria-pressed={withContext} aria-label="Adicionar contexto" onClick={toggleContext}>
             <Icon name="text" />

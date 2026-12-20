@@ -28,8 +28,11 @@ import com.questiverso.config.SearchText;
 import com.questiverso.config.NotFoundException;
 import com.questiverso.media.MediaPurpose;
 import com.questiverso.media.MediaService;
+import com.questiverso.user.Audience;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
+import com.questiverso.video.Video;
+import com.questiverso.video.VideoService;
 
 import jakarta.persistence.criteria.Predicate;
 
@@ -50,10 +53,16 @@ class QuestService {
 
 	private final MediaService media;
 
+	private final VideoService videos;
+
+	private final Audience audience;
+
 	private final Clock clock;
 
 	QuestService(QuestRepository quests, AreaRepository areas, UserRepository users, Blocks blocks, MediaService media,
-			Clock clock) {
+			VideoService videos, Audience audience, Clock clock) {
+		this.videos = videos;
+		this.audience = audience;
 		this.quests = quests;
 		this.areas = areas;
 		this.users = users;
@@ -66,9 +75,11 @@ class QuestService {
 	QuestResponse create(UUID authorId, CreateQuestRequest request) {
 		User author = users.findById(authorId)
 			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
+		requireOneMedia(request);
 		media.requireUsable(request.imageId(), authorId, MediaPurpose.QUEST, "imageId");
+		Video video = videos.requireUsable(request.videoId(), authorId, "videoId");
 		Quest quest = new Quest(author, request.title(), request.context(), request.type(),
-				findAreas("areas", request.areas()), request.imageId(), request.imageAlt(), now());
+				findAreas("areas", request.areas()), request.imageId(), request.imageAlt(), video, now());
 		return QuestResponse.from(quests.save(quest), List.of());
 	}
 
@@ -77,6 +88,9 @@ class QuestService {
 		Quest quest = quests.findVisible(id).orElseThrow(() -> missing(id, readerId));
 		if (blocks.between(readerId, quest.getAuthor().getId())) {
 			throw new NotFoundException("Quest não encontrada");
+		}
+		if (!audience.canSee(readerId, quest.getAuthor().getId())) {
+			throw new ForbiddenException(Audience.PRIVATE);
 		}
 		return QuestResponse.from(quest, quests.countContributionsByLevel(id));
 	}
@@ -92,12 +106,21 @@ class QuestService {
 	@Transactional
 	QuestResponse edit(UUID userId, UUID id, CreateQuestRequest request) {
 		Quest quest = findOwn(userId, id, "Só quem criou a quest pode editá-la");
+		requireOneMedia(request);
 		if (!Objects.equals(quest.getImageId(), request.imageId())) {
 			media.requireUsable(request.imageId(), userId, MediaPurpose.QUEST, "imageId");
 		}
+		Video video = Objects.equals(quest.getVideoId(), request.videoId()) ? quest.getVideo()
+				: videos.requireUsable(request.videoId(), userId, "videoId");
 		quest.edit(request.title(), request.context(), request.type(), findAreas("areas", request.areas()),
-				request.imageId(), request.imageAlt(), now());
+				request.imageId(), request.imageAlt(), video, now());
 		return QuestResponse.from(quest, quests.countContributionsByLevel(id));
+	}
+
+	private static void requireOneMedia(CreateQuestRequest request) {
+		if (request.imageId() != null && request.videoId() != null) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "videoId", "Escolha uma imagem ou um vídeo, não os dois");
+		}
 	}
 
 	@Transactional
@@ -130,7 +153,8 @@ class QuestService {
 					.orElseThrow(() -> new NotFoundException("Pessoa não encontrada"))
 					.getId();
 		List<Quest> found = quests.findBy(
-				visible(area, type, cursor, termOf(search), authorId, blocks.hiddenFor(readerId)),
+				visible(area, type, cursor, termOf(search), authorId, blocks.hiddenFor(readerId), readerId,
+						audience.privateFollowedBy(readerId)),
 				query -> query.sortBy(Sort.by(Sort.Direction.DESC, "id")).limit(PAGE_SIZE + 1).all());
 
 		boolean hasMore = found.size() > PAGE_SIZE;
@@ -169,7 +193,7 @@ class QuestService {
 	}
 
 	private static Specification<Quest> visible(Area area, QuestType type, UUID cursor, String pattern,
-			UUID authorId, Set<UUID> hiddenAuthors) {
+			UUID authorId, Set<UUID> hiddenAuthors, UUID readerId, Set<UUID> privateFollowed) {
 		return (quest, query, criteria) -> {
 			List<Predicate> conditions = new ArrayList<>();
 			conditions.add(criteria.isNull(quest.get("hiddenAt")));
@@ -192,6 +216,15 @@ class QuestService {
 			if (!hiddenAuthors.isEmpty()) {
 				conditions.add(criteria.not(quest.get("author").get("id").in(hiddenAuthors)));
 			}
+			List<Predicate> audiences = new ArrayList<>();
+			audiences.add(criteria.isFalse(quest.get("author").get("privateProfile")));
+			if (readerId != null) {
+				audiences.add(criteria.equal(quest.get("author").get("id"), readerId));
+			}
+			if (!privateFollowed.isEmpty()) {
+				audiences.add(quest.get("author").get("id").in(privateFollowed));
+			}
+			conditions.add(criteria.or(audiences.toArray(Predicate[]::new)));
 			return criteria.and(conditions.toArray(Predicate[]::new));
 		};
 	}

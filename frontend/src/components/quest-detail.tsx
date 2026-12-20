@@ -27,6 +27,7 @@ import { ReportDialog } from "./report-dialog";
 import { RichText } from "./rich-text";
 import { WormholePanel } from "./wormhole-panel";
 import { WormholeSheet } from "./wormhole-sheet";
+import { QuestVideo } from "./quest-video";
 
 export type Tab = DepthLevel | "wormholes";
 
@@ -170,6 +171,7 @@ export function QuestDetail({ deck: initialDeck, userId, initialTab }: Props) {
         </div>
 
         {quest.image ? <QuestMedia quest={quest} title={title} eager sizes="(min-width: 56rem) 40rem, 100vw" /> : title}
+        {quest.video && <QuestVideo video={quest.video} title={quest.title} />}
 
         {quest.context && (
           <div className={styles.context}>

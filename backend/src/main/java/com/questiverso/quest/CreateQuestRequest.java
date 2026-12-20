@@ -23,6 +23,8 @@ record CreateQuestRequest(
 
 		UUID imageId,
 
+		UUID videoId,
+
 		@Size(max = 300, message = "Use no máximo 300 caracteres") @Pattern(regexp = "\\P{Cntrl}*",
 				message = "A descrição contém caracteres inválidos") String imageAlt) {
 
