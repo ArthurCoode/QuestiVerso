@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { needsGuardian, type RegistrationRules } from "@/lib/age";
 import { apiSend } from "@/lib/api-client";
 import { openFresh } from "@/lib/navigation";
 import { loginPath } from "@/lib/params";
@@ -9,7 +11,9 @@ import button from "./button.module.css";
 import { Field, FormMessage } from "./field";
 import form from "./form.module.css";
 
-export function RegisterForm({ returnTo }: { returnTo: string }) {
+export function RegisterForm({ returnTo, rules }: { returnTo: string; rules: RegistrationRules }) {
+  const [birthDate, setBirthDate] = useState("");
+  const guardian = needsGuardian(birthDate, rules);
   const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async (data) => {
     const email = data.get("email");
     const password = data.get("password");
@@ -18,6 +22,8 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
       displayName: data.get("displayName"),
       birthDate: data.get("birthDate") || null,
       acceptedTerms: data.get("acceptedTerms") === "on",
+      guardianName: guardian ? data.get("guardianName") : null,
+      guardianEmail: guardian ? data.get("guardianEmail") : null,
       email,
       password,
     });
@@ -40,9 +46,24 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
           <input {...control} name="username" maxLength={30} autoComplete="username" autoCapitalize="none" spellCheck={false} />
         )}
       </Field>
-      <Field label="Data de nascimento" hint="É preciso ter 18 anos ou mais." error={fields.birthDate}>
-        {(control) => <input {...control} name="birthDate" type="date" autoComplete="bday" />}
+      <Field label="Data de nascimento" hint={`É preciso ter ${rules.minimumAge} anos ou mais.`} error={fields.birthDate}>
+        {(control) => <input {...control} name="birthDate" type="date" autoComplete="bday" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />}
       </Field>
+      {guardian && (
+        <fieldset className={form.group}>
+          <legend>Seu responsável</legend>
+          <p className={form.footnote}>
+            Quem tem menos de 18 anos precisa da autorização de um responsável. Mandamos um e-mail para ele, e sua conta fica privada e sem publicar até
+            ele autorizar.
+          </p>
+          <Field label="Nome do responsável" error={fields.guardianName}>
+            {(control) => <input {...control} name="guardianName" maxLength={120} autoComplete="off" />}
+          </Field>
+          <Field label="E-mail do responsável" error={fields.guardianEmail}>
+            {(control) => <input {...control} name="guardianEmail" type="email" maxLength={255} autoComplete="off" />}
+          </Field>
+        </fieldset>
+      )}
       <Field label="E-mail" hint="Não aparece para outras pessoas." error={fields.email}>
         {(control) => <input {...control} name="email" type="email" maxLength={255} autoComplete="email" />}
       </Field>
@@ -58,7 +79,7 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
             aria-describedby={fields.acceptedTerms ? "aceite-erro" : undefined}
           />
           <span>
-            Tenho 18 anos ou mais e li e aceito os{" "}
+            {rules.minorsEnabled ? `Tenho ${rules.minimumAge} anos ou mais` : "Tenho 18 anos ou mais"} e li e aceito os{" "}
             <Link href="/termos" target="_blank">
               Termos de Uso
             </Link>{" "}

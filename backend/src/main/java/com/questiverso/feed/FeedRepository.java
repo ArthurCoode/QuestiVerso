@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.questiverso.block.Blocks;
+import com.questiverso.user.Audience;
 import com.questiverso.quest.DepthLevel;
 import com.questiverso.user.AuthorResponse;
 
@@ -27,7 +28,9 @@ class FeedRepository {
 		JdbcClient.StatementSpec statement = jdbc.sql("""
 				SELECT id, created_at FROM quests WHERE hidden_at IS NULL AND deleted_at IS NULL %s AND %s
 				ORDER BY id DESC LIMIT :limit
-				""".formatted(after, Blocks.notBlocked("author_id"))).param("limit", limit).param("viewer", viewerId);
+				""".formatted(after, Blocks.notBlocked("author_id") + " AND " + Audience.canSee("author_id")))
+			.param("limit", limit)
+			.param("viewer", viewerId, java.sql.Types.OTHER);
 		if (cursor != null) {
 			statement = statement.param("after", cursor);
 		}
@@ -56,7 +59,7 @@ class FeedRepository {
 				SELECT l.quest_id, l.at, l.depth_level, l.kind, u.id AS actor_id, u.username, u.display_name, u.avatar_id
 				FROM (SELECT * FROM latest %2$s) l JOIN users u ON u.id = l.actor_id
 				ORDER BY l.at DESC, l.quest_id DESC LIMIT :limit
-				""".formatted(Blocks.notBlocked("q.author_id"), after))
+				""".formatted(Blocks.notBlocked("q.author_id") + " AND " + Audience.canSee("q.author_id"), after))
 			.param("user", userId)
 			.param("viewer", userId)
 			.param("limit", limit);

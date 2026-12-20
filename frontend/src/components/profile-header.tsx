@@ -84,7 +84,15 @@ export function ProfileHeader({ profile, signedIn, isMe, tab, startEditing = fal
   return (
     <header className={styles.header}>
       <div className={styles.bar}>
-        <h1>{shown.displayName}</h1>
+        <h1>
+          {shown.displayName}
+          {profile.privateProfile && (
+            <span className={styles.lock} title="Perfil privado">
+              <Icon name="lock" />
+              <span className="visually-hidden">Perfil privado</span>
+            </span>
+          )}
+        </h1>
         {isMe && (
           <Link href="/configuracoes" className={styles.icon} aria-label="Configurações">
             <Icon name="gear" />
@@ -115,10 +123,14 @@ export function ProfileHeader({ profile, signedIn, isMe, tab, startEditing = fal
           <li>{count(profile.counts.quests, "quest", "quests")}</li>
           <li>{count(profile.counts.answers, "resposta", "respostas")}</li>
           <li>
-            <Link href={`${base}/seguidores`}>{count(followers, "seguidor", "seguidores")}</Link>
+            {profile.contentVisible ? <Link href={`${base}/seguidores`}>{count(followers, "seguidor", "seguidores")}</Link> : count(followers, "seguidor", "seguidores")}
           </li>
           <li>
-            <Link href={`${base}/seguindo`}>{count(profile.counts.following, "seguindo", "seguindo")}</Link>
+            {profile.contentVisible ? (
+              <Link href={`${base}/seguindo`}>{count(profile.counts.following, "seguindo", "seguindo")}</Link>
+            ) : (
+              count(profile.counts.following, "seguindo", "seguindo")
+            )}
           </li>
         </ul>
       </div>
@@ -138,6 +150,11 @@ export function ProfileHeader({ profile, signedIn, isMe, tab, startEditing = fal
             <button type="button" className={styles.soft} onClick={share}>
               Compartilhar perfil
             </button>
+            {profile.privateProfile && (
+              <Link href="/pedidos" className={styles.soft}>
+                {profile.pendingRequests ? `Pedidos para seguir (${profile.pendingRequests})` : "Pedidos para seguir"}
+              </Link>
+            )}
           </>
         ) : profile.blockedByMe ? (
           <>
@@ -151,6 +168,7 @@ export function ProfileHeader({ profile, signedIn, isMe, tab, startEditing = fal
             username={profile.username}
             displayName={profile.displayName}
             followedByMe={profile.followedByMe}
+            requestedByMe={profile.requestedByMe}
             signedIn={signedIn}
             returnTo={base}
             onChange={(result) => {

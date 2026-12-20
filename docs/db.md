@@ -29,10 +29,11 @@
 ### Usuários e relações
 | Tabela | O que guarda |
 |---|---|
-| `users` | Questinautas: login, perfil, papel (`user`, `moderator`, `admin`) e suspensão |
+| `users` | Questinautas: login, perfil, papel (`user`, `moderator`, `admin`), suspensão e perfil privado (`private_profile`, V20) |
 | `follows` | Quem segue quem |
+| `follow_requests` | Pedidos para seguir um perfil privado, esperando resposta (V20) |
 | `user_blocks` | Quem bloqueou quem |
-| `guardian_consents` | Consentimento dos responsáveis para menores de idade |
+| `guardian_consents` | Consentimento dos responsáveis para menores de idade, com link de uso único que vence (`expires_at`, V20) |
 
 ### Conteúdo
 | Tabela | O que guarda |
@@ -44,7 +45,10 @@
 | `sources` | Links de fonte de cada contribuição |
 | `reactions` | "Me fez pensar" em contribuições |
 | `quest_links` | Buracos de minhoca: ligações entre quests (o grafo) |
-| `daily_quests` | A quest do dia |
+| `daily_quests` | Reservada desde a V1 e sem uso: a Pergunta do dia mora em `daily_questions` |
+| `daily_questions` | A Pergunta do dia, escolhida pela moderação ou sorteada (V17) |
+| `weekly_answers` | A resposta mais pensada de cada semana (V17) |
+| `videos` | Vídeos das quests: estado da conversão, chaves no armazenamento, duração, tamanho e legenda (V19) |
 
 ### Laboratórios
 | Tabela | O que guarda |
@@ -52,6 +56,7 @@
 | `labs` | Salas ao vivo, com tipo, status, moderador e `hidden_at` |
 | `lab_participants` | Quem participou, com qual papel e se foi removido (`removed_at`) |
 | `lab_events` | Eventos binários do Yjs, base do replay |
+| `lab_reminders` | Quem pediu para ser avisado quando um laboratório agendado começar (V16) |
 
 ### Moderação e sistema
 | Tabela | O que guarda |
@@ -59,7 +64,8 @@
 | `reports` | Denúncias de usuários |
 | `moderation_actions` | Histórico de auditoria de toda ação de moderação |
 | `notifications` | Notificações de cada usuário |
-| `media` | Imagens enviadas (imagem de quest e foto de perfil), já regravadas em JPEG, com os bytes no próprio banco (V9) |
+| `media` | Imagens enviadas (imagem de quest e foto de perfil), já regravadas em JPEG. Os bytes ficam no banco (V9) ou no R2, em `storage_key` (V18) |
+| `media_trash` | Arquivos de imagens e vídeos apagados, esperando a limpeza no R2 (V18) |
 | `spring_session` | Sessões de login. Estrutura definida pelo Spring Session, fora das convenções acima |
 | `spring_session_attributes` | Dados de cada sessão (quem está logado, token CSRF) |
 

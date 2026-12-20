@@ -37,8 +37,11 @@ export async function PeoplePage({ username, list }: Props) {
         firstPage={firstPage}
         userId={user?.id ?? null}
         returnTo={path}
+        removable={isMe && followers}
         emptyText={
-          followers
+          !profile.contentVisible
+            ? "Este perfil é privado. Só quem segue a pessoa vê esta lista."
+            : followers
             ? isMe
               ? "Ninguém segue você ainda."
               : "Ninguém segue esta pessoa ainda."

@@ -52,12 +52,13 @@ class SecurityConfig {
 					"/api/users/*/contributions", "/api/users/*/followers",
 					"/api/users/*/following", "/api/labs",
 					"/api/labs/*", "/api/labs/*/events", "/api/labs/*/socket",
-					"/api/quests/*/labs", "/api/media/*", "/api/sitemap",
+					"/api/quests/*/labs", "/api/media/*", "/api/sitemap", "/api/rituals/**", "/api/auth/registration-rules", "/api/auth/guardian",
+					"/api/videos/config", "/api/videos/*", "/api/videos/*/stream", "/api/videos/*/poster", "/api/videos/*/captions",
 					"/api/system/health", "/api/system/health/**")
 				.permitAll()
 				.requestMatchers(HttpMethod.POST,
 					"/api/auth/register", "/api/auth/login", "/api/client-errors",
-					"/api/auth/email/verify", "/api/auth/password/forgot", "/api/auth/password/reset")
+					"/api/auth/email/verify", "/api/auth/password/forgot", "/api/auth/password/reset", "/api/auth/guardian")
 				.permitAll()
 				.anyRequest().authenticated())
 			.csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))

@@ -50,7 +50,14 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         tab={tab}
         startEditing={editar === "1"}
       />
-      {tab === "answers" ? (
+      {!profile.contentVisible ? (
+        <div className={styles.empty}>
+          <p>
+            <strong>Este perfil é privado.</strong>
+          </p>
+          <p>Siga {profile.displayName} para ver as quests e as respostas. A pessoa decide quem aceita.</p>
+        </div>
+      ) : tab === "answers" ? (
         <ProfileAnswers key={profile.id} username={profile.username} firstPage={await getAuthorAnswers(profile.username)} isMe={isMe} />
       ) : (
         <ProfileQuests key={profile.id} username={profile.username} firstPage={await getAuthorQuests(profile.username)} isMe={isMe} userId={user?.id ?? null} />

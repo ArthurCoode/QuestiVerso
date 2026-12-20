@@ -30,17 +30,22 @@ class EmailConfirmationGate implements HandlerInterceptor {
 
 	private final UserRepository users;
 
+	static final String GUARDIAN = "Falta a autorização do seu responsável para publicar. Enviamos um e-mail para ele";
+
 	private final boolean required;
 
-	EmailConfirmationGate(UserRepository users,
+	private final GuardianConsents guardians;
+
+	EmailConfirmationGate(UserRepository users, GuardianConsents guardians,
 			@Value("${questiverso.email.verification-required:true}") boolean required) {
+		this.guardians = guardians;
 		this.users = users;
 		this.required = required;
 	}
 
 	@Override
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-		if (!required || SAFE_METHODS.contains(request.getMethod())) {
+		if (SAFE_METHODS.contains(request.getMethod())) {
 			return true;
 		}
 		String path = request.getRequestURI().substring(request.getContextPath().length());
@@ -48,6 +53,13 @@ class EmailConfirmationGate implements HandlerInterceptor {
 			return true;
 		}
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser principal
+				&& guardians.isPending(principal.getId())) {
+			throw new ForbiddenException(GUARDIAN);
+		}
+		if (!required) {
+			return true;
+		}
 		if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser principal
 				&& !users.findById(principal.getId()).map(User::isEmailVerified).orElse(true)) {
 			throw new ForbiddenException(MESSAGE);

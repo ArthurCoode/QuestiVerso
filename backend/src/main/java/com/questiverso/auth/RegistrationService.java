@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.RateLimiter;
+import com.questiverso.mail.Emails;
 import com.questiverso.privacy.Terms;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
@@ -23,9 +24,9 @@ import com.questiverso.user.UserRepository;
 @Service
 class RegistrationService {
 
-	private static final int MINIMUM_AGE = 18;
-
 	private static final ZoneId BRAZIL = ZoneId.of("America/Sao_Paulo");
+
+	private static final Duration GUARDIAN_VALIDITY = Duration.ofDays(7);
 
 	private static final int MAX_PASSWORD_BYTES = 72;
 
@@ -45,9 +46,18 @@ class RegistrationService {
 
 	private final EmailVerificationService verification;
 
+	private final MinorsPolicy minors;
+
+	private final GuardianConsents guardians;
+
+	private final Emails emails;
+
 	RegistrationService(UserRepository users, PasswordEncoder passwordEncoder, Clock clock, RateLimiter limiter,
-			EmailVerificationService verification,
+			EmailVerificationService verification, MinorsPolicy minors, GuardianConsents guardians, Emails emails,
 			@Value("${questiverso.limits.registrations-per-ip:5}") int registrationsPerIp) {
+		this.minors = minors;
+		this.guardians = guardians;
+		this.emails = emails;
 		this.verification = verification;
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
@@ -62,15 +72,26 @@ class RegistrationService {
 		User created = register(request);
 		limiter.add(key, registrationsPerIp, PER_IP_WINDOW);
 		verification.sendFor(created);
+		if (minors.isMinor(request.birthDate())) {
+			String token = guardians.request(created.getId(), request.guardianName().strip(),
+					request.guardianEmail().toLowerCase(Locale.ROOT), clock.instant().plus(GUARDIAN_VALIDITY));
+			emails.guardianConsent(request.guardianEmail(), request.guardianName().strip(), created.getDisplayName(), token);
+			return users.findById(created.getId()).orElse(created);
+		}
 		return created;
 	}
 
 	private User register(RegisterRequest request) {
 		requireMinimumAge(request.birthDate());
+		boolean minor = minors.isMinor(request.birthDate());
+		if (minor) {
+			requireGuardian(request);
+		}
 		requireSupportedLength(request.password());
 
 		User user = new User(request.username(), request.email().toLowerCase(Locale.ROOT),
 				passwordEncoder.encode(request.password()), request.displayName().strip(), request.birthDate());
+		user.makePrivate(minor);
 		user.acceptTerms(Terms.CURRENT_VERSION, clock.instant());
 		try {
 			return users.saveAndFlush(user);
@@ -81,10 +102,23 @@ class RegistrationService {
 	}
 
 	private void requireMinimumAge(LocalDate birthDate) {
-		LocalDate latestAllowed = LocalDate.now(clock.withZone(BRAZIL)).minusYears(MINIMUM_AGE);
+		LocalDate latestAllowed = LocalDate.now(clock.withZone(BRAZIL)).minusYears(minors.minimumAge());
 		if (birthDate.isAfter(latestAllowed)) {
 			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "birthDate",
-					"É preciso ter pelo menos " + MINIMUM_AGE + " anos");
+					"É preciso ter pelo menos " + minors.minimumAge() + " anos");
+		}
+	}
+
+	private static void requireGuardian(RegisterRequest request) {
+		if (request.guardianName() == null || request.guardianName().isBlank()) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "guardianName", "Informe o nome do seu responsável");
+		}
+		if (request.guardianEmail() == null || request.guardianEmail().isBlank()) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "guardianEmail", "Informe o e-mail do seu responsável");
+		}
+		if (request.guardianEmail().equalsIgnoreCase(request.email())) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "guardianEmail",
+					"Use o e-mail do responsável, diferente do seu");
 		}
 	}
 

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.UuidGenerator;
 
 import jakarta.persistence.Column;
@@ -56,6 +57,12 @@ public class User {
 
 	private Instant emailVerifiedAt;
 
+	@Column(name = "private_profile", nullable = false)
+	private boolean privateProfile;
+
+	@Formula("(SELECT EXISTS (SELECT 1 FROM guardian_consents g WHERE g.user_id = id AND g.consented_at IS NULL))")
+	private boolean guardianPending;
+
 	protected User() {
 	}
 
@@ -92,6 +99,22 @@ public class User {
 
 	public boolean isEmailVerified() {
 		return emailVerifiedAt != null;
+	}
+
+	public boolean isGuardianPending() {
+		return guardianPending;
+	}
+
+	public boolean isPrivateProfile() {
+		return privateProfile;
+	}
+
+	public void makePrivate(boolean privateProfile) {
+		this.privateProfile = privateProfile;
+	}
+
+	public LocalDate getBirthDate() {
+		return birthDate;
 	}
 
 	public boolean isDeleted() {

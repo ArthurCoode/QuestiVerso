@@ -68,6 +68,56 @@ class ProfileRepository {
 			.update();
 	}
 
+	boolean request(UUID requesterId, UUID targetId) {
+		return jdbc.sql("""
+				INSERT INTO follow_requests (requester_id, target_id) VALUES (:requester, :target) ON CONFLICT DO NOTHING
+				""").param("requester", requesterId).param("target", targetId).update() > 0;
+	}
+
+	boolean forgetRequest(UUID requesterId, UUID targetId) {
+		return jdbc.sql("DELETE FROM follow_requests WHERE requester_id = :requester AND target_id = :target")
+			.param("requester", requesterId)
+			.param("target", targetId)
+			.update() > 0;
+	}
+
+	boolean requested(UUID requesterId, UUID targetId) {
+		return requesterId != null && jdbc.sql("""
+				SELECT EXISTS (SELECT 1 FROM follow_requests WHERE requester_id = :requester AND target_id = :target)
+				""").param("requester", requesterId).param("target", targetId).query(Boolean.class).single();
+	}
+
+	long countRequests(UUID targetId) {
+		return jdbc.sql("SELECT count(*) FROM follow_requests WHERE target_id = :target")
+			.param("target", targetId)
+			.query(Long.class)
+			.single();
+	}
+
+	List<Row> findRequests(UUID targetId, int limit) {
+		return jdbc.sql("""
+				SELECT u.id, u.username, u.display_name, u.avatar_id, u.bio, r.created_at FROM follow_requests r
+				JOIN users u ON u.id = r.requester_id
+				WHERE r.target_id = :target AND u.deleted_at IS NULL
+				ORDER BY r.created_at DESC LIMIT :limit
+				""")
+			.param("target", targetId)
+			.param("limit", limit)
+			.query((row, number) -> new Row(row.getObject("id", UUID.class), row.getString("username"),
+					row.getString("display_name"), row.getObject("avatar_id", UUID.class), row.getString("bio"),
+					row.getObject("created_at", OffsetDateTime.class).toInstant()))
+			.list();
+	}
+
+	List<UUID> acceptAll(UUID targetId) {
+		List<UUID> requesters = jdbc.sql("DELETE FROM follow_requests WHERE target_id = :target RETURNING requester_id")
+			.param("target", targetId)
+			.query(UUID.class)
+			.list();
+		requesters.forEach(requester -> follow(requester, targetId));
+		return requesters;
+	}
+
 	long countFollowers(UUID userId) {
 		return jdbc.sql("SELECT count(*) FROM follows WHERE followed_id = :id")
 			.param("id", userId)

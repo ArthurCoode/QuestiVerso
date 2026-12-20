@@ -56,6 +56,10 @@ public class Blocks {
 				DELETE FROM follows WHERE (follower_id = :blocker AND followed_id = :blocked)
 				OR (follower_id = :blocked AND followed_id = :blocker)
 				""").param("blocker", blockerId).param("blocked", blockedId).update();
+		jdbc.sql("""
+				DELETE FROM follow_requests WHERE (requester_id = :blocker AND target_id = :blocked)
+				OR (requester_id = :blocked AND target_id = :blocker)
+				""").param("blocker", blockerId).param("blocked", blockedId).update();
 	}
 
 	void remove(UUID blockerId, UUID blockedId) {

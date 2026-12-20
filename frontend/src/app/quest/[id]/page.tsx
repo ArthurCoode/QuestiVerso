@@ -5,11 +5,11 @@ import button from "@/components/button.module.css";
 import { QuestDetail, type Tab } from "@/components/quest-detail";
 import { Stage } from "@/components/stage";
 import { JsonLd } from "@/components/json-ld";
-import { getCurrentUser, getQuestDeck, isQuestRemoved } from "@/lib/api-server";
+import { getCurrentUser, getQuestDeck, isQuestPrivate, isQuestRemoved } from "@/lib/api-server";
 import { bestOf } from "@/lib/card";
 import { excerpt } from "@/lib/plain-text";
 import { questGraph } from "@/lib/structured-data";
-import { oneOf } from "@/lib/params";
+import { loginPath, oneOf } from "@/lib/params";
 import { DEPTH_LEVELS } from "@/lib/types";
 import { LEVELS, TYPES } from "@/lib/vocabulary";
 
@@ -51,6 +51,16 @@ export default async function QuestPage({ params, searchParams }: PageProps<"/qu
   const { id } = await params;
   const [deck, user] = await Promise.all([getQuestDeck(id), getCurrentUser()]);
   if (!deck) {
+    if (await isQuestPrivate(id)) {
+      return (
+        <Stage art="paradox" title="Quest de um perfil privado" lead="Só quem segue a pessoa que criou esta quest pode ver as perguntas e respostas dela.">
+          <p>Peça para seguir no perfil da pessoa. Quando ela aceitar, a quest aparece para você.</p>
+          <Link href={user ? "/" : loginPath(`/quest/${id}`)} className={`${button.button} ${button.primary}`}>
+            {user ? "Voltar ao início" : "Entrar"}
+          </Link>
+        </Stage>
+      );
+    }
     if (user && (await isQuestRemoved(id))) {
       return (
         <Stage art="what_breaks" title="Quest removida" lead="Esta quest foi removida pela moderação e só você vê este aviso.">

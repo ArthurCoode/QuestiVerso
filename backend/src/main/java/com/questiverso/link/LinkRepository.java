@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.questiverso.block.Blocks;
+import com.questiverso.user.Audience;
 import com.questiverso.user.AuthorResponse;
 
 @Repository
@@ -104,7 +105,7 @@ class LinkRepository {
 				)
 				SELECT q.id, q.title, q.type, n.distance FROM nearest n JOIN quests q ON q.id = n.id
 				ORDER BY n.distance, q.id DESC LIMIT :limit
-				""".formatted(Blocks.notBlocked("f.author_id"), Blocks.notBlocked("t.author_id")))
+				""".formatted(Blocks.notBlocked("f.author_id") + " AND " + Audience.canSee("f.author_id"), Blocks.notBlocked("t.author_id") + " AND " + Audience.canSee("t.author_id")))
 			.param("id", questId)
 			.param("viewer", viewerId)
 			.param("depth", depth)
@@ -131,7 +132,7 @@ class LinkRepository {
 				JOIN quests q ON q.id = %s AND q.hidden_at IS NULL AND q.deleted_at IS NULL
 				JOIN users u ON u.id = l.created_by
 				WHERE %s AND %s ORDER BY l.created_at DESC
-				""".formatted(otherSide, condition, Blocks.notBlocked("q.author_id")))
+				""".formatted(otherSide, condition, Blocks.notBlocked("q.author_id") + " AND " + Audience.canSee("q.author_id")))
 			.param("id", questId)
 			.param("viewer", viewerId)
 			.query((row, number) -> toLink(row, viewerId))

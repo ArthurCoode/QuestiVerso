@@ -46,16 +46,17 @@ export default function PrivacyPage() {
             <b>Perfil:</b> bio e foto, se você quiser colocar.
           </li>
           <li>
-            <b>O que você publica:</b> quests, respostas, fontes, imagens e as descrições delas, buracos de minhoca e o que você escreve ou
-            desenha nos laboratórios, que fica gravado para o replay. Toda imagem é regravada no nosso servidor, o que apaga metadados como a
-            localização do GPS.
+            <b>O que você publica:</b> quests, respostas, fontes, imagens e as descrições delas, vídeos e as legendas deles, buracos de minhoca e
+            o que você escreve ou desenha nos laboratórios, que fica gravado para o replay. Toda imagem é regravada e todo vídeo é convertido no
+            nosso servidor, o que apaga metadados como a localização do GPS. O arquivo original do vídeo é apagado logo depois da conversão.
           </li>
           <li>
-            <b>Interações:</b> quem você segue, quem segue você, o que fez você pensar, quem você bloqueou e as denúncias que fez.
+            <b>Interações:</b> quem você segue, quem segue você, pedidos para seguir, o que fez você pensar, quem você bloqueou e as denúncias que
+            fez.
           </li>
           <li>
             <b>Dados técnicos:</b> um cookie de sessão para manter você conectado; o endereço IP, usado na hora para limitar tentativas de
-            login e de cadastro e guardado só na memória do servidor por até uma hora; e registros de erro (página, mensagem e um código do
+            login e de cadastro e guardado só em memória (no servidor ou no Redis que reparte esse controle entre servidores) por até uma hora; e registros de erro (página, mensagem e um código do
             pedido), sem o conteúdo do que você escreveu. Os provedores de hospedagem também podem registrar o IP de acesso por períodos
             curtos, para segurança.
           </li>
@@ -90,6 +91,11 @@ export default function PrivacyPage() {
           Qualquer pessoa, mesmo sem conta, vê o seu nome de exibição, username, foto, bio, número de quests, respostas e seguidores, e tudo o
           que você publica, inclusive os replays dos laboratórios. Buscadores como o Google podem mostrar essas páginas.
         </p>
+        <p>
+          Se você deixar o <b>perfil privado</b> em Configurações, suas quests, suas respostas e suas listas de seguidores ficam visíveis só para
+          quem você aceitar, e o perfil sai dos buscadores. Seu nome, username, foto e bio continuam visíveis. Suas respostas em quests de
+          outras pessoas aparecem para quem vê aquela quest.
+        </p>
         <p>E-mail, data de nascimento, senha, bloqueios e denúncias são privados.</p>
       </section>
 
@@ -98,8 +104,8 @@ export default function PrivacyPage() {
         <p>
           Só com os provedores que fazem o QuestiVerso funcionar, como a hospedagem do site, a hospedagem do servidor e do banco de dados e o
           Resend, que envia os e-mails de confirmação e de troca de senha (ele recebe só o seu e-mail, o seu nome de exibição e o texto da
-          mensagem). Eles tratam os dados em nosso nome e não podem usá-los para outros fins. Alguns ficam fora do Brasil, como a Vercel e o
-          Resend, nos Estados Unidos;
+          mensagem), e a Cloudflare, que guarda as imagens e os vídeos no serviço R2. Eles tratam os dados em nosso nome e não podem usá-los para
+          outros fins. Alguns ficam fora do Brasil, como a Vercel, o Resend e a Cloudflare, nos Estados Unidos;
           nesses casos a transferência segue as garantias do art. 33 da LGPD, como cláusulas contratuais.
         </p>
         <p>Também entregamos dados a autoridades quando a lei ou uma ordem judicial exigir. Nunca vendemos dados.</p>

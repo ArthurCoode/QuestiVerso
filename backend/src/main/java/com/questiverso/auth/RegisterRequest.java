@@ -25,7 +25,12 @@ record RegisterRequest(
 
 		@NotNull(message = "Informe a data de nascimento") LocalDate birthDate,
 
-		@NotNull(message = TERMS) @AssertTrue(message = TERMS) Boolean acceptedTerms) {
+		@NotNull(message = TERMS) @AssertTrue(message = TERMS) Boolean acceptedTerms,
+
+		@Size(max = 120, message = "Use no máximo 120 caracteres") @Pattern(regexp = "\\P{Cntrl}*",
+				message = "O nome contém caracteres inválidos") String guardianName,
+
+		@Email(message = "E-mail inválido") @Size(max = 255, message = "E-mail muito longo") String guardianEmail) {
 
 	static final String TERMS = "Aceite os Termos de Uso e a Política de Privacidade para criar a conta";
 }

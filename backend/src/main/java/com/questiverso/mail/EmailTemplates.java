@@ -31,6 +31,16 @@ class EmailTemplates {
 				"O link vale por 1 hora e funciona uma vez. Se não foi você, ignore este e-mail: sua senha continua a mesma.");
 	}
 
+	Mail guardianConsent(String to, String guardianName, String childName, String token) {
+		String link = siteUrl + "/autorizar?codigo=" + encode(token);
+		return compose(to, childName + " pediu sua autorização no QuestiVerso", guardianName,
+				childName + " criou uma conta no QuestiVerso, uma rede para conversar sobre grandes perguntas, e indicou você como responsável."
+						+ " A conta fica privada e não publica nada até você autorizar.",
+				"Ver e autorizar", link,
+				"O link vale por 7 dias. Na mesma página você pode recusar."
+						+ " Se você não conhece este pedido, ignore este e-mail: a conta continua sem publicar.");
+	}
+
 	Mail passwordChanged(String to, String name) {
 		return compose(to, "Sua senha do QuestiVerso foi trocada", name,
 				"A senha da sua conta acabou de ser trocada, e as outras sessões foram encerradas.",

@@ -11,6 +11,7 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.questiverso.auth.MinorsPolicy;
 import com.questiverso.block.Blocks;
 import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
@@ -19,6 +20,7 @@ import com.questiverso.media.MediaPurpose;
 import com.questiverso.media.MediaService;
 import com.questiverso.notification.Notifications;
 import com.questiverso.media.MediaUrls;
+import com.questiverso.user.Audience;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
 
@@ -31,6 +33,8 @@ class ProfileService {
 
 	private static final int MAX_SEARCH = 60;
 
+	private static final int REQUESTS_SIZE = 100;
+
 	private final UserRepository users;
 
 	private final ProfileRepository profiles;
@@ -41,8 +45,14 @@ class ProfileService {
 
 	private final Notifications notifications;
 
+	private final Audience audience;
+
+	private final MinorsPolicy minors;
+
 	ProfileService(UserRepository users, ProfileRepository profiles, Blocks blocks, MediaService media,
-			Notifications notifications) {
+			Notifications notifications, Audience audience, MinorsPolicy minors) {
+		this.audience = audience;
+		this.minors = minors;
 		this.notifications = notifications;
 		this.users = users;
 		this.profiles = profiles;
@@ -87,23 +97,73 @@ class ProfileService {
 		if (blocks.between(followerId, followed.getId())) {
 			throw new ForbiddenException("Não é possível seguir esta pessoa");
 		}
+		if (profiles.follows(followerId, followed.getId())) {
+			return new FollowResponse(profiles.countFollowers(followed.getId()), true, false);
+		}
+		if (followed.isPrivateProfile()) {
+			if (profiles.request(followerId, followed.getId())) {
+				notifications.followRequest(followed.getId(), followerId);
+			}
+			return new FollowResponse(profiles.countFollowers(followed.getId()), false, true);
+		}
 		if (profiles.follow(followerId, followed.getId())) {
 			notifications.newFollower(followed.getId(), followerId);
 		}
-		return new FollowResponse(profiles.countFollowers(followed.getId()), true);
+		return new FollowResponse(profiles.countFollowers(followed.getId()), true, false);
 	}
 
 	@Transactional
 	FollowResponse unfollow(UUID followerId, String username) {
 		User followed = find(username);
 		profiles.unfollow(followerId, followed.getId());
-		return new FollowResponse(profiles.countFollowers(followed.getId()), false);
+		profiles.forgetRequest(followerId, followed.getId());
+		return new FollowResponse(profiles.countFollowers(followed.getId()), false, false);
+	}
+
+	@Transactional
+	ProfileResponse changePrivacy(UUID userId, boolean privateProfile) {
+		User user = users.findById(userId)
+			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
+		if (!privateProfile && minors.isMinor(user.getBirthDate())) {
+			throw new ForbiddenException("Contas de menores de 18 anos ficam sempre privadas");
+		}
+		user.makePrivate(privateProfile);
+		users.flush();
+		if (!privateProfile) {
+			profiles.acceptAll(userId).forEach(requester -> notifications.followAccepted(requester, userId));
+		}
+		return toResponse(user, userId);
+	}
+
+	@Transactional(readOnly = true)
+	PeoplePageResponse requests(UUID userId) {
+		List<ProfileRepository.Row> found = profiles.findRequests(userId, REQUESTS_SIZE);
+		return new PeoplePageResponse(found.stream()
+			.map(row -> new PeoplePageResponse.Person(row.id(), row.username(), row.displayName(),
+					MediaUrls.of(row.avatarId()), row.bio(), false))
+			.toList(), null);
+	}
+
+	@Transactional
+	void answerRequest(UUID userId, String username, boolean accept) {
+		User requester = find(username);
+		if (!profiles.forgetRequest(requester.getId(), userId)) {
+			throw new NotFoundException("Pedido não encontrado");
+		}
+		if (accept && !blocks.between(userId, requester.getId()) && profiles.follow(requester.getId(), userId)) {
+			notifications.followAccepted(requester.getId(), userId);
+		}
+	}
+
+	@Transactional
+	void removeFollower(UUID userId, String username) {
+		profiles.unfollow(find(username).getId(), userId);
 	}
 
 	@Transactional(readOnly = true)
 	PeoplePageResponse people(String username, boolean followers, String cursor, UUID viewerId) {
 		User user = find(username);
-		if (blocks.between(viewerId, user.getId())) {
+		if (blocks.between(viewerId, user.getId()) || !audience.canSee(viewerId, user.getId())) {
 			return new PeoplePageResponse(List.of(), null);
 		}
 		List<ProfileRepository.Row> found = profiles.findPeople(user.getId(), followers, parse(cursor), viewerId,
@@ -142,10 +202,12 @@ class ProfileService {
 	}
 
 	private ProfileResponse toResponse(User user, UUID viewerId) {
+		boolean own = user.getId().equals(viewerId);
 		return new ProfileResponse(user.getId(), user.getUsername(), user.getDisplayName(),
 				MediaUrls.of(user.getAvatarId()), user.getBio(),
 				profiles.countsOf(user.getId()), profiles.follows(viewerId, user.getId()),
-				blocks.blocks(viewerId, user.getId()));
+				blocks.blocks(viewerId, user.getId()), user.isPrivateProfile(), profiles.requested(viewerId, user.getId()),
+				audience.canSee(viewerId, user.getId()), own ? profiles.countRequests(user.getId()) : null);
 	}
 
 	private User find(String username) {

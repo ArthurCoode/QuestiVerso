@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 import { LogoutButton } from "@/components/logout-button";
 import { DeleteAccount, DownloadData } from "@/components/privacy-settings";
 import { NotificationSettings } from "@/components/notification-settings";
+import { PrivateProfileSetting } from "@/components/private-profile-setting";
 import { getBlockedPeople, getCurrentUser, getNotificationSettings } from "@/lib/api-server";
 import { loginPath } from "@/lib/params";
 import { canModerate } from "@/lib/types";
@@ -54,6 +55,11 @@ export default async function SettingsPage() {
             <Icon name="right" />
           </Link>
         )}
+      </section>
+
+      <section id="privacidade" className={styles.section} aria-labelledby="privacidade-titulo">
+        <h2 id="privacidade-titulo">Quem vê seu perfil</h2>
+        <PrivateProfileSetting initial={user.privateProfile} locked={user.guardianPending} />
       </section>
 
       <section className={styles.section} aria-labelledby="seguranca-titulo">

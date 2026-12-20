@@ -23,6 +23,7 @@ import com.questiverso.notification.Notifications;
 import com.questiverso.quest.DepthLevel;
 import com.questiverso.quest.Quest;
 import com.questiverso.quest.QuestRepository;
+import com.questiverso.user.Audience;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
 
@@ -45,12 +46,15 @@ class ContributionService {
 
 	private final Blocks blocks;
 
+	private final Audience audience;
+
 	private final Clock clock;
 
 	private final Notifications notifications;
 
 	ContributionService(ContributionRepository contributions, ReactionRepository reactions, QuestRepository quests,
-			UserRepository users, Blocks blocks, Clock clock, Notifications notifications) {
+			UserRepository users, Blocks blocks, Audience audience, Clock clock, Notifications notifications) {
+		this.audience = audience;
 		this.notifications = notifications;
 		this.contributions = contributions;
 		this.reactions = reactions;
@@ -125,9 +129,13 @@ class ContributionService {
 	}
 
 	private Quest findQuest(UUID id, UUID readerId) {
-		return quests.findVisible(id)
-			.filter(quest -> !blocks.between(readerId, quest.getAuthor().getId()))
+		Quest quest = quests.findVisible(id)
+			.filter(found -> !blocks.between(readerId, found.getAuthor().getId()))
 			.orElseThrow(() -> new NotFoundException("Quest não encontrada"));
+		if (!audience.canSee(readerId, quest.getAuthor().getId())) {
+			throw new ForbiddenException(Audience.PRIVATE);
+		}
+		return quest;
 	}
 
 	private static Specification<Contribution> visible(Quest quest, DepthLevel level, ContributionCursor cursor,

@@ -40,3 +40,14 @@ export function EmailBanner({ email }: { email: string }) {
     </aside>
   );
 }
+
+export function GuardianBanner() {
+  return (
+    <aside className={styles.banner} aria-label="Falta a autorização do responsável">
+      <p>
+        <strong>Falta a autorização do seu responsável.</strong> Enviamos um e-mail para ele. Até ele autorizar, você pode ler, mas ainda não pode
+        publicar.
+      </p>
+    </aside>
+  );
+}

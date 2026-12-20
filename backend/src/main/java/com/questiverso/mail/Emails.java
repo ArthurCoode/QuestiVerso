@@ -28,6 +28,10 @@ public class Emails {
 		send(templates.resetPassword(to, name, token));
 	}
 
+	public void guardianConsent(String to, String guardianName, String childName, String token) {
+		send(templates.guardianConsent(to, guardianName, childName, token));
+	}
+
 	public void passwordChanged(String to, String name) {
 		send(templates.passwordChanged(to, name));
 	}

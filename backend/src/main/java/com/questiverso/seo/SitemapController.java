@@ -32,7 +32,7 @@ class SitemapController {
 				        WHERE c.quest_id = q.id AND c.hidden_at IS NULL AND c.deleted_at IS NULL)) AS updated_at
 				FROM quests q
 				JOIN users u ON u.id = q.author_id
-				WHERE q.hidden_at IS NULL AND q.deleted_at IS NULL
+				WHERE q.hidden_at IS NULL AND q.deleted_at IS NULL AND NOT u.private_profile
 				  AND (u.suspended_until IS NULL OR u.suspended_until < now())
 				ORDER BY updated_at DESC
 				LIMIT :limit
@@ -49,7 +49,7 @@ class SitemapController {
 				      UNION ALL
 				      SELECT author_id, created_at FROM contributions
 				      WHERE hidden_at IS NULL AND deleted_at IS NULL) activity ON activity.user_id = u.id
-				WHERE u.suspended_until IS NULL OR u.suspended_until < now()
+				WHERE (u.suspended_until IS NULL OR u.suspended_until < now()) AND NOT u.private_profile
 				GROUP BY u.username
 				ORDER BY updated_at DESC
 				LIMIT :limit

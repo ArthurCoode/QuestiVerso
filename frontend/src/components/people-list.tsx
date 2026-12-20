@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { apiSend } from "@/lib/api-client";
+import { ApiError } from "@/lib/api-error";
 import { usePaged } from "@/lib/use-paged";
 import type { Page, Person } from "@/lib/types";
 import { Avatar } from "./avatar";
@@ -16,11 +18,18 @@ type Props = {
   userId: string | null;
   returnTo: string;
   emptyText: string;
+  removable?: boolean;
 };
 
-type RowProps = { person: Person; userId: string | null; returnTo: string; onError: (message: string) => void };
+type RowProps = {
+  person: Person;
+  userId: string | null;
+  returnTo: string;
+  onError: (message: string) => void;
+  onRemove?: (person: Person) => void;
+};
 
-export function PersonRow({ person, userId, returnTo, onError }: RowProps) {
+export function PersonRow({ person, userId, returnTo, onError, onRemove }: RowProps) {
   return (
     <li className={styles.person}>
       <Link href={`/u/${person.username}`} className={styles.personLink}>
@@ -31,6 +40,11 @@ export function PersonRow({ person, userId, returnTo, onError }: RowProps) {
           {person.bio && <span className={styles.personBio}>{person.bio}</span>}
         </span>
       </Link>
+      {onRemove && (
+        <button type="button" className={`${button.button} ${button.quiet} ${button.small}`} onClick={() => onRemove(person)} aria-label={`Remover ${person.displayName} dos seus seguidores`}>
+          Remover
+        </button>
+      )}
       {person.id !== userId && (
         <FollowButton
           username={person.username}
@@ -46,15 +60,29 @@ export function PersonRow({ person, userId, returnTo, onError }: RowProps) {
   );
 }
 
-export function PeopleList({ username, list, firstPage, userId, returnTo, emptyText }: Props) {
+export function PeopleList({ username, list, firstPage, userId, returnTo, emptyText, removable = false }: Props) {
   const [error, setError] = useState("");
+  const [removed, setRemoved] = useState<string[]>([]);
   const { page, loading, error: loadError, loadMore, sentinelRef } = usePaged(
     firstPage,
     (cursor) => `/api/users/${encodeURIComponent(username)}/${list}?cursor=${encodeURIComponent(cursor)}`,
     (person) => person.id,
   );
 
-  if (page.items.length === 0) {
+  async function remove(person: Person) {
+    setError("");
+    try {
+      await apiSend("DELETE", `/api/me/followers/${encodeURIComponent(person.username)}`);
+      setRemoved((current) => [...current, person.id]);
+      setError(`${person.displayName} não segue mais você.`);
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : "Não foi possível remover agora.");
+    }
+  }
+
+  const people = page.items.filter((person) => !removed.includes(person.id));
+
+  if (people.length === 0) {
     return (
       <div className={styles.empty}>
         <p>{emptyText}</p>
@@ -68,8 +96,8 @@ export function PeopleList({ username, list, firstPage, userId, returnTo, emptyT
         {error}
       </p>
       <ul className={styles.people}>
-        {page.items.map((person) => (
-          <PersonRow key={person.id} person={person} userId={userId} returnTo={returnTo} onError={setError} />
+        {people.map((person) => (
+          <PersonRow key={person.id} person={person} userId={userId} returnTo={returnTo} onError={setError} onRemove={removable ? remove : undefined} />
         ))}
       </ul>
       <div ref={sentinelRef} className={styles.more}>
