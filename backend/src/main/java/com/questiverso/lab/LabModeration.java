@@ -40,6 +40,11 @@ public class LabModeration {
 		return ended;
 	}
 
+	public void separate(UUID one, UUID other) {
+		labs.findLiveHostedBy(one).forEach(labId -> rooms.kick(labId, other));
+		labs.findLiveHostedBy(other).forEach(labId -> rooms.kick(labId, one));
+	}
+
 	public void disconnect(UUID userId) {
 		rooms.disconnect(userId);
 	}

@@ -17,6 +17,7 @@ import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
 import com.questiverso.media.MediaPurpose;
 import com.questiverso.media.MediaService;
+import com.questiverso.notification.Notifications;
 import com.questiverso.media.MediaUrls;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
@@ -38,7 +39,11 @@ class ProfileService {
 
 	private final MediaService media;
 
-	ProfileService(UserRepository users, ProfileRepository profiles, Blocks blocks, MediaService media) {
+	private final Notifications notifications;
+
+	ProfileService(UserRepository users, ProfileRepository profiles, Blocks blocks, MediaService media,
+			Notifications notifications) {
+		this.notifications = notifications;
 		this.users = users;
 		this.profiles = profiles;
 		this.blocks = blocks;
@@ -82,7 +87,9 @@ class ProfileService {
 		if (blocks.between(followerId, followed.getId())) {
 			throw new ForbiddenException("Não é possível seguir esta pessoa");
 		}
-		profiles.follow(followerId, followed.getId());
+		if (profiles.follow(followerId, followed.getId())) {
+			notifications.newFollower(followed.getId(), followerId);
+		}
 		return new FollowResponse(profiles.countFollowers(followed.getId()), true);
 	}
 

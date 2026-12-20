@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.questiverso.auth.AuthenticatedUser;
 import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.NotFoundException;
+import com.questiverso.lab.LabModeration;
 import com.questiverso.user.AuthorResponse;
 import com.questiverso.user.UserRepository;
 
@@ -24,9 +25,12 @@ class BlockController {
 
 	private final UserRepository users;
 
-	BlockController(Blocks blocks, UserRepository users) {
+	private final LabModeration labs;
+
+	BlockController(Blocks blocks, UserRepository users, LabModeration labs) {
 		this.blocks = blocks;
 		this.users = users;
+		this.labs = labs;
 	}
 
 	@PutMapping("/api/users/{username}/block")
@@ -37,6 +41,7 @@ class BlockController {
 			throw new ForbiddenException("Você não pode bloquear a si mesmo");
 		}
 		blocks.add(user.getId(), target);
+		labs.separate(user.getId(), target);
 		return new BlockResponse(true);
 	}
 

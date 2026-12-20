@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { formatDate, plural } from "@/lib/format";
-import type { ModerationAction, ModerationEntry, QueueItem, ReportReason, ReportTarget } from "@/lib/types";
+import { ApiError } from "@/lib/api-error";
+import type { ModerationAction, ModerationEntry, QueueItem, ReportReason, ReportTarget, TeamMember } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
 import { MODERATION_ACTIONS, REPORT_REASONS, REPORT_TARGETS } from "@/lib/vocabulary";
 import { Avatar } from "./avatar";
@@ -25,6 +26,7 @@ const ACTION_TITLES: Record<ModerationAction, string> = {
   warn_user: "Avisar",
   end_lab: "Encerrar o laboratório",
   dismiss_report: "Descartar as denúncias",
+  remove_image: "Remover só a imagem",
 };
 
 const SUSPENSIONS = [
@@ -34,9 +36,11 @@ const SUSPENSIONS = [
   { days: null, label: "Para sempre" },
 ];
 
-export function ModerationPanel({ queue, history }: { queue: QueueItem[]; history: ModerationEntry[] }) {
+type Props = { queue: QueueItem[]; history: ModerationEntry[]; team: TeamMember[] | null };
+
+export function ModerationPanel({ queue, history, team }: Props) {
   const router = useRouter();
-  const [tab, setTab] = useState<"queue" | "history">("queue");
+  const [tab, setTab] = useState<"queue" | "history" | "team">("queue");
   const [pending, setPending] = useState<Pending | null>(null);
   const [done, setDone] = useState("");
 
@@ -52,6 +56,11 @@ export function ModerationPanel({ queue, history }: { queue: QueueItem[]; histor
           <button type="button" aria-pressed={tab === "history"} onClick={() => setTab("history")}>
             Histórico
           </button>
+          {team && (
+            <button type="button" aria-pressed={tab === "team"} onClick={() => setTab("team")}>
+              Equipe
+            </button>
+          )}
         </nav>
         <p role="status" className={styles.done}>
           {done}
@@ -70,6 +79,14 @@ export function ModerationPanel({ queue, history }: { queue: QueueItem[]; histor
             ))}
           </ul>
         )
+      ) : tab === "team" && team ? (
+        <Team
+          members={team}
+          onDone={(text) => {
+            setDone(text);
+            router.refresh();
+          }}
+        />
       ) : (
         <History entries={history} />
       )}
@@ -107,6 +124,10 @@ function QueueCard({ item, onAct }: { item: QueueItem; onAct: (pending: Pending)
         <Link href={preview.link}>{preview.title}</Link>
       </h2>
       {preview.text && <p className={styles.text}>{preview.text}</p>}
+      {preview.image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className={styles.image} src={preview.image} alt={preview.imageAlt ?? "Imagem denunciada"} loading="lazy" />
+      )}
       <Link href={`/u/${author.username}`} className={styles.author}>
         <Avatar name={author.displayName} src={author.avatar} />
         <span>
@@ -142,6 +163,11 @@ function QueueCard({ item, onAct }: { item: QueueItem; onAct: (pending: Pending)
               Esconder
             </button>
           ))}
+        {preview.image && (
+          <button type="button" className={`${button.button} ${button.quiet} ${button.small}`} onClick={() => act("remove_image")}>
+            Remover imagem
+          </button>
+        )}
         {item.targetType === "lab" && preview.text === "Ao vivo agora" && (
           <button type="button" className={`${button.button} ${button.quiet} ${button.small}`} onClick={() => act("end_lab")}>
             Encerrar
@@ -281,5 +307,76 @@ function History({ entries }: { entries: ModerationEntry[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+function Team({ members, onDone }: { members: TeamMember[]; onDone: (text: string) => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [formKey, setFormKey] = useState(0);
+  const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async (data) => {
+    const username = String(data.get("username") ?? "").trim().replace(/^@/, "");
+    if (!username) {
+      throw new ApiError(400, "Informe o @ da pessoa", { username: "Informe o @ da pessoa" });
+    }
+    await apiSend("PUT", `/api/mod/team/${encodeURIComponent(username)}`, { role: "moderator" });
+    setFormKey((key) => key + 1);
+    onDone(`@${username} agora faz parte da moderação`);
+  });
+
+  async function remove(member: TeamMember) {
+    setBusy(member.person.username);
+    setError("");
+    try {
+      await apiSend("PUT", `/api/mod/team/${encodeURIComponent(member.person.username)}`, { role: "user" });
+      onDone(`@${member.person.username} saiu da moderação`);
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : "Não foi possível mudar agora.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className={styles.team}>
+      <ul aria-label="Equipe de moderação">
+        {members.map((member) => (
+          <li key={member.person.id}>
+            <Link href={`/u/${member.person.username}`} className={styles.author}>
+              <Avatar name={member.person.displayName} src={member.person.avatar} />
+              <span>
+                {member.person.displayName} <small>@{member.person.username}</small>
+              </span>
+            </Link>
+            {member.role === "admin" ? (
+              <span className={styles.role}>Administração</span>
+            ) : (
+              <button
+                type="button"
+                className={`${button.button} ${button.plain} ${button.small}`}
+                onClick={() => remove(member)}
+                disabled={busy === member.person.username}
+              >
+                Tirar da moderação
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p role="alert" className={form.message}>
+        {error}
+      </p>
+      <form key={formKey} ref={formRef} onSubmit={onSubmit} onChange={onChange} noValidate className={styles.form}>
+        <Field label="Adicionar à moderação" hint="O @ de quem vai ajudar a moderar. A pessoa passa a ver a fila e o histórico." error={fields.username}>
+          {(control) => <input {...control} name="username" autoComplete="off" spellCheck={false} placeholder="@username" />}
+        </Field>
+        <FormMessage>{fields.role ?? message}</FormMessage>
+        <div>
+          <button type="submit" className={`${button.button} ${button.primary}`} disabled={pending}>
+            {pending ? "Adicionando..." : "Adicionar"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }

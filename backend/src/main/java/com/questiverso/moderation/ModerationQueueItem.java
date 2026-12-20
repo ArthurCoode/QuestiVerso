@@ -11,7 +11,7 @@ record ModerationQueueItem(ReportTarget targetType, UUID targetId, Preview previ
 		Map<String, Long> reasons, List<Report> latest, Instant firstAt, Instant lastAt) {
 
 	record Preview(String title, String text, AuthorResponse author, String link, boolean hidden,
-			Instant suspendedUntil) {
+			Instant suspendedUntil, String image, String imageAlt) {
 	}
 
 	record Report(String reason, String details, String reporter, Instant at) {

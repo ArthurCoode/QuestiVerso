@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ModerationPanel } from "@/components/moderation-panel";
-import { getCurrentUser, getModerationHistory, getModerationQueue } from "@/lib/api-server";
+import { getCurrentUser, getModerationHistory, getModerationQueue, getTeam } from "@/lib/api-server";
 import { loginPath } from "@/lib/params";
 import { canModerate } from "@/lib/types";
 
@@ -15,7 +15,11 @@ export default async function ModerationPage() {
   if (!canModerate(user)) {
     notFound();
   }
-  const [queue, history] = await Promise.all([getModerationQueue(), getModerationHistory()]);
+  const [queue, history, team] = await Promise.all([
+    getModerationQueue(),
+    getModerationHistory(),
+    user.role === "admin" ? getTeam() : Promise.resolve(null),
+  ]);
 
-  return <ModerationPanel queue={queue} history={history} />;
+  return <ModerationPanel queue={queue} history={history} team={team} />;
 }

@@ -172,6 +172,13 @@ class LabRepository {
 				""").param("lab", labId).param("user", userId).update();
 	}
 
+	List<UUID> findLiveHostedBy(UUID hostId) {
+		return jdbc.sql("SELECT id FROM labs WHERE host_id = :host AND status = 'live'")
+			.param("host", hostId)
+			.query(UUID.class)
+			.list();
+	}
+
 	Optional<UUID> findHost(UUID labId) {
 		return jdbc.sql("SELECT host_id FROM labs WHERE id = :id")
 			.param("id", labId)

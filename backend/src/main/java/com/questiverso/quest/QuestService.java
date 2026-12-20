@@ -24,6 +24,7 @@ import com.questiverso.block.Blocks;
 import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.GoneException;
 import com.questiverso.config.InvalidFieldException;
+import com.questiverso.config.SearchText;
 import com.questiverso.config.NotFoundException;
 import com.questiverso.media.MediaPurpose;
 import com.questiverso.media.MediaService;
@@ -164,7 +165,7 @@ class QuestService {
 		if (term.length() > MAX_SEARCH) {
 			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "q", "Use no máximo " + MAX_SEARCH + " caracteres");
 		}
-		return "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+		return SearchText.containing(term);
 	}
 
 	private static Specification<Quest> visible(Area area, QuestType type, UUID cursor, String pattern,
@@ -183,7 +184,7 @@ class QuestService {
 				conditions.add(criteria.equal(quest.get("author").get("id"), authorId));
 			}
 			if (pattern != null) {
-				conditions.add(criteria.like(criteria.lower(quest.get("title")), pattern, '\\'));
+				conditions.add(criteria.like(criteria.function("qv_fold", String.class, quest.get("title")), pattern, '\\'));
 			}
 			if (cursor != null) {
 				conditions.add(criteria.lessThan(quest.<UUID>get("id"), cursor));

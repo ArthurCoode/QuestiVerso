@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.questiverso.block.Blocks;
+import com.questiverso.config.SearchText;
 
 @Repository
 class ProfileRepository {
@@ -54,10 +55,10 @@ class ProfileRepository {
 			.set();
 	}
 
-	void follow(UUID followerId, UUID followedId) {
-		jdbc.sql("""
+	boolean follow(UUID followerId, UUID followedId) {
+		return jdbc.sql("""
 				INSERT INTO follows (follower_id, followed_id) VALUES (:follower, :followed) ON CONFLICT DO NOTHING
-				""").param("follower", followerId).param("followed", followedId).update();
+				""").param("follower", followerId).param("followed", followedId).update() > 0;
 	}
 
 	void unfollow(UUID followerId, UUID followedId) {
@@ -98,15 +99,15 @@ class ProfileRepository {
 	}
 
 	List<Row> search(String term, UUID viewerId, int limit) {
-		String contains = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+		String contains = SearchText.containing(term);
 		String prefix = contains.substring(1);
 		return jdbc.sql("""
 				SELECT u.id, u.username, u.display_name, u.avatar_id, u.bio, u.created_at FROM users u
-				WHERE u.deleted_at IS NULL AND (lower(u.username) LIKE :contains OR lower(u.display_name) LIKE :contains) AND %s
+				WHERE u.deleted_at IS NULL AND (qv_fold(u.username) LIKE :contains OR qv_fold(u.display_name) LIKE :contains) AND %s
 				ORDER BY CASE
-				    WHEN lower(u.username) = :exact THEN 0
-				    WHEN lower(u.username) LIKE :prefix THEN 1
-				    WHEN lower(u.display_name) LIKE :prefix THEN 2
+				    WHEN qv_fold(u.username) = :exact THEN 0
+				    WHEN qv_fold(u.username) LIKE :prefix THEN 1
+				    WHEN qv_fold(u.display_name) LIKE :prefix THEN 2
 				    ELSE 3 END,
 				  (SELECT count(*) FROM follows f WHERE f.followed_id = u.id) DESC,
 				  u.username
@@ -114,7 +115,7 @@ class ProfileRepository {
 				""".formatted(Blocks.notBlocked("u.id")))
 			.param("contains", contains)
 			.param("prefix", prefix)
-			.param("exact", term)
+			.param("exact", SearchText.fold(term))
 			.param("viewer", viewerId)
 			.param("limit", limit)
 			.query((row, number) -> new Row(row.getObject("id", UUID.class), row.getString("username"),

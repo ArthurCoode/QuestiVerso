@@ -27,6 +27,8 @@ export const MODERATION_ACTIONS: Record<string, string> = {
   auto_hide: "Escondido automaticamente",
   kick_from_lab: "Removeu do laboratório",
   revert_lab: "Voltou o quadro",
+  remove_image: "Removeu a imagem",
+  change_role: "Mudou o papel na equipe",
 };
 
 export const LAB_TYPES: Record<LabType, { name: string; hint: string }> = {

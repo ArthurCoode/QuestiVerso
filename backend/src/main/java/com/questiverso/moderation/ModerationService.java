@@ -21,6 +21,7 @@ import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
 import com.questiverso.config.TooManyRequestsException;
 import com.questiverso.lab.LabModeration;
+import com.questiverso.notification.Notifications;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
 
@@ -51,8 +52,11 @@ class ModerationService {
 
 	private final Clock clock;
 
+	private final Notifications notifications;
+
 	ModerationService(ModerationRepository moderation, ModerationLog log, LabModeration labs, UserRepository users,
-			Clock clock) {
+			Clock clock, Notifications notifications) {
+		this.notifications = notifications;
 		this.moderation = moderation;
 		this.log = log;
 		this.labs = labs;
@@ -76,7 +80,7 @@ class ModerationService {
 				&& hide(request.targetType(), request.targetId())) {
 			log.record(null, "auto_hide", request.targetType().value(), request.targetId(),
 					"Escondido após " + AUTO_HIDE_REPORTERS + " denúncias");
-			moderation.notify(owner, request.targetType(), request.targetId());
+			notifications.moderation(owner, request.targetType().value(), request.targetId(), "auto_hide");
 		}
 	}
 
@@ -124,7 +128,7 @@ class ModerationService {
 				requireContent(target);
 				hide(target, id);
 				moderation.closeReports(target, id, "resolved", moderatorId);
-				moderation.notify(owner, target, id);
+				notifications.moderation(owner, target.value(), id, "hide_content");
 			}
 			case RESTORE_CONTENT -> {
 				requireContent(target);
@@ -142,14 +146,14 @@ class ModerationService {
 				person.suspendUntil(until);
 				labs.disconnect(person.getId());
 				moderation.closeReports(target, id, "resolved", moderatorId);
-				moderation.notify(person.getId(), target, id);
+				notifications.moderation(person.getId(), target.value(), id, "suspend_user");
 				note = join(request.days() == null ? "Para sempre" : request.days() + (request.days() == 1 ? " dia" : " dias"), note);
 			}
 			case UNSUSPEND_USER -> requirePerson(target, id, moderator).suspendUntil(null);
 			case WARN_USER -> {
 				User person = requirePerson(target, id, moderator);
 				moderation.closeReports(target, id, "resolved", moderatorId);
-				moderation.notify(person.getId(), target, id);
+				notifications.moderation(person.getId(), target.value(), id, "warn_user");
 			}
 			case END_LAB -> {
 				if (target != ReportTarget.LAB) {
@@ -158,6 +162,19 @@ class ModerationService {
 				labs.end(id);
 			}
 			case DISMISS_REPORT -> moderation.closeReports(target, id, "dismissed", moderatorId);
+			case REMOVE_IMAGE -> {
+				if (target != ReportTarget.QUEST && target != ReportTarget.USER) {
+					throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "action", "Só quests e perfis têm imagem");
+				}
+				if (target == ReportTarget.USER) {
+					requirePerson(target, id, moderator);
+				}
+				if (!moderation.removeImage(target, id)) {
+					throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "action", "Não há imagem para remover");
+				}
+				moderation.closeReports(target, id, "resolved", moderatorId);
+				notifications.moderation(owner, target.value(), id, "remove_image");
+			}
 		}
 		log.record(moderatorId, request.action().value(), target.value(), id, note);
 	}

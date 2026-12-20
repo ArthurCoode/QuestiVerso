@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.questiverso.media.MediaUrls;
 import com.questiverso.user.AuthorResponse;
 
 @Repository
@@ -102,13 +103,6 @@ class ModerationRepository {
 			.update();
 	}
 
-	void notify(UUID userId, ReportTarget target, UUID targetId) {
-		jdbc.sql("""
-				INSERT INTO notifications (user_id, type, target_type, target_id)
-				VALUES (:user, 'moderation', :targetType, :targetId)
-				""").param("user", userId).param("targetType", target.value()).param("targetId", targetId).update();
-	}
-
 	List<OpenReport> findOpenReports(int limit) {
 		return jdbc.sql("""
 				SELECT r.target_type, r.target_id, r.reason, r.details, r.created_at, u.username
@@ -124,32 +118,55 @@ class ModerationRepository {
 	Optional<ModerationQueueItem.Preview> preview(ReportTarget target, UUID id) {
 		return switch (target) {
 			case USER -> jdbc.sql("""
-					SELECT id, username, display_name, bio, suspended_until FROM users WHERE id = :id
+					SELECT id, username, display_name, bio, suspended_until, avatar_id FROM users WHERE id = :id
 					""").param("id", id).query((row, number) -> {
 				AuthorResponse person = person(row, 1);
 				return new ModerationQueueItem.Preview("@" + person.username(), row.getString(4), person,
-						"/u/" + person.username(), false, nullableInstant(row, 5));
+						"/u/" + person.username(), false, nullableInstant(row, 5),
+						MediaUrls.of(row.getObject(6, UUID.class)), "Foto de perfil de @" + person.username());
 			}).optional();
 			case QUEST -> jdbc.sql("""
-					SELECT u.id, u.username, u.display_name, q.title, q.context, q.hidden_at IS NOT NULL, q.id
+					SELECT u.id, u.username, u.display_name, q.title, q.context, q.hidden_at IS NOT NULL, q.id, q.image_id,
+					       q.image_alt
 					FROM quests q JOIN users u ON u.id = q.author_id WHERE q.id = :id AND q.deleted_at IS NULL
 					""").param("id", id).query((row, number) -> new ModerationQueueItem.Preview(row.getString(4),
 					excerpt(row.getString(5)), person(row, 1), "/quest/" + row.getObject(7, UUID.class),
-					row.getBoolean(6), null)).optional();
+					row.getBoolean(6), null, MediaUrls.of(row.getObject(8, UUID.class)), row.getString(9))).optional();
 			case CONTRIBUTION -> jdbc.sql("""
 					SELECT u.id, u.username, u.display_name, q.title, c.body, c.hidden_at IS NOT NULL, q.id
 					FROM contributions c JOIN quests q ON q.id = c.quest_id JOIN users u ON u.id = c.author_id
 					WHERE c.id = :id AND c.deleted_at IS NULL
 					""").param("id", id).query((row, number) -> new ModerationQueueItem.Preview(row.getString(4),
 					excerpt(row.getString(5)), person(row, 1), "/quest/" + row.getObject(7, UUID.class),
-					row.getBoolean(6), null)).optional();
+					row.getBoolean(6), null, null, null)).optional();
 			case LAB -> jdbc.sql("""
 					SELECT u.id, u.username, u.display_name, coalesce(l.title, q.title), l.status, l.hidden_at IS NOT NULL, l.id
 					FROM labs l JOIN quests q ON q.id = l.quest_id JOIN users u ON u.id = l.host_id WHERE l.id = :id
 					""").param("id", id).query((row, number) -> new ModerationQueueItem.Preview(row.getString(4),
 					row.getString(5).equals("live") ? "Ao vivo agora" : "Encerrado", person(row, 1),
-					"/lab/" + row.getObject(7, UUID.class), row.getBoolean(6), null)).optional();
+					"/lab/" + row.getObject(7, UUID.class), row.getBoolean(6), null, null, null)).optional();
 		};
+	}
+
+	boolean removeImage(ReportTarget target, UUID id) {
+		String column = switch (target) {
+			case QUEST -> "image_id";
+			case USER -> "avatar_id";
+			default -> throw new IllegalArgumentException("Only quests and people have images");
+		};
+		String table = target == ReportTarget.QUEST ? "quests" : "users";
+		String alt = target == ReportTarget.QUEST ? ", image_alt = NULL" : "";
+		UUID image = jdbc.sql("SELECT %s FROM %s WHERE id = :id".formatted(column, table))
+			.param("id", id)
+			.query(UUID.class)
+			.optional()
+			.orElse(null);
+		if (image == null) {
+			return false;
+		}
+		jdbc.sql("UPDATE %s SET %s = NULL%s WHERE id = :id".formatted(table, column, alt)).param("id", id).update();
+		jdbc.sql("DELETE FROM media WHERE id = :image").param("image", image).update();
+		return true;
 	}
 
 	List<ModerationActionResponse> findRecentActions(int limit) {

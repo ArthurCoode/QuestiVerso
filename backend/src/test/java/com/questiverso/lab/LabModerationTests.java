@@ -57,6 +57,28 @@ class LabModerationTests {
 	}
 
 	@Test
+	void blockingSomeoneTakesThemOutOfYourLiveLabAtOnce() throws Exception {
+		String lab = openLab(ana);
+		String anaName = JsonPath.read(ana.get("/api/me").body(), "$.username");
+		try (LabSocketClient biaSocket = LabSocketClient.connect(port, lab, bia.sessionCookie())) {
+			biaSocket.nextText("ready");
+			assertThat(ana.put("/api/users/" + biaName + "/block").statusCode()).isEqualTo(200);
+			biaSocket.nextText("removed");
+			assertThat(biaSocket.closeCode()).isEqualTo(1000);
+		}
+		assertThat(ana.delete("/api/users/" + biaName + "/block").statusCode()).isEqualTo(200);
+
+		String biaLab = JsonPath.read(bia.post("/api/labs", """
+				{"questId":"%s","type":"explore"}""".formatted(quest)).body(), "$.id");
+		try (LabSocketClient anaSocket = LabSocketClient.connect(port, biaLab, ana.sessionCookie())) {
+			anaSocket.nextText("ready");
+			assertThat(ana.put("/api/users/" + biaName + "/block").statusCode()).isEqualTo(200);
+			anaSocket.nextText("removed");
+		}
+		assertThat(anaName).isNotBlank();
+	}
+
+	@Test
 	void theHostRemovesSomeoneWhoCannotComeBack() throws Exception {
 		String lab = openLab(ana);
 		String anaId = JsonPath.read(ana.get("/api/me").body(), "$.id");
