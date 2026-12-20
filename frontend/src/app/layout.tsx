@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { Nav } from "@/components/nav";
+import { EmailBanner } from "@/components/email-banner";
 import { ErrorReporter } from "@/components/error-reporter";
 import { JsonLd } from "@/components/json-ld";
 import { TermsGate } from "@/components/terms-gate";
@@ -46,6 +47,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </a>
         <div className="app">
           <main id="conteudo" className="view" tabIndex={-1}>
+            {user && !user.emailVerified && <EmailBanner email={user.email} />}
             {children}
           </main>
           <Suspense>

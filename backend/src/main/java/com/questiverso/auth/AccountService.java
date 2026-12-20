@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.questiverso.config.InvalidFieldException;
+import com.questiverso.mail.Emails;
 import com.questiverso.privacy.AccountEraser;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
@@ -37,8 +38,12 @@ class AccountService {
 
 	private final Clock clock;
 
+	private final Emails emails;
+
 	AccountService(UserRepository users, PasswordEncoder passwordEncoder, LoginAttempts attempts,
-			FindByIndexNameSessionRepository<? extends Session> sessions, AccountEraser eraser, Clock clock) {
+			FindByIndexNameSessionRepository<? extends Session> sessions, AccountEraser eraser, Clock clock,
+			Emails emails) {
+		this.emails = emails;
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.attempts = attempts;
@@ -85,6 +90,7 @@ class AccountService {
 		String current = request.getSession().getId();
 		endOtherSessions(userId, current);
 		request.changeSessionId();
+		emails.passwordChanged(user.getEmail(), user.getDisplayName());
 	}
 
 	void endOtherSessions(UUID userId, HttpServletRequest request) {

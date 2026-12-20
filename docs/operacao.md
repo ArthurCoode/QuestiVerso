@@ -73,6 +73,9 @@ Crie três serviços a partir deste repositório, cada um com o **Root Directory
 |---|---|---|
 | `POSTGRES_*` | backend | Banco de dados |
 | `METRICS_TOKEN` | backend e Prometheus, mesmo valor | Libera as métricas em `/api/system/prometheus`; sem ele ficam fechadas |
+| `RESEND_API_KEY` | backend | Envio dos e-mails de confirmação e de senha. Vazio: o e-mail sai só no log |
+| `MAIL_FROM` | backend | Remetente, de um domínio verificado no Resend |
+| `SITE_URL` | backend e front | No backend, monta os links dos e-mails |
 | `PROXY_SECRET` | backend e front, mesmo valor | O front informa o IP real de quem acessa; sem ele, os limites por IP valem para o IP do servidor do front |
 | `BACKEND_URL` | front | Endereço do backend usado pelo front |
 | `LAB_SOCKET_URL` | front | Endereço do WebSocket do laboratório |
@@ -89,7 +92,14 @@ Gere o `PROXY_SECRET` com, por exemplo, `openssl rand -hex 32`. Nunca o coloque 
 - Ao mudar algo importante: troque a data em `frontend/src/lib/legal.ts` (`TERMS_VERSION` e `TERMS_DATE`) e em `backend/.../privacy/Terms.java` (`CURRENT_VERSION`), com o mesmo valor. No próximo acesso, cada pessoa vê a tela "Atualizamos nossos termos" e precisa aceitar para continuar.
 - Os textos foram escritos para o lançamento fechado e devem ser revisados por um advogado antes da abertura ao público.
 
+## E-mails
+
+- Saem pelo Resend (`mail/ResendMailer`) depois que a transação termina; uma falha de envio fica no log ("Could not send the email") e não desfaz o cadastro.
+- Para verificar o domínio: no Resend, em Domains, adicione o domínio e crie os registros DNS que ele mostrar (SPF, DKIM e, de preferência, DMARC). Depois troque `MAIL_FROM` para `QuestiVerso <nao-responda@seu-dominio>`.
+- No seu computador, sem `RESEND_API_KEY`, o texto do e-mail com o link aparece no log do backend.
+
 ## Pedidos de privacidade por e-mail
 
+- Quem esqueceu a senha recupera sozinho em `/esqueci-a-senha`.
 - Cópia dos dados e exclusão a pessoa faz sozinha em Configurações. Se ela não conseguir entrar, confirme a identidade pelo e-mail da conta antes de agir.
 - Prazo da LGPD: até 15 dias para a resposta completa.

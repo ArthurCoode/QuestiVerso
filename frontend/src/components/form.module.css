@@ -179,3 +179,28 @@
 .consent + .error {
   margin-top: -1rem;
 }
+
+.notice {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--blue) 45%, transparent);
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  color: var(--chalk);
+  line-height: 1.5;
+}
+
+.notice:empty {
+  display: none;
+}
+
+.forgot {
+  justify-self: end;
+  margin-top: -0.4rem;
+  color: var(--chalk-soft);
+  font-size: 0.9rem;
+}
+
+.forgot:hover {
+  color: var(--chalk);
+}

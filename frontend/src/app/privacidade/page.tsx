@@ -96,8 +96,10 @@ export default function PrivacyPage() {
       <section id="compartilhamento">
         <h2>5. Com quem compartilhamos</h2>
         <p>
-          Só com os provedores que fazem o QuestiVerso funcionar, como a hospedagem do site e a hospedagem do servidor e do banco de dados. Eles
-          tratam os dados em nosso nome e não podem usá-los para outros fins. Alguns ficam fora do Brasil, como a Vercel, nos Estados Unidos;
+          Só com os provedores que fazem o QuestiVerso funcionar, como a hospedagem do site, a hospedagem do servidor e do banco de dados e o
+          Resend, que envia os e-mails de confirmação e de troca de senha (ele recebe só o seu e-mail, o seu nome de exibição e o texto da
+          mensagem). Eles tratam os dados em nosso nome e não podem usá-los para outros fins. Alguns ficam fora do Brasil, como a Vercel e o
+          Resend, nos Estados Unidos;
           nesses casos a transferência segue as garantias do art. 33 da LGPD, como cláusulas contratuais.
         </p>
         <p>Também entregamos dados a autoridades quando a lei ou uma ordem judicial exigir. Nunca vendemos dados.</p>
@@ -127,10 +129,16 @@ export default function PrivacyPage() {
           <li>o seu login para de funcionar, e o username e o e-mail ficam livres para uma conta nova.</li>
         </ul>
         <p>
-          O texto das quests e respostas fica guardado fora do ar, ligado a uma conta sem identificação, para apurar abusos denunciados e cumprir
-          obrigações legais (art. 16). O que você escreveu no quadro de laboratórios abertos por outras pessoas continua no replay, sem o seu
-          nome. Denúncias que você fez continuam no histórico da moderação, também sem o seu nome. Se quiser que algum desses textos seja
-          apagado de vez, escreva para {contact}.
+          O texto das quests e respostas fica guardado fora do ar por 30 dias, ligado a uma conta sem identificação, para apurar abusos
+          denunciados e cumprir obrigações legais (art. 16). Depois disso é apagado de vez, junto com as imagens e as fontes, e o mesmo vale
+          para qualquer quest ou resposta que você apagar com a conta ativa. As edições que você fez no quadro de laboratórios que abriu também
+          são apagadas 30 dias depois da exclusão da conta; o que você escreveu em laboratórios abertos por outras pessoas continua no replay,
+          sem o seu nome. Conteúdo ocultado pela moderação fica guardado enquanto puder ser contestado. Denúncias que você fez continuam no
+          histórico da moderação, também sem o seu nome. Se quiser que algum desses textos seja apagado antes, escreva para {contact}.
+        </p>
+        <p>
+          Avisos do sino são apagados depois de 90 dias. Links enviados por e-mail valem por 24 horas (confirmação) ou 1 hora (senha), funcionam
+          uma vez e são apagados em 7 dias.
         </p>
       </section>
 

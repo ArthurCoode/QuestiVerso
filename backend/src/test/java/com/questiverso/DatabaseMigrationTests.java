@@ -22,7 +22,7 @@ class DatabaseMigrationTests {
 				WHERE table_schema = 'public' AND table_name <> 'flyway_schema_history'
 				""").query(Long.class).single();
 
-		assertThat(tables).isEqualTo(21);
+		assertThat(tables).isEqualTo(22);
 	}
 
 	@Test

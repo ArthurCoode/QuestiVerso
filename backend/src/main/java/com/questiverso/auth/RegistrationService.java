@@ -43,8 +43,12 @@ class RegistrationService {
 
 	private final int registrationsPerIp;
 
+	private final EmailVerificationService verification;
+
 	RegistrationService(UserRepository users, PasswordEncoder passwordEncoder, Clock clock, RateLimiter limiter,
+			EmailVerificationService verification,
 			@Value("${questiverso.limits.registrations-per-ip:5}") int registrationsPerIp) {
+		this.verification = verification;
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.clock = clock;
@@ -57,6 +61,7 @@ class RegistrationService {
 		limiter.check(key, registrationsPerIp, PER_IP_WINDOW, TOO_MANY);
 		User created = register(request);
 		limiter.add(key, registrationsPerIp, PER_IP_WINDOW);
+		verification.sendFor(created);
 		return created;
 	}
 

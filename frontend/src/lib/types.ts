@@ -21,7 +21,7 @@ export type Author = { id: string; username: string; displayName: string; avatar
 
 export type Role = "user" | "moderator" | "admin";
 
-export type CurrentUser = Author & { email: string; role: Role; termsAccepted: boolean };
+export type CurrentUser = Author & { email: string; role: Role; termsAccepted: boolean; emailVerified: boolean };
 
 export function canModerate(user: { role: Role } | null): boolean {
   return user?.role === "moderator" || user?.role === "admin";
@@ -131,18 +131,52 @@ export type ModerationAction =
   | "unsuspend_user"
   | "warn_user"
   | "end_lab"
-  | "dismiss_report";
+  | "dismiss_report"
+  | "remove_image";
 
 export type QueueItem = {
   targetType: ReportTarget;
   targetId: string;
-  preview: { title: string; text: string | null; author: Author; link: string; hidden: boolean; suspendedUntil: string | null };
+  preview: {
+    title: string;
+    text: string | null;
+    author: Author;
+    link: string;
+    hidden: boolean;
+    suspendedUntil: string | null;
+    image: string | null;
+    imageAlt: string | null;
+  };
   reports: number;
   reasons: Partial<Record<ReportReason, number>>;
   latest: { reason: ReportReason; details: string | null; reporter: string; at: string }[];
   firstAt: string;
   lastAt: string;
 };
+
+export type TeamMember = { person: Author; role: Role };
+
+export const NOTIFICATION_TYPES = ["new_contribution", "reaction", "new_follower", "new_link", "lab_starting", "moderation"] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export const MUTABLE_NOTIFICATIONS = ["new_contribution", "reaction", "new_follower", "new_link"] as const;
+export type MutableNotification = (typeof MUTABLE_NOTIFICATIONS)[number];
+
+export type AppNotification = {
+  id: string;
+  type: NotificationType;
+  actor: Author | null;
+  count: number;
+  detail: string | null;
+  targetType: ReportTarget | null;
+  questTitle: string | null;
+  excerpt: string | null;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+};
+
+export type NotificationPage = { items: AppNotification[]; nextCursor: string | null; unread: number };
 
 export type ModerationEntry = {
   id: string;

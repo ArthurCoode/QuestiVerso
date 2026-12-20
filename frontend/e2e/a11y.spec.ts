@@ -21,7 +21,7 @@ test("the pages a visitor sees meet WCAG AA", async ({ page, browser }, info) =>
   await answer(page, "Porque o cérebro recombina pedaços de memórias em cenas novas.");
 
   const visitor = await (await browser.newContext({ ...info.project.use, baseURL: info.project.use.baseURL, storageState: info.project.use.storageState })).newPage();
-  for (const path of ["/", "/explorar", "/explorar?area=mente", quest, `${quest}?nivel=superficie`, `/u/${account.username}`, `/u/${account.username}?aba=respostas`, "/salas", "/entrar", "/cadastro", "/termos", "/privacidade", "/pagina-que-nao-existe"]) {
+  for (const path of ["/", "/explorar", "/explorar?area=mente", quest, `${quest}?nivel=superficie`, `/u/${account.username}`, `/u/${account.username}?aba=respostas`, "/salas", "/entrar", "/cadastro", "/termos", "/privacidade", "/esqueci-a-senha", "/nova-senha?codigo=x", "/confirmar-email?codigo=x", "/pagina-que-nao-existe"]) {
     await expectAccessible(visitor, path);
   }
   await visitor.close();
@@ -32,7 +32,7 @@ test("the pages a signed-in person uses meet WCAG AA", async ({ page }) => {
   const account = newAccount("Logada");
   await register(page, account);
   const quest = await createQuest(page, "Como a luz sabe o caminho mais rápido?", "Outra pergunta para conferir.");
-  for (const path of ["/", "/seguindo", "/nova", `${quest}/editar`, "/configuracoes", `/u/${account.username}`, `/u/${account.username}/seguidores`]) {
+  for (const path of ["/", "/seguindo", "/nova", `${quest}/editar`, "/configuracoes", "/notificacoes", `/u/${account.username}`, `/u/${account.username}/seguidores`]) {
     await expectAccessible(page, path);
   }
 });

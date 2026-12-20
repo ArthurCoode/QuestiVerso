@@ -54,6 +54,8 @@ public class User {
 	@Column(insertable = false, updatable = false)
 	private Instant deletedAt;
 
+	private Instant emailVerifiedAt;
+
 	protected User() {
 	}
 
@@ -80,6 +82,16 @@ public class User {
 
 	public Instant getTermsAcceptedAt() {
 		return termsAcceptedAt;
+	}
+
+	public void verifyEmail(Instant at) {
+		if (emailVerifiedAt == null) {
+			this.emailVerifiedAt = at;
+		}
+	}
+
+	public boolean isEmailVerified() {
+		return emailVerifiedAt != null;
 	}
 
 	public boolean isDeleted() {
@@ -113,6 +125,10 @@ public class User {
 
 	public boolean isModerator() {
 		return "moderator".equals(role) || "admin".equals(role);
+	}
+
+	public void changeRole(String role) {
+		this.role = role;
 	}
 
 	public boolean isAdmin() {

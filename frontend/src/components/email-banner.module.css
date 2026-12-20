@@ -1,0 +1,66 @@
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin: 0.75rem 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--amber) 9%, var(--raised));
+  font-size: 0.92rem;
+  line-height: 1.45;
+  animation: arrive 320ms var(--ease) both;
+}
+
+.banner p {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+.email {
+  overflow-wrap: anywhere;
+}
+
+.banner button {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--amber);
+  color: var(--on-amber);
+  font: 600 0.9rem var(--font-text);
+  cursor: pointer;
+  transition: background 160ms;
+}
+
+.banner button:hover:not(:disabled) {
+  background: var(--amber-bright);
+}
+
+.banner button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.banner .status {
+  flex-basis: 100%;
+  color: var(--chalk-soft);
+}
+
+.banner .status:empty {
+  display: none;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner {
+    animation: none;
+  }
+}

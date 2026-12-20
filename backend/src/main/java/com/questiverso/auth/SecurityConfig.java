@@ -56,7 +56,8 @@ class SecurityConfig {
 					"/api/system/health", "/api/system/health/**")
 				.permitAll()
 				.requestMatchers(HttpMethod.POST,
-					"/api/auth/register", "/api/auth/login", "/api/client-errors")
+					"/api/auth/register", "/api/auth/login", "/api/client-errors",
+					"/api/auth/email/verify", "/api/auth/password/forgot", "/api/auth/password/reset")
 				.permitAll()
 				.anyRequest().authenticated())
 			.csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))
