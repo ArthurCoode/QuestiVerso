@@ -16,7 +16,7 @@ A pasta `monitoring/` tem três serviços, cada um com seu `Dockerfile`:
 - **Blackbox** abre o `/api/system/health` pelo domínio do site a cada minuto, como uma pessoa faria, e mede o tempo e o certificado HTTPS.
 - **Grafana** mostra o painel "QuestiVerso" (página inicial) e manda os alertas por e-mail pelo SMTP do Resend.
 
-O painel tem cinco partes: **Agora** (site, backend, pedidos, erros, tempo de resposta, certificado e os totais da comunidade), **Tráfego** (pedidos por resultado, tempos, rotas mais usadas e mais lentas), **Erros e abusos** (5xx por rota, recusas por motivo, logins, erros do navegador), **Comunidade** (cadastros, quests, respostas, reações, laboratórios, imagens e denúncias por hora, laboratório ao vivo, espaço das imagens) e **Backend e banco por dentro** (memória, CPU, conexões com o banco, coleta de lixo, threads, tempo no ar).
+O painel tem sete partes: **Agora** (site, backend, pedidos, erros, tempo de resposta, certificado e os totais da comunidade), **Tráfego** (pedidos por resultado, tempos, rotas mais usadas e mais lentas), **Erros e abusos** (5xx por rota, recusas por motivo, logins, erros do navegador), **Comunidade** (cadastros, quests, respostas, reações, laboratórios, imagens e denúncias por hora, laboratório ao vivo), **Arquivos e backup** (espaço de imagens e vídeos, vídeos em conversão e falhas, vídeos por hora, idade do último backup), **Proteção de menores** (denúncia prioritária mais antiga, mídia de adolescentes esperando revisão, arquivos bloqueados) e **Backend e banco por dentro** (memória, CPU, conexões com o banco, coleta de lixo, threads, tempo no ar).
 
 Alertas (todos por e-mail; os críticos repetem a cada hora, os outros a cada 4 horas, e chega outro e-mail quando resolve):
 
@@ -31,6 +31,13 @@ Alertas (todos por e-mail; os críticos repetem a cada hora, os outros a cada 4 
 | Certificado perto de vencer | menos de 14 dias | aviso |
 | Muitas senhas erradas | mais de 100 logins recusados em 10 minutos | aviso |
 | Denúncias acumuladas | mais de 10 itens esperando a moderação por 1 hora | aviso |
+| Backup do banco atrasado | a cópia mais recente tem mais de 26 horas, ou não há nenhuma, por 30 minutos | crítico |
+| Vídeos falhando na conversão | mais de 3 falhas em 24 horas | aviso |
+| Vídeos presos na conversão | mais de 5 esperando por 30 minutos | aviso |
+| Denúncia envolvendo menor sem resposta | uma denúncia prioritária aberta há mais de 24 horas | crítico |
+| Imagens e vídeos de menores esperando revisão | mais de 20 por 2 horas | aviso |
+
+Limites revisados para o lançamento (20/12/2026): servem para a fase de até alguns milhares de pessoas. Com poucos pedidos por minuto, uma porcentagem de erros oscila muito, por isso o alerta de 5xx espera 5 minutos; o "Site lento" usa 1 segundo porque o p95 medido no teste de carga ficou abaixo de 100 ms. Reveja depois do primeiro mês com números reais.
 
 O painel e os alertas são arquivos do repositório: mudanças feitas na tela do Grafana não ficam. Para mudar, edite `monitoring/grafana/dashboards/questiverso.json` ou `monitoring/grafana/provisioning/alerting/rules.yaml` e publique de novo.
 
@@ -86,7 +93,10 @@ Crie três serviços a partir deste repositório, cada um com o **Root Directory
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` | backend | Imagens e vídeos no Cloudflare R2. Vazio: imagens no banco e vídeo desligado |
 | `STORAGE_LOCAL_DIR` | backend | Pasta do disco para vídeos no seu computador, quando não há R2 |
 | `REDIS_URL` | backend | Laboratório ao vivo e limites por IP divididos entre várias instâncias. Vazio: uma instância só |
+| `BACKUP_BUCKET` | backend e tarefa de backup | Bucket das cópias do banco. No backend, só para o monitor mostrar a idade da última cópia |
+| `READINESS_CHECK` | backend | `true` (padrão): com o perfil `prod`, o backend não sobe se faltar `SITE_URL` em https, `PROXY_SECRET`, `RESEND_API_KEY`, `METRICS_TOKEN` ou `S3_*`. O `docker-compose.yml` local usa `false` |
 | `MINORS_ENABLED`, `MINORS_MINIMUM_AGE` | backend | Cadastro de menores com autorização do responsável. Fica `false` até a revisão jurídica |
+| `AGE_VERIFICATION_PROVIDER` | backend | Serviço que confirma a idade do responsável: `none` (padrão, desligado) ou o nome de um adaptador. `test` só fora de produção. Com `MINORS_ENABLED=true` em produção, precisa ser um serviço real |
 
 Gere o `PROXY_SECRET` com, por exemplo, `openssl rand -hex 32`. Nunca o coloque no código nem nos docs.
 
@@ -122,8 +132,37 @@ Gere o `PROXY_SECRET` com, por exemplo, `openssl rand -hex 32`. Nunca o coloque 
 ## Perfil privado e menores
 
 - Perfil privado: quests, respostas e listas de seguidores só para quem a pessoa aceitar. As respostas dela em quests de outras pessoas continuam visíveis para quem vê aquela quest. A moderação vê tudo o que foi denunciado.
-- Menores (ECA Digital): com `MINORS_ENABLED=true`, quem tem entre `MINORS_MINIMUM_AGE` e 17 anos informa um responsável, que recebe um e-mail com o link `/autorizar`. Até ele autorizar, a conta não publica. A conta de menor é sempre privada.
-- Mantenha `MINORS_ENABLED=false` até um advogado revisar o fluxo e os Termos. Com ele desligado, a idade mínima continua 18 anos.
+- Mantenha `MINORS_ENABLED=false` até um advogado revisar o fluxo e os Termos (etapa 23, em `docs/juridico-menores.md`). Com ele desligado, a idade mínima continua 18 anos e as seções de adolescentes dos Termos, da Política e de `/seguranca` não aparecem.
+
+### Como funciona o fluxo de menores
+
+1. Quem tem entre `MINORS_MINIMUM_AGE` e 17 anos informa nome e e-mail de um responsável no cadastro. O responsável recebe o link `/autorizar?codigo=...`, válido por 7 dias. Até ele autorizar, a conta lê mas não publica.
+2. O responsável entra com a própria conta (ou cria uma) e confirma que tem 18 anos ou mais pelo serviço de `AGE_VERIFICATION_PROVIDER`. O QuestiVerso guarda só o resultado em `age_checks` e `users.age_verified_*`.
+3. Ao autorizar, nasce o vínculo em `guardian_links`. Um adulto acompanha até 10 adolescentes. O adolescente pode reenviar o convite em Configurações (até 3 por dia).
+4. No painel `/responsavel`, o responsável vê o que foi publicado, o tempo de uso e os seguidores; aprova pedidos para seguir; define limite diário (15 min a 8 h) e horário de descanso (padrão 22h às 7h); pausa a conta; baixa os dados; exclui a conta.
+5. Tudo fica no histórico `consent_events`, que aparece no painel e na exportação de dados.
+6. Às 3h15 (horário de Brasília), quem fez 18 anos perde o vínculo sozinho, e os minutos de uso com mais de 90 dias são apagados.
+
+### Proteções da conta de adolescente
+
+- Sempre privada. Não aparece na busca de pessoas nem nas listas de seguidores para quem não é aprovado, não mostra foto e bio para desconhecidos, e as respostas em quests de outras pessoas só aparecem para quem foi aprovado (função `qv_visible_to` no banco).
+- Só entra em laboratórios ao vivo de quem segue. Laboratório que teve um adolescente editando não tem replay público.
+- Imagens e vídeos enviados por adolescentes ficam "em análise" até a moderação aprovar na aba **Mídia** de `/moderacao`.
+- Bloquear um arquivo guarda o SHA-256 do original em `blocked_files`: o mesmo arquivo é recusado em qualquer envio futuro, de qualquer pessoa.
+- Denúncias sobre conteúdo de adolescentes, sobre laboratórios com adolescentes ou com o motivo "Segurança de menores" vão para o topo da fila com o selo "Prioridade: adolescente", e o alerta dispara depois de 24 horas.
+- O feed "Para você" ordena só por data e não usa sinais pessoais, para ninguém.
+
+### Relatório de transparência
+
+Na aba **Transparência** de `/moderacao`, escolha o período e baixe o CSV (`/api/mod/transparency.csv`). Ele traz denúncias por motivo, denúncias encerradas, ações da moderação e os números de proteção de menores, sem dados pessoais. Publique um por semestre.
+
+### Serviço de verificação de idade
+
+O código chama o serviço pela interface `AgeVerifier` (pacote `guardian`). Para ligar um serviço real:
+
+1. Escolha o fornecedor (ver `docs/juridico-menores.md`).
+2. Crie uma classe que implemente `AgeVerifier`: `start` pede uma sessão ao fornecedor e devolve o endereço para onde a pessoa vai; `read` confere a assinatura do retorno em `POST /api/age-checks/callback` e devolve o resultado.
+3. Registre o nome dela em `AgeVerifierConfig` e use esse nome em `AGE_VERIFICATION_PROVIDER`.
 
 ## Termos e Política de Privacidade
 
@@ -142,3 +181,51 @@ Gere o `PROXY_SECRET` com, por exemplo, `openssl rand -hex 32`. Nunca o coloque 
 - Quem esqueceu a senha recupera sozinho em `/esqueci-a-senha`.
 - Cópia dos dados e exclusão a pessoa faz sozinha em Configurações. Se ela não conseguir entrar, confirme a identidade pelo e-mail da conta antes de agir.
 - Prazo da LGPD: até 15 dias para a resposta completa.
+
+## Backup do banco
+
+A pasta `ops/backup` tem uma imagem com `pg_dump` 18 e o `aws-cli`:
+
+- `backup.sh` (padrão da imagem): faz a cópia em formato próprio do PostgreSQL, compactada, confere se ela abre (`pg_restore --list`), envia para `s3://$BACKUP_BUCKET/postgres/questiverso-<data>.dump` e apaga as cópias com mais de `BACKUP_KEEP_DAYS` dias (padrão 30). A cópia recém-enviada nunca é apagada.
+- `restore.sh [arquivo]`: baixa a cópia escolhida (ou a mais recente) e restaura no banco de `PGHOST`/`PGDATABASE`. Só roda com `CONFIRM_RESTORE=<nome do banco>`, porque apaga e recria as tabelas.
+
+Variáveis: `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, `S3_ENDPOINT`, `BACKUP_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (um token do R2 com acesso só ao bucket de backup) e, se quiser, `BACKUP_KEEP_DAYS`.
+
+Na Railway: crie um serviço com **Root Directory** `ops/backup`, preencha as variáveis e, em **Settings > Cron Schedule**, use `0 6 * * *` (todo dia às 3h de Brasília). O serviço roda, termina e espera o próximo horário.
+
+Restauração de teste (faça uma vez antes de abrir e depois a cada trimestre), num banco vazio, nunca no de produção:
+
+```
+docker build -t qv-backup ops/backup
+docker run --rm --env-file backup.env -e PGHOST=<banco de teste> -e CONFIRM_RESTORE=<nome> --entrypoint restore.sh qv-backup
+```
+
+O backend com `BACKUP_BUCKET` lê o bucket a cada hora e publica `questiverso_backup_age_hours`; o alerta "Backup do banco atrasado" avisa quando a cópia passa de 26 horas.
+
+## Teste de carga
+
+`loadtest/questiverso.js` (k6) simula visitantes lendo o feed, quests, respostas, rituais e salas e, com `LOADTEST_EMAIL` e `LOADTEST_PASSWORD`, pessoas logadas lendo o feed seguindo e as notificações. Só faz leituras.
+
+```
+docker run --rm -e BASE_URL=https://api.<dominio> -e PEAK=30 -v "%cd%/loadtest:/scripts" grafana/k6 run /scripts/questiverso.js
+```
+
+`PEAK` é o número de visitantes ao mesmo tempo (as pessoas logadas são um terço disso), `RAMP` e `HOLD` mudam a subida (1 minuto) e o tempo no pico (3 minutos). Metas: menos de 1% de falhas, p95 do feed abaixo de 800 ms e da quest e respostas abaixo de 500 ms. Rode antes de abrir, num horário sem movimento, e acompanhe o painel do Grafana enquanto roda.
+
+## Dia do lançamento (etapa 12.B)
+
+Na ordem, marcando cada item:
+
+1. **Domínio**: comprar e passar o DNS para a Cloudflare (o R2 e a detecção de abuso de imagens ficam no mesmo lugar).
+2. **R2**: criar o bucket de arquivos (com o CORS da seção do R2) e o bucket `questiverso-backups`; criar dois tokens, um para cada bucket.
+3. **Resend**: adicionar o domínio, criar os registros SPF, DKIM e DMARC na Cloudflare, esperar "Verified" e criar a chave de produção. `MAIL_FROM=QuestiVerso <ola@<dominio>>`.
+4. **Railway, banco**: criar o PostgreSQL 18.
+5. **Railway, backend**: serviço com Root Directory `backend`, domínio `api.<dominio>` e as variáveis: `POSTGRES_*`, `SITE_URL=https://<dominio>`, `PROXY_SECRET`, `METRICS_TOKEN` (novo, `openssl rand -hex 32`), `RESEND_API_KEY`, `MAIL_FROM`, `S3_*`, `BACKUP_BUCKET`. Se faltar algo, os logs dizem qual variável (`Production settings missing`).
+6. **Railway, backup**: serviço `ops/backup` com o cron. Rodar uma vez na mão e fazer a restauração de teste.
+7. **Railway, monitor**: os três serviços da seção "Na Railway" com as senhas novas. Conferir os 4 alvos `UP` e mandar um alerta de teste (Alerting > Contact points > Test).
+8. **Vercel**: domínio `<dominio>`, `SITE_URL`, `BACKEND_URL=https://api.<dominio>`, `LAB_SOCKET_URL=wss://api.<dominio>`, `PROXY_SECRET`, `LEGAL_CONTROLLER`, `PRIVACY_CONTACT_EMAIL`.
+9. **Primeiro administrador**: depois de criar a sua conta no site, `UPDATE users SET role = 'admin' WHERE username = '<seu @>';` no banco de produção.
+10. **Teste rápido em produção**: cadastro com e-mail real (o e-mail chega e confirma), quest com imagem e com vídeo, resposta, "Me fez pensar", seguir, notificação, laboratório aberto em dois aparelhos logados, denúncia e a fila em `/moderacao`, baixar meus dados.
+11. **Teste de carga** com `PEAK=30`, olhando o Grafana.
+12. **Buscadores**: Search Console e Bing com os códigos na Vercel, enviar `https://<dominio>/sitemap.xml`, medir com o Lighthouse.
+13. **Monitor externo**: UptimeRobot no `https://<dominio>/api/system/health`.

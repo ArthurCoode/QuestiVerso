@@ -276,3 +276,153 @@ groups:
         labels:
           severity: warning
         isPaused: false
+      - uid: backup-atrasado
+        title: "Backup do banco atrasado"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(questiverso_backup_age_hours)"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: outside_range, params: [0, 26]}
+        noDataState: OK
+        execErrState: Error
+        for: 30m
+        annotations:
+          summary: "A cópia mais recente do banco tem mais de 26 horas, ou não há nenhuma no bucket."
+          description: "Veja os registros da tarefa de backup na Railway (ops/backup). Sem cópia recente, uma falha no banco perde dados."
+        labels:
+          severity: critical
+        isPaused: false
+      - uid: videos-falhando
+        title: "Vídeos falhando na conversão"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(questiverso_content{kind=\"videos_failed_last_day\"})"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [3]}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "Mais de 3 vídeos falharam na conversão nas últimas 24 horas."
+          description: "Procure \"Video ... failed\" nos logs do backend. Costuma ser o ffmpeg, falta de memória ou o R2."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: videos-presos
+        title: "Vídeos presos na conversão"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(questiverso_content{kind=\"videos_processing\"})"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [5]}
+        noDataState: OK
+        execErrState: Error
+        for: 30m
+        annotations:
+          summary: "Há mais de 5 vídeos esperando conversão há 30 minutos."
+          description: "As conversões podem ter travado. Reiniciar o backend retoma os vídeos em processamento."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: denuncia-menor-parada
+        title: "Denúncia envolvendo menor sem resposta"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(questiverso_content{kind=\"priority_report_minutes\"})"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [1440]}
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "Uma denúncia que envolve adolescente está aberta há mais de 24 horas."
+          description: "Abra /moderacao: os itens marcados como prioridade aparecem no topo. Se houver risco a uma criança ou adolescente, siga o procedimento de docs/juridico-menores.md."
+        labels:
+          severity: critical
+        isPaused: false
+      - uid: midia-em-revisao
+        title: "Imagens e vídeos de menores esperando revisão"
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: "max(questiverso_content{kind=\"media_in_review\"})"
+              instant: true
+              intervalMs: 60000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [20]}
+        noDataState: OK
+        execErrState: Error
+        for: 2h
+        annotations:
+          summary: "Há mais de 20 imagens ou vídeos de adolescentes esperando revisão há 2 horas."
+          description: "Abra a aba Mídia em /moderacao. Enquanto não são revisados, esses arquivos só aparecem para o autor e o responsável."
+        labels:
+          severity: warning
+        isPaused: false

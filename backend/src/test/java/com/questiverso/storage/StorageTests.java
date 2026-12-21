@@ -9,6 +9,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.http.HttpResponse;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.UUID;
 
@@ -27,6 +28,11 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import com.jayway.jsonpath.JsonPath;
 import com.questiverso.TestcontainersConfiguration;
@@ -50,6 +56,7 @@ class StorageTests {
 		registry.add("questiverso.storage.s3.secret-key", () -> "questiverso-secret");
 		registry.add("questiverso.storage.s3.region", () -> "us-east-1");
 		registry.add("questiverso.storage.s3.create-bucket", () -> "true");
+		registry.add("questiverso.backup.bucket", () -> "questiverso-backups");
 	}
 
 	@LocalServerPort
@@ -63,6 +70,29 @@ class StorageTests {
 
 	@Autowired
 	private StorageJobs jobs;
+
+	@Autowired
+	private S3Clients clients;
+
+	@Autowired
+	private BackupWatch backups;
+
+	@Test
+	void theMonitorKnowsHowOldTheLatestBackupIs() {
+		S3Client client = clients.client();
+		client.createBucket(CreateBucketRequest.builder().bucket("questiverso-backups").build());
+		backups.refresh(Clock.systemUTC());
+		assertThat(backups.ageMinutes()).isEqualTo(-1);
+
+		client.putObject(PutObjectRequest.builder().bucket("questiverso-backups").key("postgres/2026-12-21.dump").build(),
+				RequestBody.fromBytes(new byte[] { 1, 2, 3 }));
+		client.putObject(PutObjectRequest.builder().bucket("questiverso-backups").key("outra-pasta/x").build(),
+				RequestBody.fromBytes(new byte[] { 1 }));
+		backups.refresh(Clock.offset(Clock.systemUTC(), Duration.ofHours(3)));
+
+		assertThat(backups.configured()).isTrue();
+		assertThat(backups.ageMinutes()).isBetween(170L, 190L);
+	}
 
 	@Test
 	void newImagesGoToTheBucketAndAreServedAsBefore() {
