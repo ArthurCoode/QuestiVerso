@@ -18,6 +18,7 @@ public class Notifications {
 			  AND NOT (:type = ANY (r.muted_notifications))
 			  AND (CAST(:actor AS uuid) IS NULL OR (
 			        r.id <> CAST(:actor AS uuid)
+			    AND coalesce(qv_visible_to(CAST(:actor AS uuid), r.id), false)
 			    AND NOT EXISTS (SELECT 1 FROM user_blocks b
 			                    WHERE (b.blocker_id = r.id AND b.blocked_id = CAST(:actor AS uuid))
 			                       OR (b.blocker_id = CAST(:actor AS uuid) AND b.blocked_id = r.id))
@@ -55,6 +56,10 @@ public class Notifications {
 
 	public void followAccepted(UUID requesterId, UUID targetId) {
 		insert(":recipient", requesterId, NotificationType.FOLLOW_ACCEPTED, targetId, "user", targetId, null);
+	}
+
+	public void guardian(UUID recipientId, UUID actorId, UUID minorId, String detail) {
+		insert(":recipient", recipientId, NotificationType.GUARDIAN, actorId, "user", minorId, detail);
 	}
 
 	public void newLink(UUID linkerId, Collection<UUID> questIds) {

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
-class DataExport {
+public class DataExport {
 
 	static final int PER_HOUR = 5;
 
@@ -27,7 +27,7 @@ class DataExport {
 	}
 
 	@Transactional(readOnly = true)
-	Map<String, Object> of(UUID userId) {
+	public Map<String, Object> of(UUID userId) {
 		Map<String, Object> account = rows("""
 				SELECT id, username, email, display_name, bio, birth_date, role, created_at, updated_at,
 				       suspended_until, terms_version, terms_accepted_at, private_profile,
@@ -80,6 +80,25 @@ class DataExport {
 				""", userId));
 		data.put("guardianConsent", rows("""
 				SELECT guardian_name, guardian_email, consented_at, revoked_at, created_at FROM guardian_consents WHERE user_id = :user
+				""", userId));
+		data.put("guardian", rows("""
+				SELECT g.username AS guardian, l.linked_at, l.daily_minutes, l.rest_from, l.rest_until, l.approve_followers,
+				       l.suspended_at
+				FROM guardian_links l JOIN users g ON g.id = l.guardian_id WHERE l.minor_id = :user
+				""", userId));
+		data.put("guardianOf", rows("""
+				SELECT m.username AS minor, l.linked_at FROM guardian_links l JOIN users m ON m.id = l.minor_id
+				WHERE l.guardian_id = :user ORDER BY l.linked_at
+				""", userId));
+		data.put("consentHistory", rows("""
+				SELECT e.kind, e.detail::text AS detail, a.username AS actor, e.created_at
+				FROM consent_events e LEFT JOIN users a ON a.id = e.actor_id WHERE e.minor_id = :user ORDER BY e.created_at, e.id
+				""", userId));
+		data.put("ageChecks", rows("""
+				SELECT provider, status, adult, created_at, decided_at FROM age_checks WHERE user_id = :user ORDER BY created_at
+				""", userId));
+		data.put("usage", rows("""
+				SELECT day, seconds / 60 AS minutes FROM usage_days WHERE user_id = :user ORDER BY day
 				""", userId));
 		data.put("blocked", rows("""
 				SELECT u.username, b.created_at FROM user_blocks b JOIN users u ON u.id = b.blocked_id

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.RateLimiter;
-import com.questiverso.mail.Emails;
+import com.questiverso.guardian.GuardianService;
 import com.questiverso.privacy.Terms;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
@@ -26,7 +26,6 @@ class RegistrationService {
 
 	private static final ZoneId BRAZIL = ZoneId.of("America/Sao_Paulo");
 
-	private static final Duration GUARDIAN_VALIDITY = Duration.ofDays(7);
 
 	private static final int MAX_PASSWORD_BYTES = 72;
 
@@ -48,16 +47,13 @@ class RegistrationService {
 
 	private final MinorsPolicy minors;
 
-	private final GuardianConsents guardians;
-
-	private final Emails emails;
+	private final GuardianService guardians;
 
 	RegistrationService(UserRepository users, PasswordEncoder passwordEncoder, Clock clock, RateLimiter limiter,
-			EmailVerificationService verification, MinorsPolicy minors, GuardianConsents guardians, Emails emails,
+			EmailVerificationService verification, MinorsPolicy minors, GuardianService guardians,
 			@Value("${questiverso.limits.registrations-per-ip:5}") int registrationsPerIp) {
 		this.minors = minors;
 		this.guardians = guardians;
-		this.emails = emails;
 		this.verification = verification;
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
@@ -73,9 +69,8 @@ class RegistrationService {
 		limiter.add(key, registrationsPerIp, PER_IP_WINDOW);
 		verification.sendFor(created);
 		if (minors.isMinor(request.birthDate())) {
-			String token = guardians.request(created.getId(), request.guardianName().strip(),
-					request.guardianEmail().toLowerCase(Locale.ROOT), clock.instant().plus(GUARDIAN_VALIDITY));
-			emails.guardianConsent(request.guardianEmail(), request.guardianName().strip(), created.getDisplayName(), token);
+			guardians.invite(created.getId(), created.getDisplayName(), request.guardianName().strip(),
+					request.guardianEmail().toLowerCase(Locale.ROOT));
 			return users.findById(created.getId()).orElse(created);
 		}
 		return created;

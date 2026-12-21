@@ -133,8 +133,9 @@ class ProfileRepository {
 				SELECT u.id, u.username, u.display_name, u.avatar_id, u.bio, f.created_at FROM follows f
 				JOIN users u ON u.id = f.%s
 				WHERE f.%s = :id %s AND %s
+				  AND (f.%s = CAST(:viewer AS uuid) OR coalesce(qv_visible_to(u.id, CAST(:viewer AS uuid)), false))
 				ORDER BY f.created_at DESC, u.id DESC LIMIT :limit
-				""".formatted(other, self, after, Blocks.notBlocked("u.id")))
+				""".formatted(other, self, after, Blocks.notBlocked("u.id"), self))
 			.param("id", userId)
 			.param("viewer", viewerId)
 			.param("limit", limit);
@@ -148,12 +149,21 @@ class ProfileRepository {
 			.list();
 	}
 
+	boolean visibleTo(UUID personId, UUID viewerId) {
+		return jdbc.sql("SELECT coalesce(qv_visible_to(:person, CAST(:viewer AS uuid)), false)")
+			.param("person", personId)
+			.param("viewer", viewerId, java.sql.Types.OTHER)
+			.query(Boolean.class)
+			.single();
+	}
+
 	List<Row> search(String term, UUID viewerId, int limit) {
 		String contains = SearchText.containing(term);
 		String prefix = contains.substring(1);
 		return jdbc.sql("""
 				SELECT u.id, u.username, u.display_name, u.avatar_id, u.bio, u.created_at FROM users u
 				WHERE u.deleted_at IS NULL AND (qv_fold(u.username) LIKE :contains OR qv_fold(u.display_name) LIKE :contains) AND %s
+				  AND coalesce(qv_visible_to(u.id, CAST(:viewer AS uuid)), false)
 				ORDER BY CASE
 				    WHEN qv_fold(u.username) = :exact THEN 0
 				    WHEN qv_fold(u.username) LIKE :prefix THEN 1

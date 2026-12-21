@@ -8,6 +8,7 @@ import { EmailBanner, GuardianBanner } from "@/components/email-banner";
 import { ErrorReporter } from "@/components/error-reporter";
 import { JsonLd } from "@/components/json-ld";
 import { TermsGate } from "@/components/terms-gate";
+import { UsageGuard } from "@/components/usage-guard";
 import { getCurrentUser } from "@/lib/api-server";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 import { siteGraph } from "@/lib/structured-data";
@@ -56,6 +57,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </Suspense>
         </div>
         {user && !user.termsAccepted && <TermsGate />}
+        {user?.minor && !user.guardianPending && <UsageGuard />}
         <ErrorReporter />
       </body>
     </html>

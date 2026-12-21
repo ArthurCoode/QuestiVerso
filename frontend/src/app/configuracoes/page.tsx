@@ -7,7 +7,8 @@ import { LogoutButton } from "@/components/logout-button";
 import { DeleteAccount, DownloadData } from "@/components/privacy-settings";
 import { NotificationSettings } from "@/components/notification-settings";
 import { PrivateProfileSetting } from "@/components/private-profile-setting";
-import { getBlockedPeople, getCurrentUser, getNotificationSettings } from "@/lib/api-server";
+import { MinorGuardianSection } from "@/components/minor-guardian-section";
+import { getBlockedPeople, getCurrentUser, getMyGuardian, getNotificationSettings } from "@/lib/api-server";
 import { loginPath } from "@/lib/params";
 import { canModerate } from "@/lib/types";
 import styles from "./configuracoes.module.css";
@@ -19,7 +20,7 @@ export default async function SettingsPage() {
   if (!user) {
     redirect(loginPath("/configuracoes"));
   }
-  const [blocked, settings] = await Promise.all([getBlockedPeople(), getNotificationSettings()]);
+  const [blocked, settings, guardian] = await Promise.all([getBlockedPeople(), getNotificationSettings(), user.minor ? getMyGuardian() : null]);
   const profile = `/u/${user.username}`;
 
   return (
@@ -55,11 +56,28 @@ export default async function SettingsPage() {
             <Icon name="right" />
           </Link>
         )}
+        {user.guardian && (
+          <Link href="/responsavel" className={styles.link}>
+            <Icon name="lock" />
+            <span>
+              Painel do responsável
+              <small>Limites, seguidores e atividade de quem você acompanha</small>
+            </span>
+            <Icon name="right" />
+          </Link>
+        )}
       </section>
+
+      {guardian && (
+        <section id="responsavel" className={styles.section} aria-labelledby="responsavel-titulo">
+          <h2 id="responsavel-titulo">Seu responsável</h2>
+          <MinorGuardianSection view={guardian} />
+        </section>
+      )}
 
       <section id="privacidade" className={styles.section} aria-labelledby="privacidade-titulo">
         <h2 id="privacidade-titulo">Quem vê seu perfil</h2>
-        <PrivateProfileSetting initial={user.privateProfile} locked={user.guardianPending} />
+        <PrivateProfileSetting initial={user.privateProfile} locked={user.minor} />
       </section>
 
       <section className={styles.section} aria-labelledby="seguranca-titulo">

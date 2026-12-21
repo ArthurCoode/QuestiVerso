@@ -24,6 +24,7 @@ const deck: Deck = {
     title: "Como 0 pode ser nada?",
     image: "/api/media/img",
     imageAlt: "Um zero desenhado no quadro",
+    imageReviewing: false,
     video: null,
     type: "paradox",
     areas: [{ slug: "matematica", name: "Matemática" }],

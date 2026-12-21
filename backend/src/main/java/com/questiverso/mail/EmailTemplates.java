@@ -35,7 +35,9 @@ class EmailTemplates {
 		String link = siteUrl + "/autorizar?codigo=" + encode(token);
 		return compose(to, childName + " pediu sua autorização no QuestiVerso", guardianName,
 				childName + " criou uma conta no QuestiVerso, uma rede para conversar sobre grandes perguntas, e indicou você como responsável."
-						+ " A conta fica privada e não publica nada até você autorizar.",
+						+ " A conta fica privada e não publica nada até você autorizar. Para autorizar, você entra com a sua própria conta"
+						+ " (ou cria uma), confirma a sua idade e passa a acompanhar a conta no painel do responsável, onde define"
+						+ " limites de tempo, horário de descanso e quem pode seguir.",
 				"Ver e autorizar", link,
 				"O link vale por 7 dias. Na mesma página você pode recusar."
 						+ " Se você não conhece este pedido, ignore este e-mail: a conta continua sem publicar.");

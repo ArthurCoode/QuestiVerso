@@ -54,4 +54,10 @@ describe("lab notifications", () => {
       text: "Chegou a hora do seu laboratório sobre “O tempo existe?”. Abra a sala para começar.",
     });
   });
+
+  it("tells teenagers and guardians what changed in the link", () => {
+    expect(describeNotification({ ...base, type: "guardian", detail: "linked" })).toEqual({ actor: "Ana", text: "autorizou sua conta. Agora você pode publicar" });
+    expect(describeNotification({ ...base, type: "guardian", actor: null, detail: "adult" }).actor).toBeNull();
+    expect(describeNotification({ ...base, type: "guardian", detail: "for_guardian" }).text).toContain("painel do responsável");
+  });
 });

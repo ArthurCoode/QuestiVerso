@@ -60,8 +60,20 @@ public class User {
 	@Column(name = "private_profile", nullable = false)
 	private boolean privateProfile;
 
-	@Formula("(SELECT EXISTS (SELECT 1 FROM guardian_consents g WHERE g.user_id = id AND g.consented_at IS NULL))")
+	@Formula("(qv_is_minor(birth_date) AND NOT EXISTS (SELECT 1 FROM guardian_links l WHERE l.minor_id = id AND l.suspended_at IS NULL))")
 	private boolean guardianPending;
+
+	@Formula("qv_is_minor(birth_date)")
+	private boolean minor;
+
+	@Formula("(EXISTS (SELECT 1 FROM guardian_links l WHERE l.guardian_id = id))")
+	private boolean guardian;
+
+	@Column(insertable = false, updatable = false)
+	private Instant ageVerifiedAt;
+
+	@Column(insertable = false, updatable = false)
+	private Boolean ageVerifiedAdult;
 
 	protected User() {
 	}
@@ -103,6 +115,22 @@ public class User {
 
 	public boolean isGuardianPending() {
 		return guardianPending;
+	}
+
+	public boolean isMinor() {
+		return minor;
+	}
+
+	public boolean isGuardian() {
+		return guardian;
+	}
+
+	public boolean isAgeVerified() {
+		return ageVerifiedAt != null;
+	}
+
+	public boolean isVerifiedAdult() {
+		return ageVerifiedAt != null && Boolean.TRUE.equals(ageVerifiedAdult);
 	}
 
 	public boolean isPrivateProfile() {

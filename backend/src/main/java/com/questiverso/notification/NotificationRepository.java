@@ -34,7 +34,7 @@ class NotificationRepository {
 			                  WHERE (b.blocker_id = n.user_id AND b.blocked_id = n.actor_id)
 			                     OR (b.blocker_id = n.actor_id AND b.blocked_id = n.user_id))
 			  AND (l.id IS NULL OR l.hidden_at IS NULL)
-			  AND (n.type IN ('moderation', 'new_follower', 'follow_request', 'follow_accepted') OR (
+			  AND (n.type IN ('moderation', 'new_follower', 'follow_request', 'follow_accepted', 'guardian') OR (
 			        q.id IS NOT NULL AND q.hidden_at IS NULL AND q.deleted_at IS NULL
 			    AND (c.id IS NULL OR (c.hidden_at IS NULL AND c.deleted_at IS NULL))))
 			""";
@@ -113,6 +113,8 @@ class NotificationRepository {
 		String link = switch (type) {
 			case "new_follower", "follow_accepted" -> actor == null ? null : "/u/" + actor.username();
 			case "follow_request" -> "/pedidos";
+			case "guardian" -> row.getString(8) != null && row.getString(8).endsWith("guardian") ? "/responsavel"
+					: "/configuracoes#responsavel";
 			default -> switch (targetType == null ? "" : targetType) {
 				case "lab" -> "/lab/" + targetId;
 				case "quest", "contribution" -> questId == null ? null : "/quest/" + questId;

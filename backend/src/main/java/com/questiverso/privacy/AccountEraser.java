@@ -52,6 +52,10 @@ public class AccountEraser {
 		update("DELETE FROM notifications WHERE user_id = :user", userId, null);
 		update("DELETE FROM notifications WHERE actor_id = :user", userId, null);
 		update("DELETE FROM guardian_consents WHERE user_id = :user", userId, null);
+		update("UPDATE guardian_consents SET guardian_id = NULL WHERE guardian_id = :user", userId, null);
+		update("DELETE FROM guardian_links WHERE minor_id = :user OR guardian_id = :user", userId, null);
+		update("DELETE FROM usage_days WHERE user_id = :user", userId, null);
+		update("DELETE FROM age_checks WHERE user_id = :user", userId, null);
 		update("DELETE FROM email_tokens WHERE user_id = :user", userId, null);
 		update("UPDATE users SET avatar_id = NULL WHERE id = :user", userId, null);
 		update("DELETE FROM media WHERE owner_id = :user", userId, null);

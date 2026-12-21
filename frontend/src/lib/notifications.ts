@@ -13,6 +13,12 @@ const MODERATION: Record<string, string> = {
   remove_video: "A moderação removeu um vídeo seu",
 };
 
+const GUARDIAN: Record<string, string> = {
+  linked: "autorizou sua conta. Agora você pode publicar",
+  for_guardian: "pediu para seguir a pessoa que você acompanha. Você decide no painel do responsável",
+  adult_guardian: "fez 18 anos. O painel do responsável não mostra mais esta conta",
+};
+
 function quoted(title: string | null): string {
   return title ? ` “${title}”` : "";
 }
@@ -50,6 +56,10 @@ export function describeNotification(notification: AppNotification): Notificatio
         : { actor, text: `abriu um laboratório ao vivo sobre${quoted(notification.questTitle)}` };
     case "weekly_answer":
       return { actor: null, text: `Sua resposta em${quoted(notification.questTitle)} foi a mais pensada da semana. Ela está em destaque no feed.` };
+    case "guardian":
+      return notification.detail === "adult"
+        ? { actor: null, text: "Você fez 18 anos. Sua conta não tem mais um responsável e agora é toda sua." }
+        : { actor, text: GUARDIAN[notification.detail ?? ""] ?? "tem uma novidade sobre a conta que você acompanha" };
     case "moderation": {
       const base = MODERATION[notification.detail ?? ""] ?? "A moderação analisou algo seu";
       return { actor: null, text: `${base}${notification.questTitle && notification.detail !== "suspend_user" && notification.detail !== "warn_user" ? ` em${quoted(notification.questTitle)}` : ""}.` };

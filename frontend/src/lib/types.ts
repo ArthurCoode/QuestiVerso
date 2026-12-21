@@ -28,6 +28,9 @@ export type CurrentUser = Author & {
   emailVerified: boolean;
   privateProfile: boolean;
   guardianPending: boolean;
+  minor: boolean;
+  guardian: boolean;
+  ageVerified: boolean;
 };
 
 export type Video = {
@@ -40,9 +43,14 @@ export type Video = {
   durationMs: number | null;
   width: number | null;
   height: number | null;
+  reviewing: boolean;
 };
 
 export type VideoConfig = { enabled: boolean; maxBytes: number; maxSeconds: number; types: string[] };
+
+export function withoutReviewedMedia<T extends { image: string | null; imageReviewing: boolean }>(quest: T): T {
+  return quest.imageReviewing ? { ...quest, image: null } : quest;
+}
 
 export function canModerate(user: { role: Role } | null): boolean {
   return user?.role === "moderator" || user?.role === "admin";
@@ -53,6 +61,7 @@ export type QuestSummary = {
   title: string;
   image: string | null;
   imageAlt: string | null;
+  imageReviewing: boolean;
   video: Video | null;
   type: QuestType;
   areas: Area[];
@@ -167,6 +176,7 @@ export type ModerationAction =
 export type QueueItem = {
   targetType: ReportTarget;
   targetId: string;
+  priority: boolean;
   preview: {
     title: string;
     text: string | null;
@@ -207,7 +217,7 @@ export type Rituals = { daily: DailyQuestion | null; weekly: WeeklyAnswer | null
 
 export type PlannedDay = { day: string; quest: RitualQuest | null; chosen: boolean };
 
-export const NOTIFICATION_TYPES = ["new_contribution", "reaction", "new_follower", "new_link", "lab_scheduled", "lab_starting", "moderation", "weekly_answer", "follow_request", "follow_accepted"] as const;
+export const NOTIFICATION_TYPES = ["new_contribution", "reaction", "new_follower", "new_link", "lab_scheduled", "lab_starting", "moderation", "weekly_answer", "follow_request", "follow_accepted", "guardian"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export const MUTABLE_NOTIFICATIONS = ["new_contribution", "reaction", "new_follower", "new_link", "lab_scheduled", "lab_starting", "follow_request"] as const;

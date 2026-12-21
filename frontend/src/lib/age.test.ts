@@ -14,9 +14,9 @@ describe("ageOn", () => {
 
 describe("needsGuardian", () => {
   it("asks for a guardian only when minors are allowed", () => {
-    expect(needsGuardian("2009-06-01", { minimumAge: 16, minorsEnabled: true }, today)).toBe(true);
-    expect(needsGuardian("2009-06-01", { minimumAge: 18, minorsEnabled: false }, today)).toBe(false);
-    expect(needsGuardian("1990-06-01", { minimumAge: 16, minorsEnabled: true }, today)).toBe(false);
-    expect(needsGuardian("2012-06-01", { minimumAge: 16, minorsEnabled: true }, today)).toBe(false);
+    expect(needsGuardian("2009-06-01", { minimumAge: 16, minorsEnabled: true, ageVerification: true }, today)).toBe(true);
+    expect(needsGuardian("2009-06-01", { minimumAge: 18, minorsEnabled: false, ageVerification: false }, today)).toBe(false);
+    expect(needsGuardian("1990-06-01", { minimumAge: 16, minorsEnabled: true, ageVerification: true }, today)).toBe(false);
+    expect(needsGuardian("2012-06-01", { minimumAge: 16, minorsEnabled: true, ageVerification: true }, today)).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { toApiError } from "./api-error";
 import type { RegistrationRules } from "./age";
+import type { AgeCheckStatus, GuardianRequest, MediaReviewItem, MinorDetail, MinorSummary, MinorView } from "./guardian";
 import { assembleDeck } from "./deck";
 import type {
   Area,
@@ -134,13 +135,33 @@ export async function isQuestPrivate(id: string): Promise<boolean> {
   return response.status === 403;
 }
 
-export async function getGuardianRequest(token: string): Promise<{ childName: string; guardianName: string } | null> {
+export async function getGuardianRequest(token: string): Promise<GuardianRequest | null> {
   const response = await get(`/api/auth/guardian?token=${encodeURIComponent(token)}`, false);
   return response.ok ? response.json() : null;
 }
 
 export function getRegistrationRules(): Promise<RegistrationRules> {
-  return read<RegistrationRules>("/api/auth/registration-rules").catch(() => ({ minimumAge: 18, minorsEnabled: false }));
+  return read<RegistrationRules>("/api/auth/registration-rules").catch(() => ({ minimumAge: 18, minorsEnabled: false, ageVerification: false }));
+}
+
+export function getMyGuardian(): Promise<MinorView | null> {
+  return read<MinorView>("/api/me/guardian").catch(() => null);
+}
+
+export function getAgeCheck(): Promise<AgeCheckStatus> {
+  return read<AgeCheckStatus>("/api/me/age-check").catch(() => ({ available: false, verified: false, adult: null, pending: false }));
+}
+
+export function getGuardedMinors(): Promise<MinorSummary[]> {
+  return read<MinorSummary[]>("/api/guardian/minors");
+}
+
+export function getGuardedMinor(username: string): Promise<MinorDetail | null> {
+  return readOrNull<MinorDetail>(`/api/guardian/minors/${encodeURIComponent(username)}`);
+}
+
+export function getMediaReview(): Promise<MediaReviewItem[]> {
+  return read<MediaReviewItem[]>("/api/mod/media").catch(() => []);
 }
 
 export function getFollowRequests(): Promise<Page<Person>> {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { apiSend } from "@/lib/api-client";
@@ -45,8 +46,8 @@ export function GuardianBanner() {
   return (
     <aside className={styles.banner} aria-label="Falta a autorização do responsável">
       <p>
-        <strong>Falta a autorização do seu responsável.</strong> Enviamos um e-mail para ele. Até ele autorizar, você pode ler, mas ainda não pode
-        publicar.
+        <strong>Falta a autorização do seu responsável.</strong> Enviamos um e-mail para ele. Ele precisa entrar no QuestiVerso, confirmar a idade
+        e autorizar. Até lá, você pode ler, mas ainda não pode publicar. <Link href="/configuracoes#responsavel">Ver o convite</Link>
       </p>
     </aside>
   );

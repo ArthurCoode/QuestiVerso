@@ -16,6 +16,7 @@ import com.questiverso.block.Blocks;
 import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
+import com.questiverso.guardian.MinorAccess;
 import com.questiverso.media.MediaPurpose;
 import com.questiverso.media.MediaService;
 import com.questiverso.notification.Notifications;
@@ -25,7 +26,7 @@ import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
 
 @Service
-class ProfileService {
+public class ProfileService {
 
 	private static final int PAGE_SIZE = 30;
 
@@ -49,8 +50,11 @@ class ProfileService {
 
 	private final MinorsPolicy minors;
 
+	private final MinorAccess minorAccess;
+
 	ProfileService(UserRepository users, ProfileRepository profiles, Blocks blocks, MediaService media,
-			Notifications notifications, Audience audience, MinorsPolicy minors) {
+			Notifications notifications, Audience audience, MinorsPolicy minors, MinorAccess minorAccess) {
+		this.minorAccess = minorAccess;
 		this.audience = audience;
 		this.minors = minors;
 		this.notifications = notifications;
@@ -102,7 +106,13 @@ class ProfileService {
 		}
 		if (followed.isPrivateProfile()) {
 			if (profiles.request(followerId, followed.getId())) {
-				notifications.followRequest(followed.getId(), followerId);
+				if (minorAccess.guardianApprovesFollowers(followed.getId())) {
+					minorAccess.guardianOf(followed.getId())
+						.ifPresent(guardian -> notifications.guardian(guardian, followerId, followed.getId(), "for_guardian"));
+				}
+				else {
+					notifications.followRequest(followed.getId(), followerId);
+				}
 			}
 			return new FollowResponse(profiles.countFollowers(followed.getId()), false, true);
 		}
@@ -146,6 +156,14 @@ class ProfileService {
 
 	@Transactional
 	void answerRequest(UUID userId, String username, boolean accept) {
+		if (minorAccess.guardianApprovesFollowers(userId)) {
+			throw new ForbiddenException("Quem aprova seus novos seguidores é seu responsável");
+		}
+		decideRequest(userId, username, accept);
+	}
+
+	@Transactional
+	public void decideRequest(UUID userId, String username, boolean accept) {
 		User requester = find(username);
 		if (!profiles.forgetRequest(requester.getId(), userId)) {
 			throw new NotFoundException("Pedido não encontrado");
@@ -156,7 +174,7 @@ class ProfileService {
 	}
 
 	@Transactional
-	void removeFollower(UUID userId, String username) {
+	public void removeFollower(UUID userId, String username) {
 		profiles.unfollow(find(username).getId(), userId);
 	}
 
@@ -203,8 +221,9 @@ class ProfileService {
 
 	private ProfileResponse toResponse(User user, UUID viewerId) {
 		boolean own = user.getId().equals(viewerId);
+		boolean shown = !user.isMinor() || profiles.visibleTo(user.getId(), viewerId);
 		return new ProfileResponse(user.getId(), user.getUsername(), user.getDisplayName(),
-				MediaUrls.of(user.getAvatarId()), user.getBio(),
+				shown ? MediaUrls.of(user.getAvatarId()) : null, shown ? user.getBio() : null,
 				profiles.countsOf(user.getId()), profiles.follows(viewerId, user.getId()),
 				blocks.blocks(viewerId, user.getId()), user.isPrivateProfile(), profiles.requested(viewerId, user.getId()),
 				audience.canSee(viewerId, user.getId()), own ? profiles.countRequests(user.getId()) : null);

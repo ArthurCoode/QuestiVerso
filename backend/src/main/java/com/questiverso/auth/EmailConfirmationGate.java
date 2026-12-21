@@ -10,6 +10,7 @@ import org.springframework.util.AntPathMatcher;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import com.questiverso.config.ForbiddenException;
+import com.questiverso.guardian.MinorAccess;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
 
@@ -30,15 +31,13 @@ class EmailConfirmationGate implements HandlerInterceptor {
 
 	private final UserRepository users;
 
-	static final String GUARDIAN = "Falta a autorização do seu responsável para publicar. Enviamos um e-mail para ele";
-
 	private final boolean required;
 
-	private final GuardianConsents guardians;
+	private final MinorAccess minors;
 
-	EmailConfirmationGate(UserRepository users, GuardianConsents guardians,
+	EmailConfirmationGate(UserRepository users, MinorAccess minors,
 			@Value("${questiverso.email.verification-required:true}") boolean required) {
-		this.guardians = guardians;
+		this.minors = minors;
 		this.users = users;
 		this.required = required;
 	}
@@ -53,9 +52,10 @@ class EmailConfirmationGate implements HandlerInterceptor {
 			return true;
 		}
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-		if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser principal
-				&& guardians.isPending(principal.getId())) {
-			throw new ForbiddenException(GUARDIAN);
+		if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser principal) {
+			minors.blockReason(principal.getId()).ifPresent(reason -> {
+				throw new ForbiddenException(reason);
+			});
 		}
 		if (!required) {
 			return true;

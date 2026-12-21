@@ -1,5 +1,6 @@
 package com.questiverso;
 
+import java.time.LocalDate;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.questiverso.auth.AuthenticatedUser;
 import com.questiverso.config.NotFoundException;
+import com.questiverso.guardian.GuardianService;
 import com.questiverso.mail.Mail;
 
 @RestController
@@ -23,9 +25,23 @@ class E2eSupportController {
 
 	private final RecordingMailer mailer;
 
-	E2eSupportController(JdbcClient jdbc, RecordingMailer mailer) {
+	private final GuardianService guardians;
+
+	E2eSupportController(JdbcClient jdbc, RecordingMailer mailer, GuardianService guardians) {
 		this.jdbc = jdbc;
 		this.mailer = mailer;
+		this.guardians = guardians;
+	}
+
+	@PutMapping("/api/e2e/me/teenager")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void becomeTeenager(@AuthenticationPrincipal AuthenticatedUser user, @RequestParam String guardianEmail) {
+		jdbc.sql("UPDATE users SET birth_date = ?, private_profile = true WHERE id = ?")
+			.param(LocalDate.now().minusYears(16))
+			.param(user.getId())
+			.update();
+		String name = jdbc.sql("SELECT display_name FROM users WHERE id = ?").param(user.getId()).query(String.class).single();
+		guardians.invite(user.getId(), name, "Rita", guardianEmail);
 	}
 
 	@GetMapping("/api/e2e/mail")

@@ -58,10 +58,10 @@ class SecurityConfig {
 				.permitAll()
 				.requestMatchers(HttpMethod.POST,
 					"/api/auth/register", "/api/auth/login", "/api/client-errors",
-					"/api/auth/email/verify", "/api/auth/password/forgot", "/api/auth/password/reset", "/api/auth/guardian")
+					"/api/auth/email/verify", "/api/auth/password/forgot", "/api/auth/password/reset", "/api/auth/guardian", "/api/age-checks/callback")
 				.permitAll()
 				.anyRequest().authenticated())
-			.csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))
+			.csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).ignoringRequestMatchers("/api/age-checks/callback"))
 			.logout(logout -> logout
 				.logoutUrl("/api/auth/logout")
 				.logoutSuccessHandler(

@@ -7,6 +7,7 @@ const quest = {
   title: "Por que o céu é azul?",
   image: null,
   imageAlt: null,
+  imageReviewing: false,
   video: null,
   type: "how_why",
   areas: [],

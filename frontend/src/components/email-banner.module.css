@@ -64,3 +64,6 @@
     animation: none;
   }
 }
+.banner a {
+  color: var(--amber);
+}
