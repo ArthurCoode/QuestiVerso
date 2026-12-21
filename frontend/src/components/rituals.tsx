@@ -7,7 +7,14 @@ import { Avatar } from "./avatar";
 import { Icon } from "./icons";
 import styles from "./rituals.module.css";
 
-export function DailyCard({ daily }: { daily: DailyQuestion }) {
+function originOf(daily: DailyQuestion): string {
+  if (daily.chosen) {
+    return "Escolhida pela moderação";
+  }
+  return daily.quest.answers + daily.quest.thinks > 0 ? "Sorteada entre as mais pensadas da semana" : "Uma pergunta para começar o dia";
+}
+
+export function DailyCard({ daily, archive = false }: { daily: DailyQuestion; archive?: boolean }) {
   const { quest } = daily;
   return (
     <section className={styles.daily} aria-labelledby="pergunta-do-dia">
@@ -30,11 +37,13 @@ export function DailyCard({ daily }: { daily: DailyQuestion }) {
         <Link href={`/quest/${quest.id}`} className={styles.primary}>
           Pensar nesta pergunta
         </Link>
-        <Link href="/rituais" className={styles.secondary}>
-          Perguntas anteriores
-        </Link>
+        {!archive && (
+          <Link href="/rituais" className={styles.secondary}>
+            Perguntas anteriores
+          </Link>
+        )}
       </div>
-      <p className={styles.note}>{daily.chosen ? "Escolhida pela moderação" : "Sorteada entre as mais pensadas da semana"}</p>
+      <p className={styles.note}>{originOf(daily)}</p>
     </section>
   );
 }

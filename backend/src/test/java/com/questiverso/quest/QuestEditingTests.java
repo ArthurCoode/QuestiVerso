@@ -112,7 +112,7 @@ class QuestEditingTests {
 	void aDeletedQuestDisappearsWithItsAnswersButStaysInTheDatabase() {
 		String contributions = path() + "/contributions";
 		String answer = JsonPath.read(other.post(contributions, """
-				{"depthLevel":"surface","angle":"analogy","body":"Uma resposta"}""").body(), "$.id");
+				{"depthLevel":"surface","angle":"analogy","body":"Uma resposta com vinte letras"}""").body(), "$.id");
 
 		assertThat(author.delete(path()).statusCode()).isEqualTo(204);
 
@@ -120,7 +120,7 @@ class QuestEditingTests {
 		assertThat(visitor.get("/api/quests").body()).doesNotContain(questId);
 		assertThat(visitor.get(contributions + "?level=surface").statusCode()).isEqualTo(404);
 		assertThat(other.post(contributions, """
-				{"depthLevel":"surface","angle":"analogy","body":"Outra"}""").statusCode()).isEqualTo(404);
+				{"depthLevel":"surface","angle":"analogy","body":"Outra resposta com vinte letras"}""").statusCode()).isEqualTo(404);
 		assertThat(author.put("/api/contributions/" + answer + "/reaction").statusCode()).isEqualTo(404);
 		assertThat(author.put(path(), EDITED).statusCode()).isEqualTo(404);
 		assertThat(author.delete(path()).statusCode()).isEqualTo(404);

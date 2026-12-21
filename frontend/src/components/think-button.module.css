@@ -29,6 +29,11 @@
   cursor: progress;
 }
 
+.action[data-static] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .action[data-static]:hover {
   color: var(--chalk-soft);
 }

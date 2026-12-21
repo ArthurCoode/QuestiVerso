@@ -144,7 +144,10 @@ export function AnswersSheet({ quest, state, userId, onChange, onChanged, onRepo
                     questId={quest.id}
                     level={level}
                     userId={userId}
-                    onEdit={(contribution) => onChange({ level, compose: false, editing: contribution })}
+                    onEdit={(contribution) => {
+                      setNotice(undefined);
+                      onChange({ level, compose: false, editing: contribution });
+                    }}
                     onDelete={setDeleting}
                     onReport={(contribution) =>
                       onReport({ type: "contribution", id: contribution.id, label: `Resposta de ${contribution.author.displayName}` })
@@ -163,7 +166,10 @@ export function AnswersSheet({ quest, state, userId, onChange, onChanged, onRepo
                   <button
                     type="button"
                     className={`${button.button} ${button.primary} ${button.wide}`}
-                    onClick={() => onChange({ level, compose: true })}
+                    onClick={() => {
+                      setNotice(undefined);
+                      onChange({ level, compose: true });
+                    }}
                   >
                     Responder {LEVELS[level].in}
                   </button>

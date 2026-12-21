@@ -55,11 +55,11 @@ class ContributionEditingTests {
 		reader.put(reactionPath(id));
 
 		HttpResponse<String> edited = author.put(path(id), """
-				{"angle":"math","body":"Texto novo","sources":[{"url":"https://example.org/novo"}]}""");
+				{"angle":"math","body":"Texto novo com mais de vinte letras","sources":[{"url":"https://example.org/novo"}]}""");
 
 		assertThat(edited.statusCode()).isEqualTo(200);
 		String listed = visitor.get(listPath("abyss")).body();
-		assertThat(JsonPath.<String>read(listed, "$.items[0].body")).isEqualTo("Texto novo");
+		assertThat(JsonPath.<String>read(listed, "$.items[0].body")).isEqualTo("Texto novo com mais de vinte letras");
 		assertThat(JsonPath.<String>read(listed, "$.items[0].angle")).isEqualTo("math");
 		assertThat(JsonPath.<List<String>>read(listed, "$.items[0].sources[*].url"))
 			.containsExactly("https://example.org/novo");
@@ -76,7 +76,7 @@ class ContributionEditingTests {
 		String id = contribute("surface", "");
 
 		author.put(path(id), """
-				{"depthLevel":"orbit","angle":"math","body":"Texto novo"}""");
+				{"depthLevel":"orbit","angle":"math","body":"Texto novo com mais de vinte letras"}""");
 
 		assertThat(JsonPath.<List<String>>read(visitor.get(listPath("surface")).body(), "$.items[*].id"))
 			.containsExactly(id);
@@ -88,7 +88,7 @@ class ContributionEditingTests {
 		String id = contribute("deep_dive", SOURCE);
 
 		assertThat(author.put(path(id), """
-				{"angle":"physics","body":"Texto","sources":[%s]}""".formatted(SOURCE)).statusCode()).isEqualTo(200);
+				{"angle":"physics","body":"Texto com mais de vinte letras","sources":[%s]}""".formatted(SOURCE)).statusCode()).isEqualTo(200);
 
 		assertThat(JsonPath.<Object>read(visitor.get(listPath("deep_dive")).body(), "$.items[0].editedAt")).isNull();
 	}
@@ -99,7 +99,7 @@ class ContributionEditingTests {
 		String surface = contribute("surface", "");
 
 		HttpResponse<String> withoutSource = author.put(path(deep), """
-				{"angle":"physics","body":"Texto"}""");
+				{"angle":"physics","body":"Texto com mais de vinte letras"}""");
 		HttpResponse<String> blank = author.put(path(surface), """
 				{"angle":"physics","body":"   "}""");
 
@@ -114,7 +114,7 @@ class ContributionEditingTests {
 		String id = contribute("surface", "");
 
 		HttpResponse<String> editing = reader.put(path(id), """
-				{"angle":"math","body":"Invasão"}""");
+				{"angle":"math","body":"Invasão de uma resposta alheia"}""");
 		HttpResponse<String> deleting = reader.delete(path(id));
 
 		assertThat(editing.statusCode()).isEqualTo(403);
@@ -126,7 +126,7 @@ class ContributionEditingTests {
 		ApiClient anonymous = new ApiClient(port).fetchCsrf();
 		assertThat(anonymous.put(path(id), "{}").statusCode()).isEqualTo(401);
 		assertThat(anonymous.delete(path(id)).statusCode()).isEqualTo(401);
-		assertThat(JsonPath.<String>read(visitor.get(listPath("surface")).body(), "$.items[0].body")).isEqualTo("Texto");
+		assertThat(JsonPath.<String>read(visitor.get(listPath("surface")).body(), "$.items[0].body")).isEqualTo("Texto com mais de vinte letras");
 	}
 
 	@Test
@@ -161,7 +161,7 @@ class ContributionEditingTests {
 
 	private String contribute(String level, String sources) {
 		return JsonPath.read(author.post("/api/quests/" + questId + "/contributions", """
-				{"depthLevel":"%s","angle":"physics","body":"Texto","sources":[%s]}""".formatted(level, sources))
+				{"depthLevel":"%s","angle":"physics","body":"Texto com mais de vinte letras","sources":[%s]}""".formatted(level, sources))
 			.body(), "$.id");
 	}
 

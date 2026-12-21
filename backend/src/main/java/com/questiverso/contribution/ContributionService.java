@@ -64,11 +64,21 @@ class ContributionService {
 		this.clock = clock;
 	}
 
+	static final int MIN_BODY = 20;
+
+	private static void requireLongEnough(String body) {
+		if (body.strip().codePointCount(0, body.strip().length()) < MIN_BODY) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "body",
+					"Escreva pelo menos " + MIN_BODY + " caracteres");
+		}
+	}
+
 	@Transactional
 	ContributionResponse create(UUID authorId, UUID questId, CreateContributionRequest request) {
 		Quest quest = findQuest(questId, authorId);
 		User author = users.findById(authorId)
 			.orElseThrow(() -> new InsufficientAuthenticationException("Account no longer exists"));
+		requireLongEnough(request.body());
 		if (request.depthLevel().isSourceRequired() && request.sources().isEmpty()) {
 			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "sources",
 					"Este nível exige pelo menos uma fonte");
@@ -85,6 +95,7 @@ class ContributionService {
 	@Transactional
 	ContributionResponse edit(UUID userId, UUID id, UpdateContributionRequest request) {
 		Contribution contribution = findOwn(userId, id, "Só quem escreveu a resposta pode editá-la");
+		requireLongEnough(request.body());
 		if (contribution.getDepthLevel().isSourceRequired() && request.sources().isEmpty()) {
 			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "sources",
 					"Este nível exige pelo menos uma fonte");

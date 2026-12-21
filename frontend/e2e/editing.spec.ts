@@ -61,7 +61,7 @@ test("the author edits and deletes an answer on the quest page", async ({ page }
   const author = newAccount("Autora");
   await register(page, author);
   await createQuest(page, `Uma resposta para mudar ${author.username}?`);
-  await answer(page, "Primeira versão");
+  await answer(page, "Primeira versão da minha resposta");
 
   const sheet = page.getByRole("region", { name: "Superfície" });
   const mine = sheet.getByRole("article", { name: "Resposta de Autora" });
@@ -69,11 +69,11 @@ test("the author edits and deletes an answer on the quest page", async ({ page }
   await page.getByRole("button", { name: "Editar" }).click();
   const form = sheet.getByRole("form", { name: "Editar resposta" });
   await expect(form.getByLabel("Nível")).toBeDisabled();
-  await expect(form.getByLabel("Sua resposta")).toHaveValue("Primeira versão");
-  await form.getByLabel("Sua resposta").fill("Segunda versão");
+  await expect(form.getByLabel("Sua resposta")).toHaveValue("Primeira versão da minha resposta");
+  await form.getByLabel("Sua resposta").fill("Segunda versão da minha resposta");
   await form.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Resposta atualizada." })).toBeVisible();
-  await expect(mine).toContainText("Segunda versão");
+  await expect(mine).toContainText("Segunda versão da minha resposta");
   await expect(mine.getByText("editado")).toBeVisible();
 
   await mine.getByRole("button", { name: "Opções da resposta" }).click();

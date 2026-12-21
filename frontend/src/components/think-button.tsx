@@ -35,9 +35,24 @@ export function ThinkButton({ contribution, userId, returnTo, variant, onError }
   );
 
   if (userId === contribution.author.id) {
+    const own = "Você não pode marcar a própria resposta";
     return (
-      <span className={actionClass} data-static="" title="Sua resposta. Você não reage a ela.">
-        {content("Fez pensar")}
+      <span className={styles.wrapper}>
+        <button
+          type="button"
+          className={actionClass}
+          data-static=""
+          aria-disabled="true"
+          title={own}
+          onClick={() => (onError ? onError(own) : setError(own))}
+        >
+          {content("Fez pensar")}
+        </button>
+        {!onError && (
+          <span role="status" className={styles.error}>
+            {error}
+          </span>
+        )}
       </span>
     );
   }

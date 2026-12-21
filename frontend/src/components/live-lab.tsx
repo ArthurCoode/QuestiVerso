@@ -84,11 +84,6 @@ export function LiveLab({ lab, user, socketBase }: Props) {
     };
   }, [history]);
 
-  useEffect(() => () => {
-    history.destroy();
-    doc.destroy();
-  }, [doc, history]);
-
   useEffect(() => {
     if (!editable) {
       return;

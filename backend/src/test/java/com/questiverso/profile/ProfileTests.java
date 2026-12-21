@@ -52,7 +52,7 @@ class ProfileTests {
 	void aProfileShowsWhoThePersonIsAndWhatTheyWrote() {
 		String quest = quest(ana, "Como 0 pode ser nada?");
 		String other = quest(bia, "O que é o nada na física?");
-		answer(ana, other, "Uma resposta da Ana");
+		answer(ana, other, "Uma resposta da Ana com vinte letras");
 		String hidden = quest(ana, "Uma quest que a moderação escondeu");
 		jdbc.sql("UPDATE quests SET hidden_at = now() WHERE id = ?").param(UUID.fromString(hidden)).update();
 
@@ -70,7 +70,7 @@ class ProfileTests {
 		assertThat(JsonPath.<Integer>read(biaQuests, "$.items[0].contributionCounts.abyss")).isZero();
 		String answers = visitor.get(user(anaName) + "/contributions").body();
 		assertThat(JsonPath.<List<String>>read(answers, "$.items[*].contribution.body"))
-			.containsExactly("Uma resposta da Ana");
+			.containsExactly("Uma resposta da Ana com vinte letras");
 		assertThat(JsonPath.<String>read(answers, "$.items[0].quest.title")).isEqualTo("O que é o nada na física?");
 		assertThat(visitor.get(user("ninguem_" + UUID.randomUUID().toString().substring(0, 6))).statusCode())
 			.isEqualTo(404);

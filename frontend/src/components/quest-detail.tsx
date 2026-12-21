@@ -90,6 +90,11 @@ export function QuestDetail({ deck: initialDeck, userId, initialTab }: Props) {
     }
   }
 
+  function startWriting(next: Parameters<typeof setWriting>[0]) {
+    setStatus("");
+    setWriting(next);
+  }
+
   function saved(target: DepthLevel, text: string) {
     setWriting({ compose: false });
     setTab(target);
@@ -219,7 +224,7 @@ export function QuestDetail({ deck: initialDeck, userId, initialTab }: Props) {
                 <div className={styles.levelHead}>
                   <p className={styles.soft}>{LEVELS[level].description}</p>
                   {userId ? (
-                    <button type="button" className={`${button.button} ${button.primary} ${button.small}`} onClick={() => setWriting({ compose: true })}>
+                    <button type="button" className={`${button.button} ${button.primary} ${button.small}`} onClick={() => startWriting({ compose: true })}>
                       Responder {LEVELS[level].in}
                     </button>
                   ) : (
@@ -233,7 +238,7 @@ export function QuestDetail({ deck: initialDeck, userId, initialTab }: Props) {
                   questId={quest.id}
                   level={level}
                   userId={userId}
-                  onEdit={(contribution) => setWriting({ compose: false, editing: contribution })}
+                  onEdit={(contribution) => startWriting({ compose: false, editing: contribution })}
                   onDelete={setDeletingAnswer}
                   onReport={(contribution) =>
                     setReporting({ type: "contribution", id: contribution.id, label: `Resposta de ${contribution.author.displayName}` })

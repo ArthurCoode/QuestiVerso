@@ -61,7 +61,7 @@ class ContributionTests {
 	@Test
 	void anyoneReadsAContributionWithItsSourcesInOrder() {
 		String second = "{\"url\":\"http://example.com/outro\"}";
-		HttpResponse<String> created = contribute("abyss", "Texto com é e\\nquebra", SOURCE + "," + second);
+		HttpResponse<String> created = contribute("abyss", "Texto com é e\\nquebra de linha", SOURCE + "," + second);
 		assertThat(created.statusCode()).isEqualTo(201);
 
 		HttpResponse<String> listed = list(visitor, "abyss");
@@ -71,27 +71,27 @@ class ContributionTests {
 			.isEqualTo(JsonPath.<Map<String, Object>>read(created.body(), "$"));
 		assertThat(JsonPath.<List<String>>read(listed.body(), "$.items[0].sources[*].url"))
 			.containsExactly("https://example.com/artigo", "http://example.com/outro");
-		assertThat(JsonPath.<String>read(listed.body(), "$.items[0].body")).isEqualTo("Texto com é e\nquebra");
+		assertThat(JsonPath.<String>read(listed.body(), "$.items[0].body")).isEqualTo("Texto com é e\nquebra de linha");
 		assertThat(listed.body()).doesNotContain("@example.com");
 	}
 
 	@ParameterizedTest
 	@CsvSource({ "surface, 201", "orbit, 201", "deep_dive, 400", "abyss, 400" })
 	void onlyTheDeepLevelsRequireASource(String level, int statusWithoutSource) {
-		HttpResponse<String> withoutSource = contribute(level, "Texto", "");
+		HttpResponse<String> withoutSource = contribute(level, "Texto com mais de vinte letras", "");
 
 		assertThat(withoutSource.statusCode()).isEqualTo(statusWithoutSource);
 		if (statusWithoutSource == 400) {
 			assertThat(JsonPath.<String>read(withoutSource.body(), "$.errors.sources")).isNotBlank();
 		}
-		assertThat(contribute(level, "Texto", SOURCE).statusCode()).isEqualTo(201);
+		assertThat(contribute(level, "Texto com mais de vinte letras", SOURCE).statusCode()).isEqualTo(201);
 	}
 
 	@ParameterizedTest
 	@EnumSource(Angle.class)
 	void acceptsEveryAngleAllowedByTheDatabase(Angle angle) {
 		assertThat(author.post(contributionsPath(), """
-				{"depthLevel":"surface","angle":"%s","body":"Texto"}""".formatted(angle.value())).statusCode())
+				{"depthLevel":"surface","angle":"%s","body":"Texto com mais de vinte letras"}""".formatted(angle.value())).statusCode())
 			.isEqualTo(201);
 	}
 
@@ -99,12 +99,12 @@ class ContributionTests {
 	@CsvSource(delimiter = '|', textBlock = """
 			body           | {"depthLevel":"surface","angle":"math","body":"   "}
 			body           | {"depthLevel":"surface","angle":"math","body":"a\\u0000b"}
-			depthLevel     | {"angle":"math","body":"Texto"}
-			angle          | {"depthLevel":"surface","body":"Texto"}
-			sources[0].url | {"depthLevel":"surface","angle":"math","body":"Texto","sources":[{"url":"javascript:alert(1)"}]}
-			sources[0].url | {"depthLevel":"surface","angle":"math","body":"Texto","sources":[{"url":"https://a b"}]}
-			sources[0].url | {"depthLevel":"surface","angle":"math","body":"Texto","sources":[{"title":"Sem link"}]}
-			sources[0]     | {"depthLevel":"surface","angle":"math","body":"Texto","sources":[null]}
+			depthLevel     | {"angle":"math","body":"Texto com mais de vinte letras"}
+			angle          | {"depthLevel":"surface","body":"Texto com mais de vinte letras"}
+			sources[0].url | {"depthLevel":"surface","angle":"math","body":"Texto com mais de vinte letras","sources":[{"url":"javascript:alert(1)"}]}
+			sources[0].url | {"depthLevel":"surface","angle":"math","body":"Texto com mais de vinte letras","sources":[{"url":"https://a b"}]}
+			sources[0].url | {"depthLevel":"surface","angle":"math","body":"Texto com mais de vinte letras","sources":[{"title":"Sem link"}]}
+			sources[0]     | {"depthLevel":"surface","angle":"math","body":"Texto com mais de vinte letras","sources":[null]}
 			""")
 	void rejectsInvalidFields(String field, String json) {
 		HttpResponse<String> response = author.post(contributionsPath(), json);
@@ -114,18 +114,38 @@ class ContributionTests {
 	}
 
 	@Test
+	void answersNeedAtLeastTwentyCharacters() {
+		HttpResponse<String> tooShort = contribute("surface", "oi" + " ".repeat(30), "");
+
+		assertThat(tooShort.statusCode()).isEqualTo(400);
+		assertThat(JsonPath.<String>read(tooShort.body(), "$.errors.body")).isEqualTo("Escreva pelo menos 20 caracteres");
+		assertThat(contribute("surface", "a".repeat(20), "").statusCode()).isEqualTo(201);
+	}
+
+	@Test
+	void invalidIdsAnswerInPortuguese() {
+		HttpResponse<String> path = visitor.get("/api/quests/abc");
+		HttpResponse<String> query = visitor.get(contributionsPath() + "?level=abc");
+
+		assertThat(path.statusCode()).isEqualTo(404);
+		assertThat(JsonPath.<String>read(path.body(), "$.detail")).isEqualTo("Não encontramos o que você pediu");
+		assertThat(query.statusCode()).isEqualTo(400);
+		assertThat(JsonPath.<String>read(query.body(), "$.detail")).doesNotContain("Failed");
+	}
+
+	@Test
 	void enforcesTheMaximumLengths() {
 		assertThat(contribute("surface", "a".repeat(20000), "").statusCode()).isEqualTo(201);
 		assertThat(contribute("surface", "a".repeat(20001), "").statusCode()).isEqualTo(400);
-		assertThat(contribute("surface", "Texto", String.join(",", Collections.nCopies(10, SOURCE))).statusCode())
+		assertThat(contribute("surface", "Texto com mais de vinte letras", String.join(",", Collections.nCopies(10, SOURCE))).statusCode())
 			.isEqualTo(201);
-		assertThat(contribute("surface", "Texto", String.join(",", Collections.nCopies(11, SOURCE))).statusCode())
+		assertThat(contribute("surface", "Texto com mais de vinte letras", String.join(",", Collections.nCopies(11, SOURCE))).statusCode())
 			.isEqualTo(400);
 	}
 
 	@Test
 	void writingRequiresLogin() {
-		String id = idOf(contribute("surface", "Texto", ""));
+		String id = idOf(contribute("surface", "Texto com mais de vinte letras", ""));
 		ApiClient anonymous = new ApiClient(port).fetchCsrf();
 
 		assertThat(anonymous.post(contributionsPath(), "{}").statusCode()).isEqualTo(401);
@@ -135,10 +155,10 @@ class ContributionTests {
 
 	@Test
 	void theQuestShowsHowManyContributionsEachLevelHas() {
-		contribute("surface", "Texto", "");
-		contribute("surface", "Texto", "");
-		contribute("abyss", "Texto", SOURCE);
-		hide("contributions", idOf(contribute("orbit", "Texto", "")));
+		contribute("surface", "Texto com mais de vinte letras", "");
+		contribute("surface", "Texto com mais de vinte letras", "");
+		contribute("abyss", "Texto com mais de vinte letras", SOURCE);
+		hide("contributions", idOf(contribute("orbit", "Texto com mais de vinte letras", "")));
 
 		String quest = visitor.get("/api/quests/" + questId).body();
 
@@ -148,7 +168,7 @@ class ContributionTests {
 
 	@Test
 	void reactingTwiceCountsOnceAndCanBeUndone() {
-		String id = idOf(contribute("surface", "Texto", ""));
+		String id = idOf(contribute("surface", "Texto com mais de vinte letras", ""));
 
 		assertReaction(reader.put(reactionPath(id)), 1, true);
 		assertReaction(reader.put(reactionPath(id)), 1, true);
@@ -162,7 +182,7 @@ class ContributionTests {
 
 	@Test
 	void simultaneousReactionsFromOnePersonCountOnce() throws Exception {
-		String id = idOf(contribute("surface", "Texto", ""));
+		String id = idOf(contribute("surface", "Texto com mais de vinte letras", ""));
 		List<Callable<HttpResponse<String>>> clicks = Collections.nCopies(8, () -> reader.put(reactionPath(id)));
 
 		try (ExecutorService threads = Executors.newFixedThreadPool(8)) {
@@ -176,7 +196,7 @@ class ContributionTests {
 
 	@Test
 	void authorsCannotReactToTheirOwnContribution() {
-		String id = idOf(contribute("surface", "Texto", ""));
+		String id = idOf(contribute("surface", "Texto com mais de vinte letras", ""));
 
 		assertThat(author.put(reactionPath(id)).statusCode()).isEqualTo(403);
 		assertThat(JsonPath.<Integer>read(list(visitor, "surface").body(), "$.items[0].thinkCount")).isZero();
@@ -184,7 +204,7 @@ class ContributionTests {
 
 	@Test
 	void updatedAtChangesOnlyWithTheContent() {
-		String id = idOf(contribute("surface", "Texto", ""));
+		String id = idOf(contribute("surface", "Texto com mais de vinte letras", ""));
 		String original = updatedAt(id);
 
 		reader.put(reactionPath(id));
@@ -198,9 +218,9 @@ class ContributionTests {
 	void pagesFromMostToLeastThoughtProvokingWithinTheLevel() {
 		List<String> created = new ArrayList<>();
 		for (int i = 0; i < 25; i++) {
-			created.add(idOf(contribute("surface", "Texto " + i, "")));
+			created.add(idOf(contribute("surface", "Texto com mais de vinte letras " + i, "")));
 		}
-		contribute("orbit", "Outro nível", "");
+		contribute("orbit", "Outro nível com mais de vinte letras", "");
 		setThinkCount(created.get(3), 10);
 		setThinkCount(created.get(7), 5);
 		List<String> expected = new ArrayList<>(created.reversed());
@@ -227,7 +247,7 @@ class ContributionTests {
 
 	@Test
 	void hiddenContributionsDisappearAndCannotReceiveReactions() {
-		String id = idOf(contribute("surface", "Texto", ""));
+		String id = idOf(contribute("surface", "Texto com mais de vinte letras", ""));
 		hide("contributions", id);
 
 		assertThat(idsIn(list(visitor, "surface").body())).isEmpty();
@@ -236,11 +256,11 @@ class ContributionTests {
 
 	@Test
 	void aHiddenQuestClosesItsContributions() {
-		String id = idOf(contribute("surface", "Texto", ""));
+		String id = idOf(contribute("surface", "Texto com mais de vinte letras", ""));
 		hide("quests", questId);
 
 		assertThat(list(visitor, "surface").statusCode()).isEqualTo(404);
-		assertThat(contribute("surface", "Texto", "").statusCode()).isEqualTo(404);
+		assertThat(contribute("surface", "Texto com mais de vinte letras", "").statusCode()).isEqualTo(404);
 		assertThat(reader.put(reactionPath(id)).statusCode()).isEqualTo(404);
 	}
 

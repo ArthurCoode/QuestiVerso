@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { apiSend } from "@/lib/api-client";
+import { ApiError } from "@/lib/api-error";
 import { ANGLES, DEPTH_LEVELS, type Contribution, type DepthLevel } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
 import { ANGLE_NAMES, LEVELS } from "@/lib/vocabulary";
@@ -11,6 +12,11 @@ import form from "./form.module.css";
 import { RichText } from "./rich-text";
 
 const MAX_SOURCES = 10;
+const MIN_BODY = 20;
+
+function bodyProblem(body: string): string | null {
+  return [...body.trim()].length < MIN_BODY ? `Escreva pelo menos ${MIN_BODY} caracteres` : null;
+}
 
 type SourceDraft = { key: number; url: string; title: string };
 
@@ -37,6 +43,10 @@ export function ContributionComposer({ questId, level, editing, onCancel, onSave
   const visibleSources = sourceRequired && sources.length === 0 ? [{ key: 0, url: "", title: "" }] : sources;
 
   const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async (data) => {
+    const short = bodyProblem(body);
+    if (short) {
+      throw new ApiError(400, short, { body: short });
+    }
     const content = {
       angle: data.get("angle"),
       body,
@@ -88,7 +98,7 @@ export function ContributionComposer({ questId, level, editing, onCancel, onSave
 
       <Field
         label="Sua resposta"
-        hint="Para fórmulas, escreva entre cifrões: $E = mc^2$. Pule uma linha para abrir um parágrafo."
+        hint={`Pelo menos ${MIN_BODY} caracteres. Para fórmulas, escreva entre cifrões: $E = mc^2$. Pule uma linha para abrir um parágrafo.`}
         error={fields.body}
       >
         {(control) => (

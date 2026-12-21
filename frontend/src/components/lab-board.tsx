@@ -241,8 +241,24 @@ export function LabBoard({ doc, editable, tool, ink, me, zoom, cursors = [], nam
   );
 }
 
+function useCardText(doc: Y.Doc, card: Card): [string, (value: string) => void] {
+  const [draft, setDraft] = useState(card.text);
+  const [seen, setSeen] = useState(card.text);
+  if (card.text !== seen) {
+    setSeen(card.text);
+    setDraft(card.text);
+  }
+  function change(value: string) {
+    const next = value.slice(0, MAX_CARD_TEXT);
+    setDraft(next);
+    editCard(doc, card.id, next);
+  }
+  return [draft, change];
+}
+
 function BoardCard({ card, doc, editable, author, scale }: { card: Card; doc: Y.Doc; editable: boolean; author?: string; scale: number }) {
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const [text, setText] = useCardText(doc, card);
   const kind = card.kind === "formula" ? "Fórmula" : "Nota";
 
   function onDragStart(event: ReactPointerEvent<HTMLElement>) {
@@ -287,12 +303,12 @@ function BoardCard({ card, doc, editable, author, scale }: { card: Card; doc: Y.
       </header>
       {card.kind === "formula" ? (
         <div className={styles.formula}>
-          {card.text.trim() ? <Formula value={card.text} display /> : <span className={styles.placeholder}>Fórmula vazia</span>}
+          {text.trim() ? <Formula value={text} display /> : <span className={styles.placeholder}>Fórmula vazia</span>}
           {editable && (
             <input
-              value={card.text}
+              value={text}
               maxLength={MAX_CARD_TEXT}
-              onChange={(event) => editCard(doc, card.id, event.target.value)}
+              onChange={(event) => setText(event.target.value)}
               aria-label="Fórmula em LaTeX"
               placeholder="E = mc^2"
               spellCheck={false}
@@ -302,10 +318,10 @@ function BoardCard({ card, doc, editable, author, scale }: { card: Card; doc: Y.
       ) : editable ? (
         <textarea
           className={styles.note}
-          value={card.text}
+          value={text}
           maxLength={MAX_CARD_TEXT}
           rows={4}
-          onChange={(event) => editCard(doc, card.id, event.target.value)}
+          onChange={(event) => setText(event.target.value)}
           aria-label="Texto da nota"
           placeholder="Escreva uma ideia..."
         />

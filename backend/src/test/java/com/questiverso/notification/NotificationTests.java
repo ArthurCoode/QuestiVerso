@@ -67,7 +67,7 @@ class NotificationTests {
 		HttpResponse<String> biaPage = bia.client.get("/api/me/notifications");
 		assertThat(JsonPath.<List<String>>read(biaPage.body(), "$.items[*].type")).containsExactly("reaction");
 		assertThat(JsonPath.<Integer>read(biaPage.body(), "$.items[0].count")).isEqualTo(2);
-		assertThat(JsonPath.<String>read(biaPage.body(), "$.items[0].excerpt")).isEqualTo("Uma resposta de Bia");
+		assertThat(JsonPath.<String>read(biaPage.body(), "$.items[0].excerpt")).isEqualTo("Uma resposta pensada por Bia");
 
 		assertThat(JsonPath.<List<String>>read(caio.client.get("/api/me/notifications").body(), "$.items[*].type"))
 			.as("nobody is told about their own actions")
@@ -159,7 +159,7 @@ class NotificationTests {
 	}
 
 	private String answer(Person author, String quest) {
-		String body = "Uma resposta de " + jdbc.sql("SELECT display_name FROM users WHERE username = ?")
+		String body = "Uma resposta pensada por " + jdbc.sql("SELECT display_name FROM users WHERE username = ?")
 			.param(author.name)
 			.query(String.class)
 			.single();

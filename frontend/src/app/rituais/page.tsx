@@ -50,10 +50,10 @@ export default async function RitualsPage({ searchParams }: PageProps<"/rituais"
         </>
       ) : (
         <>
-          {today.daily && <DailyCard daily={today.daily} />}
+          {today.daily && <DailyCard daily={today.daily} archive />}
           <h2 className={styles.section}>Dias anteriores</h2>
           {daily.length === 0 ? (
-            <p className={styles.empty}>As perguntas dos próximos dias aparecem aqui.</p>
+            <p className={styles.empty}>Ainda não há perguntas de dias anteriores. Cada pergunta do dia entra aqui quando o dia acaba.</p>
           ) : (
             <ol className={styles.days} aria-label="Perguntas anteriores">
               {daily.map((item) => (

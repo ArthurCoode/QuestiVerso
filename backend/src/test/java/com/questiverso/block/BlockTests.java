@@ -46,8 +46,8 @@ class BlockTests {
 		bia = ApiClient.loggedIn(port, biaName);
 		anaQuest = quest(ana, "Quest da Ana sobre o vácuo");
 		biaQuest = quest(bia, "Quest da Bia sobre o tempo");
-		answer(bia, anaQuest, "Resposta da Bia");
-		answer(ana, biaQuest, "Resposta da Ana");
+		answer(bia, anaQuest, "Resposta da Bia com vinte letras");
+		answer(ana, biaQuest, "Resposta da Ana com vinte letras");
 		ana.put("/api/users/" + biaName + "/follow");
 		bia.put("/api/users/" + anaName + "/follow");
 	}
@@ -73,7 +73,7 @@ class BlockTests {
 		assertThat(JsonPath.<List<String>>read(ana.get("/api/quests/" + anaQuest + "/contributions?level=surface").body(),
 				"$.items[*].body")).isEmpty();
 		assertThat(JsonPath.<List<String>>read(visitor.get("/api/quests/" + anaQuest + "/contributions?level=surface")
-			.body(), "$.items[*].body")).containsExactly("Resposta da Bia");
+			.body(), "$.items[*].body")).containsExactly("Resposta da Bia com vinte letras");
 		assertThat(JsonPath.<List<Object>>read(ana.get("/api/users/" + biaName + "/contributions").body(), "$.items"))
 			.isEmpty();
 		assertThat(JsonPath.<List<Object>>read(ana.get("/api/feed").body(),
@@ -81,7 +81,7 @@ class BlockTests {
 
 		assertThat(bia.put("/api/users/" + anaName + "/follow").statusCode()).isEqualTo(403);
 		assertThat(bia.post("/api/quests/" + anaQuest + "/contributions", """
-				{"depthLevel":"surface","angle":"physics","body":"Outra"}""").statusCode()).isEqualTo(404);
+				{"depthLevel":"surface","angle":"physics","body":"Outra resposta com vinte letras"}""").statusCode()).isEqualTo(404);
 		assertThat(JsonPath.<List<String>>read(ana.get("/api/me/blocks").body(), "$[*].username"))
 			.containsExactly(biaName);
 	}

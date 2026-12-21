@@ -48,9 +48,9 @@ class FeedTests {
 	@Test
 	void forYouBringsEachQuestWithItsBestAnswerPerLevel() {
 		String quest = quest(stranger, "Uma quest com respostas no feed");
-		String weak = answer(ana, quest, "surface", "Resposta fraca", "");
-		String strong = answer(stranger, quest, "surface", "Resposta forte", "");
-		answer(ana, quest, "abyss", "No abismo", "{\"url\":\"https://example.com\"}");
+		String weak = answer(ana, quest, "surface", "Resposta fraca com vinte letras", "");
+		String strong = answer(stranger, quest, "surface", "Resposta forte com vinte letras", "");
+		answer(ana, quest, "abyss", "No abismo com mais de vinte letras", "{\"url\":\"https://example.com\"}");
 		reader.put("/api/contributions/" + strong + "/reaction");
 
 		String item = itemOf(reader.get("/api/feed").body(), quest);
@@ -89,7 +89,7 @@ class FeedTests {
 		String answered = quest(stranger, "A Ana respondeu esta");
 		String ignored = quest(stranger, "Ninguém que eu sigo mexeu aqui");
 		reader.put("/api/users/" + anaName + "/follow");
-		answer(ana, answered, "abyss", "Resposta da Ana", "{\"url\":\"https://example.com\"}");
+		answer(ana, answered, "abyss", "Resposta da Ana com vinte letras", "{\"url\":\"https://example.com\"}");
 
 		String feed = reader.get("/api/feed?tab=following").body();
 
@@ -107,7 +107,7 @@ class FeedTests {
 		String deleted = quest(ana, "A Ana apagou esta");
 		String hidden = quest(ana, "A moderação escondeu esta");
 		String answered = quest(stranger, "Só a resposta escondida é da Ana");
-		String answer = answer(ana, answered, "surface", "Escondida", "");
+		String answer = answer(ana, answered, "surface", "Resposta escondida com vinte letras", "");
 		reader.put("/api/users/" + anaName + "/follow");
 
 		ana.delete("/api/quests/" + deleted);
