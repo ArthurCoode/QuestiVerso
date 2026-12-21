@@ -33,6 +33,9 @@ public class Video {
 	@Formula("captions IS NOT NULL")
 	private boolean captioned;
 
+	@Formula("review_status = 'pending'")
+	private boolean reviewing;
+
 	protected Video() {
 	}
 
@@ -62,6 +65,10 @@ public class Video {
 
 	public boolean isCaptioned() {
 		return captioned;
+	}
+
+	public boolean isReviewing() {
+		return reviewing;
 	}
 
 }

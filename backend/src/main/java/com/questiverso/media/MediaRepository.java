@@ -24,11 +24,15 @@ class MediaRepository {
 		return jdbc.sql("SELECT uuidv7()").query(UUID.class).single();
 	}
 
-	void insert(UUID id, UUID ownerId, MediaPurpose purpose, ImageProcessor.Processed image, String storageKey) {
+	void insert(UUID id, UUID ownerId, MediaPurpose purpose, ImageProcessor.Processed image, String storageKey,
+			String sha256, boolean needsReview) {
 		jdbc.sql("""
-				INSERT INTO media (id, owner_id, purpose, content_type, width, height, bytes, storage_key, size_bytes)
-				VALUES (:id, :owner, :purpose, 'image/jpeg', :width, :height, :bytes, :key, :size)
+				INSERT INTO media (id, owner_id, purpose, content_type, width, height, bytes, storage_key, size_bytes,
+				                   original_sha256, review_status)
+				VALUES (:id, :owner, :purpose, 'image/jpeg', :width, :height, :bytes, :key, :size, :sha, :review)
 				""")
+			.param("sha", sha256)
+			.param("review", needsReview ? "pending" : "approved")
 			.param("id", id)
 			.param("owner", ownerId)
 			.param("purpose", purpose.value())
@@ -51,11 +55,19 @@ class MediaRepository {
 	Optional<Stored> findReadable(UUID id, UUID viewerId) {
 		return jdbc.sql("""
 				SELECT m.bytes, m.storage_key, m.owner_id,
-				       EXISTS (SELECT 1 FROM users u WHERE u.avatar_id = m.id)
-				       OR EXISTS (SELECT 1 FROM quests q WHERE q.image_id = m.id
-				                  AND q.hidden_at IS NULL AND q.deleted_at IS NULL AND %s) AS public,
-				       EXISTS (SELECT 1 FROM quests q WHERE q.image_id = m.id
-				               AND q.hidden_at IS NULL AND q.deleted_at IS NULL AND %s) AS shared
+				       m.review_status = 'approved' AND (
+				           EXISTS (SELECT 1 FROM users u WHERE u.avatar_id = m.id AND NOT qv_is_minor(u.birth_date))
+				           OR EXISTS (SELECT 1 FROM quests q WHERE q.image_id = m.id
+				                      AND q.hidden_at IS NULL AND q.deleted_at IS NULL AND %s)) AS public,
+				       (m.review_status = 'approved' AND (
+				           EXISTS (SELECT 1 FROM users u WHERE u.avatar_id = m.id
+				                   AND coalesce(qv_visible_to(u.id, CAST(:viewer AS uuid)), false))
+				           OR EXISTS (SELECT 1 FROM quests q WHERE q.image_id = m.id
+				                      AND q.hidden_at IS NULL AND q.deleted_at IS NULL AND %s)))
+				       OR EXISTS (SELECT 1 FROM guardian_links g WHERE g.minor_id = m.owner_id
+				                  AND g.guardian_id = CAST(:viewer AS uuid))
+				       OR EXISTS (SELECT 1 FROM users x WHERE x.id = CAST(:viewer AS uuid) AND x.role IN ('moderator', 'admin'))
+				       AS shared
 				FROM media m WHERE m.id = :id
 				""".formatted(Audience.isOpen("q.author_id"), Audience.canSee("q.author_id")))
 			.param("id", id)

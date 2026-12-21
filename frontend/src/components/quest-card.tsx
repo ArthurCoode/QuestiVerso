@@ -7,7 +7,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { bestOf, depthOf } from "@/lib/card";
 import { totalAnswers } from "@/lib/feed";
 import { plural, timeAgo } from "@/lib/format";
-import { DEPTH_LEVELS, type Contribution, type DepthLevel, type Quest, type QuestSummary, type Reason, type ReportSubject } from "@/lib/types";
+import { DEPTH_LEVELS, withoutReviewedMedia, type Contribution, type DepthLevel, type Quest, type QuestSummary, type Reason, type ReportSubject } from "@/lib/types";
 import { LEVELS, TYPES } from "@/lib/vocabulary";
 import { ActionMenu, type Action } from "./action-menu";
 import { Avatar } from "./avatar";
@@ -76,7 +76,8 @@ export function QuestMedia({ quest, title, sizes, tags = true, eager = false }: 
   );
 }
 
-export function QuestCard({ quest, top, reason, userId, onAnswers, onWormholes, onLabs, onShare, onDelete, onReport, onError, eager = false }: Props) {
+export function QuestCard({ quest: received, top, reason, userId, onAnswers, onWormholes, onLabs, onShare, onDelete, onReport, onError, eager = false }: Props) {
+  const quest = withoutReviewedMedia(received);
   const router = useRouter();
   const href = `/quest/${quest.id}`;
   const titleId = `card-${quest.id}`;

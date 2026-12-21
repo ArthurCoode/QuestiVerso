@@ -33,6 +33,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class LabRooms {
 
+	static final String MINOR_LAB = "Você pode entrar nos laboratórios de quem você segue";
+
 	static final byte UPDATE = 1;
 
 	static final byte CURSOR = 2;
@@ -94,6 +96,10 @@ class LabRooms {
 		if (!labs.visibleTo(labId, userId) || userId != null
 				&& (labs.isRemoved(labId, userId) || blocks.between(labs.findHost(labId).orElse(null), userId))) {
 			refuse(session, Map.of("type", "removed"));
+			return;
+		}
+		if (userId != null && !labs.minorMayJoin(labId, userId)) {
+			refuse(session, Map.of("type", "error", "message", MINOR_LAB));
 			return;
 		}
 		AuthorResponse person = userId == null ? null : labs.findPerson(userId).orElse(null);

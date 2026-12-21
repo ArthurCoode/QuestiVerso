@@ -62,6 +62,8 @@ export function Nav({ username }: { username: string | null }) {
         <Link href="/termos">Termos</Link>
         <span aria-hidden="true"> · </span>
         <Link href="/privacidade">Privacidade</Link>
+        <span aria-hidden="true"> · </span>
+        <Link href="/seguranca">Segurança</Link>
       </p>
     </nav>
   );

@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.UuidGenerator;
 
 import com.questiverso.user.User;
@@ -57,6 +58,9 @@ public class Quest {
 
 	@Column(length = 300)
 	private String imageAlt;
+
+	@Formula("(SELECT m.review_status = 'pending' FROM media m WHERE m.id = image_id)")
+	private Boolean imageReviewing;
 
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "video_id")
@@ -167,6 +171,10 @@ public class Quest {
 
 	public Instant getEditedAt() {
 		return editedAt;
+	}
+
+	public boolean isImageReviewing() {
+		return Boolean.TRUE.equals(imageReviewing);
 	}
 
 }

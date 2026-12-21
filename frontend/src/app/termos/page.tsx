@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/legal-page";
+import { getRegistrationRules } from "@/lib/api-server";
 import { legalContact } from "@/lib/legal";
 
 export const metadata: Metadata = {
@@ -9,8 +10,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/termos" },
 };
 
-export default function TermsPage() {
+export default async function TermsPage() {
   const { controller, email } = legalContact();
+  const rules = await getRegistrationRules();
+  const teens = rules.minorsEnabled;
   const contact = email ? <a href={`mailto:${email}`}>{email}</a> : <b>e-mail de contato a definir</b>;
 
   return (
@@ -19,7 +22,9 @@ export default function TermsPage() {
       lead="As regras do QuestiVerso, um lugar para fazer grandes perguntas e respondê-las da Superfície ao Abismo."
       other={{ href: "/privacidade", label: "Política de Privacidade" }}
       summary={[
-        "Só para maiores de 18 anos, uma conta por pessoa.",
+        teens
+          ? `Para maiores de 18 anos e para adolescentes de ${rules.minimumAge} e 17 anos com um responsável, uma conta por pessoa.`
+          : "Só para maiores de 18 anos, uma conta por pessoa.",
         "O que você publica continua seu; você nos autoriza a mostrar isso no QuestiVerso.",
         "Discordar é bem-vindo; atacar pessoas, não.",
         "Você pode sair e apagar a conta quando quiser.",
@@ -37,12 +42,45 @@ export default function TermsPage() {
       <section id="quem-pode">
         <h2>2. Quem pode usar</h2>
         <ul>
-          <li>Pessoas com 18 anos ou mais. Contas de menores de idade são encerradas.</li>
+          {teens ? (
+            <li>
+              Pessoas com 18 anos ou mais e adolescentes de {rules.minimumAge} e 17 anos com a autorização de um responsável. Contas de pessoas
+              mais novas são encerradas.
+            </li>
+          ) : (
+            <li>Pessoas com 18 anos ou mais. Contas de menores de idade são encerradas.</li>
+          )}
           <li>Uma conta por pessoa, com dados verdadeiros. Não crie contas para se passar por outra pessoa ou para burlar uma suspensão.</li>
           <li>
             O QuestiVerso está em lançamento fechado: funcionalidades podem mudar, aparecer ou sair, e avisaremos quando algo importante mudar.
           </li>
         </ul>
+        {teens && (
+          <>
+            <h3 id="adolescentes">Adolescentes e responsáveis</h3>
+            <ul>
+              <li>
+                A conta de um adolescente só publica depois que um responsável autoriza. O responsável usa a própria conta do QuestiVerso e
+                confirma que tem 18 anos ou mais por um serviço de verificação de idade.
+              </li>
+              <li>
+                A conta do adolescente é sempre privada, não aparece na busca para quem ele não conhece, não recebe mensagens privadas e não
+                mostra a foto e a bio para desconhecidos. Imagens e vídeos dele passam pela moderação antes de aparecer.
+              </li>
+              <li>
+                O responsável pode aprovar novos seguidores, definir um limite de tempo por dia e um horário de descanso, pausar a conta, baixar
+                os dados e excluir a conta. Ele vê o que o adolescente publica, mas não o que ele só lê.
+              </li>
+              <li>
+                O responsável se compromete a usar o painel só para acompanhar o adolescente e a não publicar pela conta dele. O vínculo termina
+                sozinho quando o adolescente faz 18 anos.
+              </li>
+              <li>
+                Denúncias que envolvem adolescentes têm prioridade na moderação. Veja o <Link href="/seguranca">guia de segurança</Link>.
+              </li>
+            </ul>
+          </>
+        )}
       </section>
 
       <section id="conta">

@@ -30,6 +30,8 @@ import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
 import com.questiverso.config.TooManyRequestsException;
+import com.questiverso.guardian.MinorAccess;
+import com.questiverso.moderation.BlockedFiles;
 import com.questiverso.storage.BlobStore;
 
 import jakarta.persistence.EntityManager;
@@ -65,7 +67,14 @@ public class VideoService implements DisposableBean {
 
 	private final Semaphore slots = new Semaphore(2);
 
-	VideoService(VideoRepository videos, VideoProcessor processor, BlobStore store, EntityManager entities, Clock clock) {
+	private final BlockedFiles blocked;
+
+	private final MinorAccess minors;
+
+	VideoService(VideoRepository videos, VideoProcessor processor, BlobStore store, EntityManager entities, Clock clock,
+			BlockedFiles blocked, MinorAccess minors) {
+		this.blocked = blocked;
+		this.minors = minors;
 		this.videos = videos;
 		this.processor = processor;
 		this.store = store;
@@ -93,7 +102,7 @@ public class VideoService implements DisposableBean {
 		if (videos.countSince(ownerId, clock.instant().minus(DAY)) >= DAILY_LIMIT) {
 			throw new TooManyRequestsException("Você chegou ao limite de vídeos de hoje", DAY);
 		}
-		UUID id = videos.create(ownerId, type, request.size());
+		UUID id = videos.create(ownerId, type, request.size(), minors.isMinor(ownerId));
 		BlobStore.Upload upload = store.prepareUpload(VideoRepository.originalKey(id), type, request.size(), UPLOAD_VALIDITY);
 		String url = upload.direct() ? upload.url().toString() : "/api/videos/" + id + "/file";
 		return new VideoUpload(id, url, upload.headers(), upload.direct(), MAX_BYTES, MAX_SECONDS);
@@ -212,6 +221,15 @@ public class VideoService implements DisposableBean {
 			Path converted = folder.resolve("video.mp4");
 			Path poster = folder.resolve("poster.jpg");
 			store.download(video.originalKey(), source);
+			String sha;
+			try (var input = Files.newInputStream(source)) {
+				sha = BlockedFiles.sha256(input);
+			}
+			videos.fingerprint(id, sha);
+			if (blocked.isBlocked(sha)) {
+				store.delete(video.originalKey());
+				throw new VideoProcessor.VideoException(BlockedFiles.REFUSED);
+			}
 			VideoProcessor.Probe original = processor.probe(source);
 			if (original.durationMs() > (MAX_SECONDS + 1) * 1000) {
 				throw new VideoProcessor.VideoException("Use um vídeo de até 3 minutos");

@@ -33,7 +33,11 @@
 | `follows` | Quem segue quem |
 | `follow_requests` | Pedidos para seguir um perfil privado, esperando resposta (V20) |
 | `user_blocks` | Quem bloqueou quem |
-| `guardian_consents` | Consentimento dos responsáveis para menores de idade, com link de uso único que vence (`expires_at`, V20) |
+| `guardian_consents` | Convites enviados aos responsáveis de menores, com link de uso único que vence (`expires_at`, V20) e a conta de quem respondeu (`guardian_id`, V21) |
+| `guardian_links` | O vínculo ativo entre um adolescente e o responsável, com os limites: minutos por dia, horário de descanso, quem aprova seguidores e pausa (V21) |
+| `consent_events` | Histórico do consentimento: convite, autorização, recusa, pausas, mudanças de limite, maioridade e exclusão (V21) |
+| `age_checks` | Verificações de idade de quem vai ser responsável: fornecedor, referência, estado e só o resultado (V21) |
+| `usage_days` | Minutos de uso por dia de cada adolescente, apagados depois de 90 dias (V21) |
 
 ### Conteúdo
 | Tabela | O que guarda |
@@ -64,7 +68,8 @@
 | `reports` | Denúncias de usuários |
 | `moderation_actions` | Histórico de auditoria de toda ação de moderação |
 | `notifications` | Notificações de cada usuário |
-| `media` | Imagens enviadas (imagem de quest e foto de perfil), já regravadas em JPEG. Os bytes ficam no banco (V9) ou no R2, em `storage_key` (V18) |
+| `media` | Imagens enviadas (imagem de quest e foto de perfil), já regravadas em JPEG. Os bytes ficam no banco (V9) ou no R2, em `storage_key` (V18). `review_status` e `original_sha256` (V22) |
+| `blocked_files` | Impressões digitais SHA-256 de arquivos que a moderação bloqueou, recusados em qualquer envio (V22) |
 | `media_trash` | Arquivos de imagens e vídeos apagados, esperando a limpeza no R2 (V18) |
 | `spring_session` | Sessões de login. Estrutura definida pelo Spring Session, fora das convenções acima |
 | `spring_session_attributes` | Dados de cada sessão (quem está logado, token CSRF) |
@@ -144,6 +149,8 @@
 - **Faxina (V15):** todo dia às 4h30 (horário de Brasília) `privacy/ContentPurge` troca o texto de quests e respostas apagadas há mais de 30 dias por "Quest apagada"/"Resposta apagada", apaga contexto, imagens e fontes e marca `purged_at`; também apaga as edições de laboratórios abertos por contas excluídas há mais de 30 dias. Conteúdo só ocultado pela moderação não entra na faxina.
 - **Moderação (V15):** a fila mostra a imagem da quest ou a foto do perfil denunciado; a ação `remove_image` tira só a imagem (apaga de `media`) e avisa a pessoa. A administração vê a aba Equipe: `GET /api/mod/team` e `PUT /api/mod/team/{username}` com `{"role":"moderator"|"user"}`, registrados como `change_role`. Ninguém muda o próprio papel, e o papel `admin` só muda direto no banco.
 - **Bloqueio no laboratório:** bloquear tira na hora a outra pessoa da sala ao vivo que você abriu, e você da sala ao vivo que ela abriu.
+- **Menores, vínculo (V21):** `qv_is_minor(birth_date)` calcula a idade no horário de Brasília. Uma conta de menor sem vínculo ativo em `guardian_links` não publica (`auth/EmailConfirmationGate` com `guardian/MinorAccess`); com vínculo pausado (`suspended_at`), fora do limite diário (`usage_days`) ou no horário de descanso, também não. O responsável precisa de uma verificação de idade aprovada (`users.age_verified_at` e `age_verified_adult`). Rotas: `GET /api/auth/registration-rules`, `GET`/`POST /api/auth/guardian`, `GET`/`POST /api/me/age-check`, `POST /api/age-checks/callback`, `GET /api/me/guardian`, `POST /api/me/guardian/invite`, `GET`/`POST /api/me/usage` e `/api/guardian/minors/**`.
+- **Menores, proteções (V22):** `qv_visible_to(pessoa, quem_vê)` diz se alguém pode ver um menor (ele mesmo, quem ele aceitou, quem ele segue ou pediu para seguir, o responsável e a moderação). Vale para a busca de pessoas, as listas de seguidores, as respostas em quests de outras pessoas, os avisos, a foto e a bio. Mídia de menor nasce com `review_status = 'pending'`; `labs.had_minor` esconde o replay de quem não participou. Rotas da moderação: `GET /api/mod/media`, `POST /api/mod/media/{image|video}/{id}` (`approve`, `reject`, `block`) e `GET /api/mod/transparency` (também `.csv`).
 
 ---
 

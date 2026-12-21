@@ -10,7 +10,7 @@ import { timeAgo } from "@/lib/format";
 import { loginPath } from "@/lib/params";
 import { shareLink } from "@/lib/share";
 import { useTrail } from "@/lib/trail";
-import { DEPTH_LEVELS, type Contribution, type Deck, type DepthLevel, type ReportSubject } from "@/lib/types";
+import { DEPTH_LEVELS, withoutReviewedMedia, type Contribution, type Deck, type DepthLevel, type ReportSubject } from "@/lib/types";
 import { LEVELS } from "@/lib/vocabulary";
 import { ActionMenu, type Action } from "./action-menu";
 import { Avatar } from "./avatar";
@@ -27,7 +27,7 @@ import { ReportDialog } from "./report-dialog";
 import { RichText } from "./rich-text";
 import { WormholePanel } from "./wormhole-panel";
 import { WormholeSheet } from "./wormhole-sheet";
-import { QuestVideo } from "./quest-video";
+import { MediaReviewNote, QuestVideo } from "./quest-video";
 
 export type Tab = DepthLevel | "wormholes";
 
@@ -41,7 +41,7 @@ export function QuestDetail({ deck: initialDeck, userId, initialTab }: Props) {
   const router = useRouter();
   const state = useDeck(initialDeck.quest.id, true, initialDeck);
   const deck = state?.status === "ready" ? state.deck : initialDeck;
-  const quest = deck.quest;
+  const quest = withoutReviewedMedia(deck.quest);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [writing, setWriting] = useState<Writing>({ compose: false });
   const [version, setVersion] = useState(0);
@@ -177,6 +177,7 @@ export function QuestDetail({ deck: initialDeck, userId, initialTab }: Props) {
 
         {quest.image ? <QuestMedia quest={quest} title={title} eager sizes="(min-width: 56rem) 40rem, 100vw" /> : title}
         {quest.video && <QuestVideo video={quest.video} title={quest.title} />}
+        {quest.imageReviewing && <MediaReviewNote text="Imagem em análise pela moderação" />}
 
         {quest.context && (
           <div className={styles.context}>

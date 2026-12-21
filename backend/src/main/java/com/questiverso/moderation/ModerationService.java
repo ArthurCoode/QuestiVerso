@@ -104,7 +104,8 @@ class ModerationService {
 						report.at()))
 				.toList();
 			moderation.preview(first.target(), first.targetId())
-				.ifPresent(preview -> items.add(new ModerationQueueItem(first.target(), first.targetId(), preview,
+				.ifPresent(preview -> items.add(new ModerationQueueItem(first.target(), first.targetId(),
+						reports.stream().anyMatch(ModerationRepository.OpenReport::priority), preview,
 						reports.size(), reasons, latest, first.at(), reports.getLast().at())));
 		}
 		return items;

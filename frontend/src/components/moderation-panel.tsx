@@ -11,6 +11,8 @@ import { useSubmit } from "@/lib/use-submit";
 import { MODERATION_ACTIONS, REPORT_REASONS, REPORT_TARGETS } from "@/lib/vocabulary";
 import { Avatar } from "./avatar";
 import { DailyPlan } from "./daily-plan";
+import { MediaReview, Transparency } from "./safety-review";
+import type { MediaReviewItem } from "@/lib/guardian";
 import button from "./button.module.css";
 import confirm from "./confirm-dialog.module.css";
 import { Field, FormMessage } from "./field";
@@ -38,11 +40,11 @@ const SUSPENSIONS = [
   { days: null, label: "Para sempre" },
 ];
 
-type Props = { queue: QueueItem[]; history: ModerationEntry[]; team: TeamMember[] | null; plan: PlannedDay[] };
+type Props = { queue: QueueItem[]; history: ModerationEntry[]; team: TeamMember[] | null; plan: PlannedDay[]; media: MediaReviewItem[] };
 
-export function ModerationPanel({ queue, history, team, plan }: Props) {
+export function ModerationPanel({ queue, history, team, plan, media }: Props) {
   const router = useRouter();
-  const [tab, setTab] = useState<"queue" | "history" | "team" | "daily">("queue");
+  const [tab, setTab] = useState<"queue" | "media" | "history" | "team" | "daily" | "transparency">("queue");
   const [pending, setPending] = useState<Pending | null>(null);
   const [done, setDone] = useState("");
 
@@ -50,16 +52,22 @@ export function ModerationPanel({ queue, history, team, plan }: Props) {
     <div className={styles.page}>
       <header className={styles.header}>
         <h1>Moderação</h1>
-        <p>Denúncias abertas, das mais antigas para as mais novas. Toda ação fica registrada no histórico.</p>
+        <p>Denúncias abertas, com as que envolvem adolescentes no topo. Toda ação fica registrada no histórico.</p>
         <nav className={styles.tabs} aria-label="Moderação">
           <button type="button" aria-pressed={tab === "queue"} onClick={() => setTab("queue")}>
             Fila <span>{queue.length}</span>
+          </button>
+          <button type="button" aria-pressed={tab === "media"} onClick={() => setTab("media")}>
+            Mídia <span>{media.length}</span>
           </button>
           <button type="button" aria-pressed={tab === "history"} onClick={() => setTab("history")}>
             Histórico
           </button>
           <button type="button" aria-pressed={tab === "daily"} onClick={() => setTab("daily")}>
             Pergunta do dia
+          </button>
+          <button type="button" aria-pressed={tab === "transparency"} onClick={() => setTab("transparency")}>
+            Transparência
           </button>
           {team && (
             <button type="button" aria-pressed={tab === "team"} onClick={() => setTab("team")}>
@@ -84,6 +92,10 @@ export function ModerationPanel({ queue, history, team, plan }: Props) {
             ))}
           </ul>
         )
+      ) : tab === "media" ? (
+        <MediaReview items={media} onDone={setDone} />
+      ) : tab === "transparency" ? (
+        <Transparency />
       ) : tab === "daily" ? (
         <DailyPlan
           days={plan}
@@ -126,9 +138,10 @@ function QueueCard({ item, onAct }: { item: QueueItem; onAct: (pending: Pending)
   const author = preview.author;
 
   return (
-    <article className={styles.card} aria-label={`${REPORT_TARGETS[item.targetType]}: ${preview.title}`}>
+    <article className={styles.card} data-priority={item.priority ? "" : undefined} aria-label={`${REPORT_TARGETS[item.targetType]}: ${preview.title}`}>
       <p className={styles.kicker}>
         <span>{REPORT_TARGETS[item.targetType]}</span>
+        {item.priority && <span className={styles.priority}>Prioridade: adolescente</span>}
         {preview.hidden && <span className={styles.hidden}>Fora do ar</span>}
         {suspended && <span className={styles.hidden}>Suspensa</span>}
         <span className={styles.count}>{plural(item.reports, "denúncia", "denúncias")}</span>

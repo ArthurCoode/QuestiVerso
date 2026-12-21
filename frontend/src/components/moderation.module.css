@@ -338,3 +338,38 @@
   color: var(--danger);
   font-size: 0.85rem;
 }
+
+.priority {
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--pill);
+  background: color-mix(in srgb, var(--amber) 22%, transparent);
+  color: var(--amber-bright);
+}
+
+.card[data-priority] {
+  border-color: color-mix(in srgb, var(--amber) 55%, transparent);
+}
+
+.numbers {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0 1.2rem;
+}
+
+.numbers div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.numbers dt {
+  color: var(--chalk-soft);
+}
+
+.numbers dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}

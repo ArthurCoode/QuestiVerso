@@ -31,6 +31,9 @@ export const MODERATION_ACTIONS: Record<string, string> = {
   remove_video: "Removeu o vídeo",
   change_role: "Mudou o papel na equipe",
   pick_daily: "Escolheu a Pergunta do dia",
+  approve_media: "Aprovou uma mídia de adolescente",
+  reject_media: "Recusou uma mídia",
+  block_file: "Bloqueou um arquivo",
 };
 
 export const LAB_TYPES: Record<LabType, { name: string; hint: string }> = {

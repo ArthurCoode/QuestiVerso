@@ -24,6 +24,13 @@ import com.questiverso.user.AuthorResponse;
 @Repository
 class LabRepository {
 
+	static final String REPLAY_OPEN = """
+			(l.status <> 'ended' OR NOT l.had_minor
+			 OR EXISTS (SELECT 1 FROM lab_participants rp WHERE rp.lab_id = l.id AND rp.user_id = CAST(:viewer AS uuid))
+			 OR EXISTS (SELECT 1 FROM users rm WHERE rm.id = CAST(:viewer AS uuid) AND rm.role IN ('moderator', 'admin')))
+			"""
+		.strip();
+
 	private static final String LAB_COLUMNS = """
 			l.id, l.type, l.title, l.status, l.scheduled_for, l.started_at, l.ended_at, l.forked_from_lab_id, l.forked_at_seq,
 			l.host_id, h.username AS host_username, h.display_name AS host_display_name, h.avatar_id AS host_avatar_id,
@@ -151,7 +158,7 @@ class LabRepository {
 
 	List<LabResponse> findReplays(UUID viewerId, int minEvents, int days, int limit) {
 		return withPeople(jdbc.sql("SELECT " + LAB_COLUMNS + """
-				WHERE l.status = 'ended' AND l.ended_at > now() - make_interval(days => :days)
+				WHERE l.status = 'ended' AND NOT l.had_minor AND l.ended_at > now() - make_interval(days => :days)
 				AND (SELECT count(*) FROM lab_events e WHERE e.lab_id = l.id) >= :minEvents
 				AND %s
 				ORDER BY EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = CAST(:viewer AS uuid) AND f.followed_id = l.host_id) DESC,
@@ -207,7 +214,7 @@ class LabRepository {
 				AND %s
 				ORDER BY l.status = 'live' DESC, l.status = 'scheduled' DESC, l.scheduled_for, l.created_at DESC
 				LIMIT :limit
-				""".formatted(Blocks.notBlocked("l.host_id") + " AND " + Audience.canSee("q.author_id")))
+				""".formatted(Blocks.notBlocked("l.host_id") + " AND " + Audience.canSee("q.author_id") + " AND " + REPLAY_OPEN))
 			.param("quest", questId)
 			.param("viewer", viewerId)
 			.param("limit", limit)
@@ -280,6 +287,18 @@ class LabRepository {
 				INSERT INTO lab_participants (lab_id, user_id, role) VALUES (:lab, :user, 'speaker')
 				ON CONFLICT (lab_id, user_id) DO UPDATE SET left_at = NULL
 				""").param("lab", labId).param("user", userId).update();
+		jdbc.sql("""
+				UPDATE labs SET had_minor = true WHERE id = :lab AND NOT had_minor
+				AND EXISTS (SELECT 1 FROM users u WHERE u.id = :user AND qv_is_minor(u.birth_date))
+				""").param("lab", labId).param("user", userId).update();
+	}
+
+	boolean minorMayJoin(UUID labId, UUID userId) {
+		return jdbc.sql("""
+				SELECT NOT EXISTS (SELECT 1 FROM users u WHERE u.id = :user AND qv_is_minor(u.birth_date))
+				    OR EXISTS (SELECT 1 FROM labs l WHERE l.id = :lab AND (l.host_id = :user OR EXISTS (
+				        SELECT 1 FROM follows f WHERE f.follower_id = :user AND f.followed_id = l.host_id)))
+				""").param("lab", labId).param("user", userId).query(Boolean.class).single();
 	}
 
 	List<UUID> findLiveHostedBy(UUID hostId) {
@@ -298,7 +317,7 @@ class LabRepository {
 
 	boolean visibleTo(UUID labId, UUID viewerId) {
 		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM labs l JOIN quests q ON q.id = l.quest_id WHERE l.id = :lab AND coalesce("
-				+ Audience.canSee("q.author_id") + ", false))")
+				+ Audience.canSee("q.author_id") + ", false) AND " + REPLAY_OPEN + ")")
 			.param("lab", labId)
 			.param("viewer", viewerId, java.sql.Types.OTHER)
 			.query(Boolean.class)

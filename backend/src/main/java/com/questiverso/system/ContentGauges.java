@@ -13,22 +13,27 @@ import org.springframework.stereotype.Component;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 
+import com.questiverso.moderation.SafetyQueue;
+
 @Component
 class ContentGauges {
 
 	private static final Logger log = LoggerFactory.getLogger(ContentGauges.class);
 
-	private static final Map<String, String> QUERIES = Map.of(
-			"people", "SELECT count(*) FROM users WHERE deleted_at IS NULL",
-			"people_last_day", "SELECT count(*) FROM users WHERE deleted_at IS NULL AND created_at > now() - interval '1 day'",
-			"quests", "SELECT count(*) FROM quests WHERE deleted_at IS NULL AND hidden_at IS NULL",
-			"answers", "SELECT count(*) FROM contributions WHERE deleted_at IS NULL AND hidden_at IS NULL",
-			"open_reports", "SELECT count(DISTINCT (target_type, target_id)) FROM reports WHERE status IN ('open', 'reviewing')",
-			"live_labs", "SELECT count(*) FROM labs WHERE status = 'live' AND hidden_at IS NULL",
-			"images_bytes", "SELECT coalesce(sum(size_bytes), 0) FROM media",
-			"videos_bytes", "SELECT coalesce(sum(coalesce(size_bytes, declared_bytes)), 0) FROM videos",
-			"videos_processing", "SELECT count(*) FROM videos WHERE status IN ('uploading', 'processing')",
-			"videos_failed_last_day", "SELECT count(*) FROM videos WHERE status = 'failed' AND created_at > now() - interval '1 day'");
+	private static final Map<String, String> QUERIES = Map.ofEntries(
+			Map.entry("people", "SELECT count(*) FROM users WHERE deleted_at IS NULL"),
+			Map.entry("people_last_day", "SELECT count(*) FROM users WHERE deleted_at IS NULL AND created_at > now() - interval '1 day'"),
+			Map.entry("quests", "SELECT count(*) FROM quests WHERE deleted_at IS NULL AND hidden_at IS NULL"),
+			Map.entry("answers", "SELECT count(*) FROM contributions WHERE deleted_at IS NULL AND hidden_at IS NULL"),
+			Map.entry("open_reports", "SELECT count(DISTINCT (target_type, target_id)) FROM reports WHERE status IN ('open', 'reviewing')"),
+			Map.entry("live_labs", "SELECT count(*) FROM labs WHERE status = 'live' AND hidden_at IS NULL"),
+			Map.entry("images_bytes", "SELECT coalesce(sum(size_bytes), 0) FROM media"),
+			Map.entry("videos_bytes", "SELECT coalesce(sum(coalesce(size_bytes, declared_bytes)), 0) FROM videos"),
+			Map.entry("videos_processing", "SELECT count(*) FROM videos WHERE status IN ('uploading', 'processing')"),
+			Map.entry("videos_failed_last_day", "SELECT count(*) FROM videos WHERE status = 'failed' AND created_at > now() - interval '1 day'"),
+			Map.entry("priority_report_minutes", SafetyQueue.OLDEST_PRIORITY_MINUTES),
+			Map.entry("media_in_review", SafetyQueue.MEDIA_IN_REVIEW),
+			Map.entry("blocked_files", "SELECT count(*) FROM blocked_files"));
 
 	private final JdbcClient jdbc;
 

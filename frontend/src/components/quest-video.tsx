@@ -16,9 +16,17 @@ function ratioOf(video: Video): string {
   return String(ratio);
 }
 
+export function MediaReviewNote({ text }: { text: string }) {
+  return <p className={styles.reviewing}>{text}</p>;
+}
+
 export function QuestVideo({ video, title }: Props) {
   const [playing, setPlaying] = useState(false);
   const player = useRef<HTMLVideoElement>(null);
+
+  if (video.reviewing) {
+    return <MediaReviewNote text="Vídeo em análise pela moderação" />;
+  }
 
   if (!video.src) {
     return null;

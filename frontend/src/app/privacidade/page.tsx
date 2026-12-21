@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/legal-page";
+import { getRegistrationRules } from "@/lib/api-server";
 import { legalContact } from "@/lib/legal";
 
 export const metadata: Metadata = {
@@ -9,8 +10,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacidade" },
 };
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
   const { controller, email } = legalContact();
+  const rules = await getRegistrationRules();
+  const teens = rules.minorsEnabled;
   const contact = email ? <a href={`mailto:${email}`}>{email}</a> : <b>e-mail de contato a definir</b>;
 
   return (
@@ -50,6 +53,14 @@ export default function PrivacyPage() {
             o que você escreve ou desenha nos laboratórios, que fica gravado para o replay. Toda imagem é regravada e todo vídeo é convertido no
             nosso servidor, o que apaga metadados como a localização do GPS. O arquivo original do vídeo é apagado logo depois da conversão.
           </li>
+          {teens && (
+            <li>
+              <b>Adolescentes e responsáveis:</b> quem é o responsável de cada adolescente, os limites que ele definiu, os minutos de uso por dia
+              (guardados por 90 dias) e o histórico do consentimento (convite, autorização, mudanças e pausas). De quem verifica a idade,
+              guardamos só o resultado: se a verificação confirmou 18 anos ou mais e quando. Documentos e fotos ficam com o serviço de
+              verificação, não com o QuestiVerso.
+            </li>
+          )}
           <li>
             <b>Interações:</b> quem você segue, quem segue você, pedidos para seguir, o que fez você pensar, quem você bloqueou e as denúncias que
             fez.
@@ -71,10 +82,19 @@ export default function PrivacyPage() {
             <b>Para prestar o serviço</b> que você pediu ao criar a conta: entrar, publicar, responder, seguir e participar de laboratórios
             (execução de contrato, art. 7º, V).
           </li>
-          <li>
-            <b>Para confirmar que você tem 18 anos ou mais</b>, porque o QuestiVerso ainda não está preparado para menores de idade (execução
-            de contrato e proteção de crianças e adolescentes).
-          </li>
+          {teens ? (
+            <li>
+              <b>Para proteger adolescentes:</b> pedir o consentimento específico e em destaque de um responsável (art. 14, §1º), confirmar a idade
+              de quem autoriza, aplicar os limites que o responsável escolheu, revisar imagens e vídeos e dar prioridade a denúncias. Os dados de
+              adolescentes são tratados sempre no melhor interesse deles (art. 14) e nunca são usados para publicidade ou para montar perfis de
+              comportamento.
+            </li>
+          ) : (
+            <li>
+              <b>Para confirmar que você tem 18 anos ou mais</b>, porque o QuestiVerso ainda não está preparado para menores de idade (execução
+              de contrato e proteção de crianças e adolescentes).
+            </li>
+          )}
           <li>
             <b>Para manter a comunidade segura:</b> limitar abusos, receber denúncias, moderar e corrigir erros técnicos (legítimo interesse,
             art. 7º, IX).
@@ -108,6 +128,12 @@ export default function PrivacyPage() {
           outros fins. Alguns ficam fora do Brasil, como a Vercel, o Resend e a Cloudflare, nos Estados Unidos;
           nesses casos a transferência segue as garantias do art. 33 da LGPD, como cláusulas contratuais.
         </p>
+        {teens && (
+          <p>
+            Quem vai ser responsável por um adolescente confirma a idade num serviço parceiro de verificação. Ele recebe os dados que você
+            mostrar na verificação e devolve ao QuestiVerso só o resultado.
+          </p>
+        )}
         <p>Também entregamos dados a autoridades quando a lei ou uma ordem judicial exigir. Nunca vendemos dados.</p>
       </section>
 
@@ -186,10 +212,24 @@ export default function PrivacyPage() {
 
       <section id="menores">
         <h2>10. Menores de idade</h2>
-        <p>
-          O QuestiVerso é só para maiores de 18 anos. Se soubermos de uma conta de alguém mais novo, ela será encerrada. Avise pelo botão
-          Denunciar ou por {contact}.
-        </p>
+        {teens ? (
+          <>
+            <p>
+              Adolescentes de {rules.minimumAge} e 17 anos podem usar o QuestiVerso com a autorização de um responsável. O responsável pode, a
+              qualquer momento, ver o que foi publicado, baixar os dados e excluir a conta pelo painel do responsável. O adolescente também
+              exerce os próprios direitos em Configurações.
+            </p>
+            <p>
+              Contas de pessoas com menos de {rules.minimumAge} anos são encerradas. Se souber de uma, avise pelo botão Denunciar ou por {contact}.
+              Leia também o <Link href="/seguranca">guia de segurança</Link>.
+            </p>
+          </>
+        ) : (
+          <p>
+            O QuestiVerso é só para maiores de 18 anos. Se soubermos de uma conta de alguém mais novo, ela será encerrada. Avise pelo botão
+            Denunciar ou por {contact}.
+          </p>
+        )}
       </section>
 
       <section id="mudancas">

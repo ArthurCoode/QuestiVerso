@@ -112,7 +112,7 @@ class ContributionService {
 	@Transactional(readOnly = true)
 	ContributionPageResponse list(UUID questId, DepthLevel level, ContributionCursor cursor, UUID readerId) {
 		Quest quest = findQuest(questId, readerId);
-		List<Contribution> found = contributions.findBy(visible(quest, level, cursor, blocks.hiddenFor(readerId)),
+		List<Contribution> found = contributions.findBy(visible(quest, level, cursor, blocks.hiddenFor(readerId), readerId),
 				query -> query.sortBy(BEST_FIRST).limit(PAGE_SIZE + 1).all());
 
 		boolean hasMore = found.size() > PAGE_SIZE;
@@ -150,9 +150,12 @@ class ContributionService {
 	}
 
 	private static Specification<Contribution> visible(Quest quest, DepthLevel level, ContributionCursor cursor,
-			Set<UUID> hiddenAuthors) {
+			Set<UUID> hiddenAuthors, UUID readerId) {
 		return (contribution, query, criteria) -> {
 			List<Predicate> conditions = new ArrayList<>();
+			conditions.add(criteria.isTrue(criteria.coalesce(criteria.function("qv_visible_to", Boolean.class,
+					contribution.get("author").get("id"),
+					readerId == null ? criteria.nullLiteral(UUID.class) : criteria.literal(readerId)), false)));
 			conditions.add(criteria.equal(contribution.get("quest"), quest));
 			conditions.add(criteria.equal(contribution.get("depthLevel"), level));
 			conditions.add(criteria.isNull(contribution.get("hiddenAt")));

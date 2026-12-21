@@ -15,6 +15,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.TooManyRequestsException;
+import com.questiverso.guardian.MinorAccess;
+import com.questiverso.moderation.BlockedFiles;
 import com.questiverso.storage.BlobStore;
 import com.questiverso.storage.StorageJobs;
 
@@ -35,7 +37,14 @@ public class MediaService {
 
 	private final BlobStore store;
 
-	MediaService(MediaRepository media, ImageProcessor processor, Clock clock, BlobStore store) {
+	private final BlockedFiles blocked;
+
+	private final MinorAccess minors;
+
+	MediaService(MediaRepository media, ImageProcessor processor, Clock clock, BlobStore store, BlockedFiles blocked,
+			MinorAccess minors) {
+		this.blocked = blocked;
+		this.minors = minors;
 		this.store = store;
 		this.media = media;
 		this.processor = processor;
@@ -53,14 +62,19 @@ public class MediaService {
 		if (media.countSince(ownerId, clock.instant().minus(DAY)) >= DAILY_LIMIT) {
 			throw new TooManyRequestsException("Você chegou ao limite de imagens de hoje", DAY);
 		}
-		ImageProcessor.Processed image = processor.process(read(file), purpose);
+		byte[] original = read(file);
+		String sha = BlockedFiles.sha256(original);
+		if (blocked.isBlocked(sha)) {
+			throw new InvalidFieldException(HttpStatus.UNPROCESSABLE_CONTENT, "file", BlockedFiles.REFUSED);
+		}
+		ImageProcessor.Processed image = processor.process(original, purpose);
 		UUID id = media.newId();
 		String key = null;
 		if (store.remote()) {
 			key = StorageJobs.imageKey(id);
 			store.put(key, image.bytes(), "image/jpeg");
 		}
-		media.insert(id, ownerId, purpose, image, key);
+		media.insert(id, ownerId, purpose, image, key, sha, minors.isMinor(ownerId));
 		return new MediaResponse(id, MediaUrls.of(id), image.width(), image.height());
 	}
 

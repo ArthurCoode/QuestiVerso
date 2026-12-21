@@ -105,13 +105,13 @@ class ModerationRepository {
 
 	List<OpenReport> findOpenReports(int limit) {
 		return jdbc.sql("""
-				SELECT r.target_type, r.target_id, r.reason, r.details, r.created_at, u.username
+				SELECT r.target_type, r.target_id, r.reason, r.details, r.created_at, u.username, %1$s
 				FROM reports r JOIN users u ON u.id = r.reporter_id
-				WHERE r.status IN ('open', 'reviewing') ORDER BY r.created_at LIMIT :limit
-				""")
+				WHERE r.status IN ('open', 'reviewing') ORDER BY %1$s DESC, r.created_at LIMIT :limit
+				""".formatted(SafetyQueue.PRIORITY))
 			.param("limit", limit)
 			.query((row, number) -> new OpenReport(ReportTarget.fromValue(row.getString(1)), row.getObject(2, UUID.class),
-					row.getString(3), row.getString(4), instant(row, 5), row.getString(6)))
+					row.getString(3), row.getString(4), instant(row, 5), row.getString(6), row.getBoolean(7)))
 			.list();
 	}
 
@@ -222,7 +222,7 @@ class ModerationRepository {
 	}
 
 	record OpenReport(ReportTarget target, UUID targetId, String reason, String details, Instant at,
-			String reporter) {
+			String reporter, boolean priority) {
 	}
 
 }

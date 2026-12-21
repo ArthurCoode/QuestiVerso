@@ -7,7 +7,7 @@ import java.util.UUID;
 
 import com.questiverso.user.AuthorResponse;
 
-record ModerationQueueItem(ReportTarget targetType, UUID targetId, Preview preview, long reports,
+record ModerationQueueItem(ReportTarget targetType, UUID targetId, boolean priority, Preview preview, long reports,
 		Map<String, Long> reasons, List<Report> latest, Instant firstAt, Instant lastAt) {
 
 	record Preview(String title, String text, AuthorResponse author, String link, boolean hidden,
