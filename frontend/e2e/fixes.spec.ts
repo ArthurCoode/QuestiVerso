@@ -21,11 +21,11 @@ test("form errors go away as soon as the field is fixed", async ({ page }) => {
   await page.getByRole("button", { name: /^Responder (na|no) / }).click();
   await page.getByRole("button", { name: "Publicar resposta" }).click();
   const field = page.getByLabel("Sua resposta");
-  await expect(page.getByText("Escreva a resposta")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Escreva pelo menos 20 caracteres" })).toBeVisible();
   await expect(field).toHaveAttribute("aria-invalid", "true");
 
   await field.fill("Porque a água se expande ao congelar.");
-  await expect(page.getByText("Escreva a resposta")).toHaveCount(0);
+  await expect(page.getByText("Escreva pelo menos 20 caracteres")).toHaveCount(0);
   await expect(page.getByText("Confira os campos informados")).toHaveCount(0);
   await expect(field).not.toHaveAttribute("aria-invalid", "true");
 });

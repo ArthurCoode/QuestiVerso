@@ -80,7 +80,8 @@ test("people go down through the levels, answer and react", async ({ page, brows
   const first = surface.getByRole("article", { name: "Resposta de Autora" });
   await expect(first.locator(".katex")).toBeVisible();
   await expect(first).toContainText("<b>sem html</b>");
-  await expect(first.getByRole("button")).toHaveCount(1);
+  await expect(first.getByRole("button")).toHaveCount(2);
+  await expect(first.getByRole("button", { name: /Fez pensar/ })).toBeDisabled();
   await expect(first.getByRole("button", { name: "Opções da resposta" })).toBeVisible();
   await expect(levelTabs(page).getByRole("button", { name: /^Superfície/ })).toContainText("1");
 
@@ -197,7 +198,7 @@ test("sharing copies the link on a computer", async ({ page, context }, info) =>
   await register(page, newAccount("Ana"));
   const path = await createQuest(page, "Por que o céu é azul e não violeta?");
 
-  await page.getByRole("button", { name: "Enviar" }).click();
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Link copiado" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(path, page.url()).toString());
 });
