@@ -20,7 +20,7 @@ test("a scheduled lab tells followers, takes reminders and opens when the host i
 
   await page.getByRole("button", { name: "Laboratórios" }).click();
   const sheet = page.getByRole("dialog", { name: "Laboratórios" });
-  await sheet.getByLabel("Título (opcional)").fill("Conversa sobre o acaso");
+  await sheet.getByLabel("Título (opcional)").fill(`Acaso ${ana.username}`);
   await sheet.getByText("Agendar", { exact: true }).click();
   await sheet.getByRole("button", { name: "Agendar laboratório" }).click();
   await expect(sheet.getByText("Escolha o dia e a hora")).toBeVisible();
@@ -37,7 +37,7 @@ test("a scheduled lab tells followers, takes reminders and opens when the host i
   await expect(other.getByRole("list", { name: "Avisos" })).toContainText(`${ana.name} agendou um laboratório sobre`);
   await other.goto("/salas");
   await expect(other.getByRole("heading", { name: "Agendados" })).toBeVisible();
-  await other.getByRole("link", { name: /Conversa sobre o acaso/ }).first().click();
+  await other.getByRole("link", { name: new RegExp(`Acaso ${ana.username}`) }).first().click();
   await other.getByRole("button", { name: "Me avise quando começar" }).click();
   await expect(other.getByRole("button", { name: "Você será avisado" })).toHaveAttribute("aria-pressed", "true");
   await expect(other.getByText("1 pessoa pediu para ser avisada")).toBeVisible();
