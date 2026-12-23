@@ -1,6 +1,7 @@
 package com.questiverso.storage;
 
 import java.nio.file.Path;
+import java.time.Clock;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -22,9 +23,9 @@ class StorageConfig {
 	@Bean
 	BlobStore blobStore(S3Clients clients, @Value("${questiverso.storage.s3.bucket:}") String bucket,
 			@Value("${questiverso.storage.s3.create-bucket:false}") boolean createBucket,
-			@Value("${questiverso.storage.local-dir:}") String localDir) {
+			@Value("${questiverso.storage.local-dir:}") String localDir, Clock clock) {
 		if (!bucket.isBlank()) {
-			S3BlobStore store = new S3BlobStore(clients.client(), clients.presigner(), bucket);
+			S3BlobStore store = new S3BlobStore(clients.client(), clients.presigner(), clients.readLinks(clock), bucket);
 			if (createBucket) {
 				store.createBucketIfMissing();
 			}

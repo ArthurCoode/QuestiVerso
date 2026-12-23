@@ -28,9 +28,12 @@ class S3BlobStore implements BlobStore {
 
 	private final String bucket;
 
-	S3BlobStore(S3Client client, S3Presigner presigner, String bucket) {
+	private final ReadLinks readLinks;
+
+	S3BlobStore(S3Client client, S3Presigner presigner, ReadLinks readLinks, String bucket) {
 		this.client = client;
 		this.presigner = presigner;
+		this.readLinks = readLinks;
 		this.bucket = bucket;
 	}
 
@@ -118,6 +121,11 @@ class S3BlobStore implements BlobStore {
 		PresignedPutObjectRequest presigned = presigner.presignPutObject(builder -> builder.signatureDuration(validity)
 			.putObjectRequest(put -> put.bucket(bucket).key(key).contentType(contentType).contentLength(length)));
 		return new Upload(URI.create(presigned.url().toString()), Map.of("Content-Type", contentType), true);
+	}
+
+	@Override
+	public Optional<ReadLink> readLink(String key) {
+		return Optional.of(readLinks.sign(bucket, key));
 	}
 
 	private PutObjectRequest request(String key, String contentType) {

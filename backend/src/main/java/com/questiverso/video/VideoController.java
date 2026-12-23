@@ -93,6 +93,9 @@ class VideoController {
 	ResponseEntity<StreamingResponseBody> stream(@AuthenticationPrincipal AuthenticatedUser viewer, @PathVariable UUID id,
 			@RequestHeader(name = HttpHeaders.RANGE, required = false) String range) {
 		VideoService.Served served = videos.stream(idOf(viewer), id, rangeOf(range));
+		if (served.link() != null) {
+			return redirect(served.link());
+		}
 		BlobStore.Blob blob = served.blob();
 		ResponseEntity.BodyBuilder response = blob.start() == null ? ResponseEntity.ok()
 				: ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
@@ -112,6 +115,9 @@ class VideoController {
 	@GetMapping("/api/videos/{id}/poster")
 	ResponseEntity<StreamingResponseBody> poster(@AuthenticationPrincipal AuthenticatedUser viewer, @PathVariable UUID id) {
 		VideoService.Served served = videos.poster(idOf(viewer), id);
+		if (served.link() != null) {
+			return redirect(served.link());
+		}
 		return ResponseEntity.ok()
 			.contentType(MediaType.IMAGE_JPEG)
 			.contentLength(served.blob().length())
@@ -121,6 +127,13 @@ class VideoController {
 					input.transferTo(output);
 				}
 			});
+	}
+
+	private static ResponseEntity<StreamingResponseBody> redirect(BlobStore.ReadLink link) {
+		return ResponseEntity.status(HttpStatus.FOUND)
+			.location(link.url())
+			.cacheControl(CacheControl.maxAge(link.fresh()).cachePrivate())
+			.build();
 	}
 
 	private static CacheControl cache(VideoService.Served served) {

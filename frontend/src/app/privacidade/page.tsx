@@ -208,6 +208,10 @@ export default async function PrivacyPage() {
           Usamos conexão criptografada (HTTPS), senhas embaralhadas, limite de tentativas de login, a opção de sair de todos os aparelhos e
           moderação. Nenhum sistema é perfeito: se acontecer um incidente que possa trazer risco a você, avisaremos você e a ANPD (art. 48).
         </p>
+        <p>
+          Antes de mostrar uma imagem ou um vídeo, conferimos se você pode vê-lo. Depois disso, o arquivo chega por um link temporário do R2,
+          que vale por até 1 hora: quem receber esse link nesse tempo consegue abrir o arquivo, mesmo sem conta.
+        </p>
       </section>
 
       <section id="menores">

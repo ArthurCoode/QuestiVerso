@@ -8,6 +8,9 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Duration;
@@ -95,7 +98,7 @@ class StorageTests {
 	}
 
 	@Test
-	void newImagesGoToTheBucketAndAreServedAsBefore() {
+	void newImagesGoToTheBucketAndAreServedFromIt() {
 		ApiClient ana = ApiClient.loggedIn(port, name());
 		HttpResponse<String> upload = ana.upload("/api/media?purpose=avatar", "image/png", png());
 		assertThat(upload.statusCode()).isEqualTo(201);
@@ -107,9 +110,39 @@ class StorageTests {
 		assertThat(store.read("images/" + id + ".jpg")).isPresent();
 
 		HttpResponse<byte[]> served = ana.getBytes("/api/media/" + id);
-		assertThat(served.statusCode()).isEqualTo(200);
-		assertThat(served.headers().firstValue("Content-Type")).hasValue("image/jpeg");
-		assertThat(served.body()).isEqualTo(store.read("images/" + id + ".jpg").orElseThrow());
+		assertThat(served.statusCode()).isEqualTo(302);
+		assertThat(served.headers().firstValue("Cache-Control").orElseThrow()).contains("private").contains("max-age=");
+		String link = served.headers().firstValue("Location").orElseThrow();
+		assertThat(link).contains("/questiverso-test/images/" + id + ".jpg").contains("X-Amz-Signature=")
+			.contains("X-Amz-Expires=3600");
+		assertThat(ana.getBytes("/api/media/" + id).headers().firstValue("Location")).hasValue(link);
+		assertThat(follow(link)).isEqualTo(store.read("images/" + id + ".jpg").orElseThrow());
+	}
+
+	@Test
+	void videosAndPostersAreServedFromTheBucketOnlyToWhoCanSeeThem() {
+		String username = name();
+		ApiClient ana = ApiClient.loggedIn(port, username);
+		UUID owner = jdbc.sql("SELECT id FROM users WHERE username = ?").param(username).query(UUID.class).single();
+		UUID id = UUID.randomUUID();
+		store.put("videos/" + id + "/video.mp4", new byte[] { 1, 2, 3, 4 }, "video/mp4");
+		store.put("videos/" + id + "/poster.jpg", new byte[] { 9, 8, 7 }, "image/jpeg");
+		jdbc.sql("""
+				INSERT INTO videos (id, owner_id, status, content_type, declared_bytes, video_key, poster_key, size_bytes, ready_at)
+				VALUES (?, ?, 'ready', 'video/mp4', 4, ?, ?, 4, now())
+				""").params(id, owner, "videos/" + id + "/video.mp4", "videos/" + id + "/poster.jpg").update();
+
+		HttpResponse<byte[]> stream = ana.getBytes("/api/videos/" + id + "/stream");
+		assertThat(stream.statusCode()).isEqualTo(302);
+		assertThat(stream.headers().firstValue("Cache-Control").orElseThrow()).contains("private");
+		assertThat(follow(stream.headers().firstValue("Location").orElseThrow())).containsExactly(1, 2, 3, 4);
+
+		HttpResponse<byte[]> poster = ana.getBytes("/api/videos/" + id + "/poster");
+		assertThat(poster.statusCode()).isEqualTo(302);
+		assertThat(follow(poster.headers().firstValue("Location").orElseThrow())).containsExactly(9, 8, 7);
+
+		assertThat(new ApiClient(port).getBytes("/api/videos/" + id + "/stream").statusCode()).isEqualTo(404);
+		assertThat(new ApiClient(port).getBytes("/api/videos/" + id + "/poster").statusCode()).isEqualTo(404);
 	}
 
 	@Test
@@ -129,7 +162,7 @@ class StorageTests {
 		}
 		assertThat(jdbc.sql("SELECT bytes IS NULL AND storage_key IS NOT NULL FROM media WHERE id = ?").param(id)
 			.query(Boolean.class).single()).isTrue();
-		assertThat(ana.getBytes("/api/media/" + id).body()).isEqualTo(legacy);
+		assertThat(follow(ana.getBytes("/api/media/" + id).headers().firstValue("Location").orElseThrow())).isEqualTo(legacy);
 
 		jdbc.sql("UPDATE users SET avatar_id = NULL WHERE id = ?").param(owner).update();
 		jdbc.sql("DELETE FROM media WHERE id = ?").param(id).update();
@@ -158,6 +191,22 @@ class StorageTests {
 
 	private static String name() {
 		return "s" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+	}
+
+	private static byte[] follow(String link) {
+		try {
+			HttpResponse<byte[]> response = HttpClient.newHttpClient()
+				.send(HttpRequest.newBuilder(URI.create(link)).build(), HttpResponse.BodyHandlers.ofByteArray());
+			assertThat(response.statusCode()).isEqualTo(200);
+			return response.body();
+		}
+		catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
+		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException(ex);
+		}
 	}
 
 }

@@ -78,9 +78,20 @@ public class MediaService {
 		return new MediaResponse(id, MediaUrls.of(id), image.width(), image.height());
 	}
 
-	Optional<MediaRepository.Stored> read(UUID id, UUID viewerId) {
-		return media.findReadable(id, viewerId).flatMap(stored -> stored.bytes() != null ? Optional.of(stored)
-				: store.read(stored.storageKey()).map(stored::withBytes));
+	Optional<Served> read(UUID id, UUID viewerId) {
+		return media.findReadable(id, viewerId).flatMap(stored -> {
+			if (stored.bytes() != null) {
+				return Optional.of(new Served(stored.bytes(), null, stored.isPublic()));
+			}
+			Optional<BlobStore.ReadLink> link = store.readLink(stored.storageKey());
+			if (link.isPresent()) {
+				return Optional.of(new Served(null, link.get(), stored.isPublic()));
+			}
+			return store.read(stored.storageKey()).map(bytes -> new Served(bytes, null, stored.isPublic()));
+		});
+	}
+
+	record Served(byte[] bytes, BlobStore.ReadLink link, boolean isPublic) {
 	}
 
 	public void requireUsable(UUID id, UUID ownerId, MediaPurpose purpose, String field) {

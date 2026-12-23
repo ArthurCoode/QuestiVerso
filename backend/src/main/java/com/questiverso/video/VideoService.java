@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -65,14 +66,15 @@ public class VideoService implements DisposableBean {
 
 	private final ExecutorService work = Executors.newVirtualThreadPerTaskExecutor();
 
-	private final Semaphore slots = new Semaphore(2);
+	private final Semaphore slots;
 
 	private final BlockedFiles blocked;
 
 	private final MinorAccess minors;
 
 	VideoService(VideoRepository videos, VideoProcessor processor, BlobStore store, EntityManager entities, Clock clock,
-			BlockedFiles blocked, MinorAccess minors) {
+			BlockedFiles blocked, MinorAccess minors, @Value("${questiverso.video.workers:1}") int workers) {
+		this.slots = new Semaphore(Math.max(1, workers));
 		this.blocked = blocked;
 		this.minors = minors;
 		this.videos = videos;
@@ -176,14 +178,22 @@ public class VideoService implements DisposableBean {
 
 	Served stream(UUID viewerId, UUID id, BlobStore.Range range) {
 		VideoRepository.Row video = readyFor(viewerId, id);
+		Optional<BlobStore.ReadLink> link = store.readLink(video.videoKey());
+		if (link.isPresent()) {
+			return new Served(null, link.get(), false);
+		}
 		BlobStore.Blob blob = store.open(video.videoKey(), range).orElseThrow(VideoService::notFound);
-		return new Served(blob, videos.isPublic(id));
+		return new Served(blob, null, videos.isPublic(id));
 	}
 
 	Served poster(UUID viewerId, UUID id) {
 		VideoRepository.Row video = readyFor(viewerId, id);
+		Optional<BlobStore.ReadLink> link = store.readLink(video.posterKey());
+		if (link.isPresent()) {
+			return new Served(null, link.get(), false);
+		}
 		BlobStore.Blob blob = store.open(video.posterKey(), null).orElseThrow(VideoService::notFound);
-		return new Served(blob, videos.isPublic(id));
+		return new Served(blob, null, videos.isPublic(id));
 	}
 
 	public Video requireUsable(UUID id, UUID ownerId, String field) {
@@ -345,7 +355,7 @@ public class VideoService implements DisposableBean {
 		return new NotFoundException("Vídeo não encontrado");
 	}
 
-	record Served(BlobStore.Blob blob, boolean isPublic) {
+	record Served(BlobStore.Blob blob, BlobStore.ReadLink link, boolean isPublic) {
 	}
 
 }

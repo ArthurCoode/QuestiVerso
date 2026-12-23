@@ -29,8 +29,15 @@ class VideoProcessor {
 
 	private final boolean installed;
 
+	private final List<String> lowPriority;
+
+	private final String threads;
+
 	VideoProcessor(@Value("${questiverso.video.ffmpeg:ffmpeg}") String ffmpeg,
-			@Value("${questiverso.video.ffprobe:ffprobe}") String ffprobe, JsonMapper json) {
+			@Value("${questiverso.video.ffprobe:ffprobe}") String ffprobe,
+			@Value("${questiverso.video.threads:2}") int threads, JsonMapper json) {
+		this.threads = Integer.toString(Math.max(1, threads));
+		this.lowPriority = Files.isExecutable(Path.of("/usr/bin/nice")) ? List.of("/usr/bin/nice", "-n", "10") : List.of();
 		this.ffmpeg = ffmpeg;
 		this.ffprobe = ffprobe;
 		this.json = json;
@@ -64,7 +71,7 @@ class VideoProcessor {
 	void convert(Path source, Path video, Path poster, int maxSeconds, int durationMs) {
 		String scale = "scale='if(gt(iw,ih),min(%1$d,iw),-2)':'if(gt(iw,ih),-2,min(%1$d,ih))'".formatted(MAX_SIDE);
 		run(List.of(ffmpeg, "-y", "-i", source.toString(), "-t", Integer.toString(maxSeconds), "-map", "0:v:0", "-map", "0:a:0?",
-				"-map_metadata", "-1", "-vf", scale, "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p",
+				"-map_metadata", "-1", "-vf", scale, "-threads", threads, "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p",
 				"-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", video.toString()));
 		String at = durationMs > 2000 ? "1" : "0";
 		run(List.of(ffmpeg, "-y", "-ss", at, "-i", video.toString(), "-frames:v", "1", "-q:v", "4", poster.toString()));
@@ -74,7 +81,9 @@ class VideoProcessor {
 		Path log = null;
 		try {
 			log = Files.createTempFile("qv-ffmpeg", ".log");
-			Process process = new ProcessBuilder(new ArrayList<>(command)).redirectErrorStream(true)
+			List<String> full = new ArrayList<>(lowPriority);
+			full.addAll(command);
+			Process process = new ProcessBuilder(full).redirectErrorStream(true)
 				.redirectOutput(log.toFile())
 				.start();
 			if (!process.waitFor(TIMEOUT_MINUTES, TimeUnit.MINUTES)) {

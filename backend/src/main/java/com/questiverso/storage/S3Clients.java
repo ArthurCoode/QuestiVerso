@@ -1,6 +1,7 @@
 package com.questiverso.storage;
 
 import java.net.URI;
+import java.time.Clock;
 
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -28,6 +29,10 @@ record S3Clients(String endpoint, String region, String accessKey, String secret
 			.credentialsProvider(credentials())
 			.serviceConfiguration(paths())
 			.build();
+	}
+
+	ReadLinks readLinks(Clock clock) {
+		return new ReadLinks(URI.create(endpoint), region, AwsBasicCredentials.create(accessKey, secretKey), clock);
 	}
 
 	S3Presigner presigner() {

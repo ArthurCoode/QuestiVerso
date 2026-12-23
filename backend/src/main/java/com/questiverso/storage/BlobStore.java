@@ -27,6 +27,10 @@ public interface BlobStore {
 
 	Upload prepareUpload(String key, String contentType, long length, Duration validity);
 
+	default Optional<ReadLink> readLink(String key) {
+		return Optional.empty();
+	}
+
 	record Range(long start, Long end) {
 	}
 
@@ -34,6 +38,9 @@ public interface BlobStore {
 	}
 
 	record Upload(URI url, Map<String, String> headers, boolean direct) {
+	}
+
+	record ReadLink(URI url, Duration fresh) {
 	}
 
 }

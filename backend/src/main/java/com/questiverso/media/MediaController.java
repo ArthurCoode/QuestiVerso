@@ -43,8 +43,14 @@ class MediaController {
 	@GetMapping("/{id}")
 	ResponseEntity<byte[]> read(@AuthenticationPrincipal AuthenticatedUser viewer, @PathVariable UUID id,
 			@RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
-		MediaRepository.Stored stored = media.read(id, viewer == null ? null : viewer.getId())
+		MediaService.Served stored = media.read(id, viewer == null ? null : viewer.getId())
 			.orElseThrow(() -> new NotFoundException("Imagem não encontrada"));
+		if (stored.link() != null) {
+			return ResponseEntity.status(HttpStatus.FOUND)
+				.location(stored.link().url())
+				.cacheControl(CacheControl.maxAge(stored.link().fresh()).cachePrivate())
+				.build();
+		}
 		CacheControl cache = stored.isPublic()
 				? CacheControl.maxAge(Duration.ofDays(1)).cachePublic().staleWhileRevalidate(Duration.ofDays(7))
 				: CacheControl.noStore();

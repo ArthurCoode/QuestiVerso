@@ -98,11 +98,6 @@ class MediaRepository {
 	}
 
 	record Stored(byte[] bytes, String storageKey, boolean isPublic, boolean ownedByViewer) {
-
-		Stored withBytes(byte[] content) {
-			return new Stored(content, storageKey, isPublic, ownedByViewer);
-		}
-
 	}
 
 }
