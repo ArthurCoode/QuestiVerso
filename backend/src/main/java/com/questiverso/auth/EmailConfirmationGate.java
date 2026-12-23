@@ -27,6 +27,8 @@ class EmailConfirmationGate implements HandlerInterceptor {
 	private static final Set<String> ALWAYS_ALLOWED = Set.of("/api/auth/**", "/api/me", "/api/me/**",
 			"/api/users/*/block", "/api/reports", "/api/client-errors", "/api/e2e/**");
 
+	private static final Set<String> NO_EMAIL_NEEDED = Set.of("/api/users/*/follow", "/api/contributions/*/reaction");
+
 	private final AntPathMatcher paths = new AntPathMatcher();
 
 	private final UserRepository users;
@@ -57,7 +59,7 @@ class EmailConfirmationGate implements HandlerInterceptor {
 				throw new ForbiddenException(reason);
 			});
 		}
-		if (!required) {
+		if (!required || NO_EMAIL_NEEDED.stream().anyMatch(pattern -> paths.match(pattern, path))) {
 			return true;
 		}
 		if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser principal

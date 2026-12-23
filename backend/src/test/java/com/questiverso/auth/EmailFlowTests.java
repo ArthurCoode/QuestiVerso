@@ -55,6 +55,14 @@ class EmailFlowTests {
 		assertThat(refused.statusCode()).isEqualTo(403);
 		assertThat(JsonPath.<String>read(refused.body(), "$.detail")).startsWith("Confirme seu e-mail para publicar");
 		assertThat(ana.get("/api/feed").statusCode()).isEqualTo(200);
+		String biaName = unique();
+		ApiClient.loggedIn(port, biaName);
+		assertThat(ana.put("/api/users/" + biaName + "/follow").statusCode())
+			.as("following does not need a confirmed email")
+			.isEqualTo(200);
+		assertThat(ana.put("/api/contributions/" + UUID.randomUUID() + "/reaction").statusCode())
+			.as("reacting does not need a confirmed email, so a missing answer is simply not found")
+			.isEqualTo(404);
 
 		assertThat(ana.post("/api/me/email/verification", "{}").statusCode()).isEqualTo(204);
 		String newest = mailer.lastCode(email).orElseThrow();
