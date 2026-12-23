@@ -108,6 +108,9 @@ class LabTests {
 			assertThat(JsonPath.<String>read(watching, "$.role")).isEqualTo("viewer");
 			assertThat(JsonPath.<String>read(watching, "$.reason")).isEqualTo("visitor");
 			String presence = watcher.nextText("presence");
+			while (JsonPath.<List<String>>read(presence, "$.people[*].id").size() < 2) {
+				presence = watcher.nextText("presence");
+			}
 			assertThat(JsonPath.<List<String>>read(presence, "$.people[*].id")).hasSize(2);
 			assertThat(JsonPath.<Integer>read(presence, "$.viewers")).isEqualTo(1);
 
