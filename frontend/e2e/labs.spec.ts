@@ -30,11 +30,16 @@ test("people think together on a live board and watch it again as a replay", asy
   await expect(page.getByRole("list", { name: "Quem está no laboratório" }).getByRole("listitem")).toHaveCount(2);
 
   await page.getByRole("button", { name: "Nova nota" }).click();
-  await board(page).getByLabel("Texto da nota").pressSequentially("O gelo é menos denso que a água.");
+  await expect(board(page).getByLabel("Texto da nota")).toBeFocused();
+  await page.keyboard.type("O gelo é menos denso que a água.");
+  await expect(board(page).getByRole("article", { name: /^Nota/ })).toHaveCount(1);
   await expect(board(page).getByLabel("Texto da nota")).toHaveValue("O gelo é menos denso que a água.");
   await expect(board(biaPage).getByLabel("Texto da nota")).toHaveValue("O gelo é menos denso que a água.");
 
   await biaPage.getByRole("button", { name: "Nova fórmula" }).click();
+  await expect(board(biaPage).getByLabel("Fórmula em LaTeX")).toBeFocused();
+  await biaPage.keyboard.type("E = mc^2");
+  await expect(board(biaPage).getByLabel("Fórmula em LaTeX")).toHaveValue("E = mc^2");
   await expect(board(page).getByRole("article", { name: /Fórmula de Bia/ })).toBeVisible();
 
   const visitor = await browser.newPage();

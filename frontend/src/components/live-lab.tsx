@@ -32,6 +32,8 @@ export function LiveLab({ lab, user, socketBase }: Props) {
   );
   const [stacks, setStacks] = useState({ undo: false, redo: false });
   const [tool, setTool] = useState<Tool>("move");
+  const [focusCard, setFocusCard] = useState<string | null>(null);
+  const clearFocusCard = useCallback(() => setFocusCard(null), []);
   const [ink, setInk] = useState<string>(INKS[1]);
   const [zoom, setZoom] = useState<Zoom>("fit");
   const [scale, setScale] = useState(1);
@@ -123,7 +125,7 @@ export function LiveLab({ lab, user, socketBase }: Props) {
     const [centerX, centerY] = center.current?.() ?? [BOARD_WIDTH / 2, BOARD_HEIGHT / 2];
     const x = centerX - CARD_WIDTH / 2 + (Math.random() - 0.5) * 160 + step;
     const y = centerY - 110 + (Math.random() - 0.5) * 120 + step;
-    addCard(doc, kind, x, y, user.id, kind === "formula" ? "a^2 + b^2 = c^2" : "");
+    setFocusCard(addCard(doc, kind, x, y, user.id, kind === "formula" ? "a^2 + b^2 = c^2" : ""));
     setTool("move");
   }
 
@@ -249,6 +251,8 @@ export function LiveLab({ lab, user, socketBase }: Props) {
         onLeave={editable ? hideCursor : undefined}
         onScale={setScale}
         centerRef={center}
+        focusCard={focusCard}
+        onFocused={clearFocusCard}
       />
 
       <p role="status" className={styles.status}>

@@ -43,6 +43,8 @@ type Props = {
   onLeave?: () => void;
   onScale?: (scale: number) => void;
   centerRef?: RefObject<(() => [number, number]) | null>;
+  focusCard?: string | null;
+  onFocused?: () => void;
 };
 
 const EMPTY: BoardSnapshot = { cards: [], strokes: [] };
@@ -86,7 +88,7 @@ function useBoard(doc: Y.Doc): BoardSnapshot {
   );
 }
 
-export function LabBoard({ doc, editable, tool, ink, me, zoom, cursors = [], names = {}, label, onPointer, onLeave, onScale, centerRef }: Props) {
+export function LabBoard({ doc, editable, tool, ink, me, zoom, cursors = [], names = {}, label, onPointer, onLeave, onScale, centerRef, focusCard, onFocused }: Props) {
   const board = useBoard(doc);
   const viewportRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
@@ -219,6 +221,8 @@ export function LabBoard({ doc, editable, tool, ink, me, zoom, cursors = [], nam
               editable={editable && tool === "move"}
               author={names[card.by]}
               scale={scale}
+              focus={focusCard === card.id}
+              onFocused={onFocused}
             />
           ))}
           {cursors.map((cursor) => (
@@ -256,8 +260,21 @@ function useCardText(doc: Y.Doc, card: Card): [string, (value: string) => void] 
   return [draft, change];
 }
 
-function BoardCard({ card, doc, editable, author, scale }: { card: Card; doc: Y.Doc; editable: boolean; author?: string; scale: number }) {
+type CardProps = { card: Card; doc: Y.Doc; editable: boolean; author?: string; scale: number; focus: boolean; onFocused?: () => void };
+
+function BoardCard({ card, doc, editable, author, scale, focus, onFocused }: CardProps) {
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const fieldRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const field = fieldRef.current;
+    if (!focus || !editable || !field) {
+      return;
+    }
+    field.focus({ preventScroll: false });
+    field.select();
+    onFocused?.();
+  }, [focus, editable, onFocused]);
   const [text, setText] = useCardText(doc, card);
   const kind = card.kind === "formula" ? "Fórmula" : "Nota";
 
@@ -306,6 +323,7 @@ function BoardCard({ card, doc, editable, author, scale }: { card: Card; doc: Y.
           {text.trim() ? <Formula value={text} display /> : <span className={styles.placeholder}>Fórmula vazia</span>}
           {editable && (
             <input
+              ref={fieldRef}
               value={text}
               maxLength={MAX_CARD_TEXT}
               onChange={(event) => setText(event.target.value)}
@@ -317,6 +335,7 @@ function BoardCard({ card, doc, editable, author, scale }: { card: Card; doc: Y.
         </div>
       ) : editable ? (
         <textarea
+          ref={fieldRef}
           className={styles.note}
           value={text}
           maxLength={MAX_CARD_TEXT}
