@@ -182,7 +182,7 @@ export function QuestCard({ quest: received, top, reason, userId, onAnswers, onW
         {best ? (
           <ThinkButton key={best.id} contribution={best} userId={userId} returnTo={href} variant="card" onError={onError} />
         ) : answers > 0 ? (
-          <button type="button" className={styles.secondary} onClick={() => onAnswers(depth?.deepest ?? "surface")}>
+          <button type="button" className={styles.secondary} onClick={() => onAnswers(depth?.shallowest ?? "surface")}>
             Ver {plural(answers, "resposta", "respostas")}
           </button>
         ) : (
@@ -190,7 +190,12 @@ export function QuestCard({ quest: received, top, reason, userId, onAnswers, onW
             Responder primeiro
           </Link>
         )}
-        <button type="button" className={styles.primary} onClick={() => onAnswers(depth?.deepest ?? "surface")}>
+        <button
+          type="button"
+          className={styles.primary}
+          title="Ver as respostas, do nível mais simples ao mais técnico"
+          onClick={() => onAnswers(depth?.shallowest ?? "surface")}
+        >
           Descer na toca
         </button>
       </footer>

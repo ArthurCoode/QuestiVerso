@@ -43,6 +43,7 @@ export function WormholePanel({ quest, userId, onOpen }: Props) {
 
   return (
     <section className={styles.panel} aria-label="Buracos de minhoca">
+      <p className={styles.soft}>Buracos de minhoca ligam esta pergunta a outras: a que veio antes, a que aprofunda e a que discorda.</p>
       {path.length > 0 && (
         <nav aria-label="Seu caminho" className={wormhole.trail}>
           <ol>

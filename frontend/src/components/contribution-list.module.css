@@ -46,6 +46,12 @@
   font-size: 0.85rem;
 }
 
+.reactionError {
+  margin-top: 0.3rem;
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+
 .sources {
   display: grid;
   gap: 0.3rem;

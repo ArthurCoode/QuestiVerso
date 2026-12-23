@@ -195,13 +195,14 @@ export function QuestDetail({ deck: initialDeck, userId, initialTab }: Props) {
 
         <nav className={styles.tabs} aria-label="Níveis de profundidade">
           {DEPTH_LEVELS.map((option) => (
-            <button key={option} type="button" aria-pressed={tab === option} onClick={() => choose(option)}>
+            <button key={option} type="button" aria-pressed={tab === option} onClick={() => choose(option)} title={LEVELS[option].description}>
               {LEVELS[option].name}
               <span>{quest.contributionCounts[option]}</span>
             </button>
           ))}
-          <button type="button" aria-pressed={tab === "wormholes"} onClick={() => choose("wormholes")} aria-label="Buracos de minhoca">
+          <button type="button" aria-pressed={tab === "wormholes"} onClick={() => choose("wormholes")} title="Perguntas ligadas a esta">
             <Icon name="wormhole" />
+            Buracos de minhoca
           </button>
         </nav>
 

@@ -144,7 +144,7 @@ function EditorForm({ profile, onDraft, onClose }: Omit<Props, "open">) {
         </Field>
 
         <div className={styles.readonly}>
-          <span>Username</span>
+          <span>Nome de usuário</span>
           <p>@{profile.username}</p>
         </div>
 

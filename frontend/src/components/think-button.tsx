@@ -14,9 +14,10 @@ type Props = {
   returnTo: string;
   variant: "inline" | "row" | "card";
   onError?: (message: string) => void;
+  onSuccess?: () => void;
 };
 
-export function ThinkButton({ contribution, userId, returnTo, variant, onError }: Props) {
+export function ThinkButton({ contribution, userId, returnTo, variant, onError, onSuccess }: Props) {
   const reaction = useReaction(contribution);
   const [pending, setPending] = useState(false);
   const [pops, setPops] = useState(0);
@@ -76,6 +77,8 @@ export function ThinkButton({ contribution, userId, returnTo, variant, onError }
     if (failure) {
       setError(failure);
       onError?.(failure);
+    } else {
+      onSuccess?.();
     }
   }
 

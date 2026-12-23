@@ -40,6 +40,7 @@ function contributionsPath(questId: string, level: DepthLevel, cursor?: string |
 
 export function ContributionList({ questId, level, userId, onEdit, onDelete, onReport }: Props) {
   const [state, setState] = useState<State>({ loading: true });
+  const [reactionError, setReactionError] = useState<{ id: string; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -132,6 +133,11 @@ export function ContributionList({ questId, level, userId, onEdit, onDelete, onR
                     </ul>
                   </div>
                 )}
+                {reactionError?.id === contribution.id && (
+                  <p role="status" className={styles.reactionError}>
+                    {reactionError.message}
+                  </p>
+                )}
               </div>
               <div className={styles.side}>
                 {userId === contribution.author.id ? (
@@ -150,7 +156,14 @@ export function ContributionList({ questId, level, userId, onEdit, onDelete, onR
                     />
                   )
                 )}
-                <ThinkButton contribution={contribution} userId={userId} returnTo={returnTo} variant="inline" />
+                <ThinkButton
+                  contribution={contribution}
+                  userId={userId}
+                  returnTo={returnTo}
+                  variant="inline"
+                  onError={(message) => setReactionError({ id: contribution.id, message })}
+                  onSuccess={() => setReactionError(null)}
+                />
               </div>
             </article>
           </li>

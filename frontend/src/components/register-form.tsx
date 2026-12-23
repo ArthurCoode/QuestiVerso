@@ -41,7 +41,7 @@ export function RegisterForm({ returnTo, rules }: { returnTo: string; rules: Reg
       <Field label="Nome de exibição" hint="É o nome que aparece nas suas quests." error={fields.displayName}>
         {(control) => <input {...control} name="displayName" maxLength={60} autoComplete="name" />}
       </Field>
-      <Field label="Username" hint="De 3 a 30 letras, números ou _" error={fields.username}>
+      <Field label="Nome de usuário" hint="De 3 a 30 letras, números ou _, sem espaços" error={fields.username}>
         {(control) => (
           <input {...control} name="username" maxLength={30} autoComplete="username" autoCapitalize="none" spellCheck={false} />
         )}
