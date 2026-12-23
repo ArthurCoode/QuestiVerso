@@ -1,7 +1,9 @@
 package com.questiverso.config;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.UnaryOperator;
 
 import org.slf4j.Logger;
@@ -38,6 +40,13 @@ class ProductionReadiness {
 		if (site.isBlank() || !site.startsWith("https://")) {
 			missing.add("SITE_URL (https)");
 		}
+		String cookieDomain = property.apply("questiverso.session.cookie-domain").trim();
+		if (cookieDomain.isBlank()) {
+			missing.add("SESSION_COOKIE_DOMAIN");
+		}
+		else if (!coversSite(cookieDomain, site)) {
+			missing.add("SESSION_COOKIE_DOMAIN (must be the SITE_URL domain, such as questiverso.com.br)");
+		}
 		require(property, "questiverso.proxy.secret", "PROXY_SECRET", missing);
 		require(property, "questiverso.mail.resend-api-key", "RESEND_API_KEY", missing);
 		require(property, "questiverso.metrics.token", "METRICS_TOKEN", missing);
@@ -67,6 +76,22 @@ class ProductionReadiness {
 			advice.add("METRICS_TOKEN is shorter than 32 characters");
 		}
 		return advice;
+	}
+
+	private static boolean coversSite(String cookieDomain, String site) {
+		String domain = cookieDomain.toLowerCase(Locale.ROOT).replaceFirst("^\\.", "");
+		String host;
+		try {
+			host = URI.create(site).getHost();
+		}
+		catch (IllegalArgumentException ex) {
+			return false;
+		}
+		if (host == null || domain.isEmpty()) {
+			return false;
+		}
+		host = host.toLowerCase(Locale.ROOT);
+		return host.equals(domain) || host.endsWith("." + domain);
 	}
 
 	private static void require(UnaryOperator<String> property, String name, String variable, List<String> missing) {

@@ -86,6 +86,8 @@ Crie três serviços a partir deste repositório, cada um com o **Root Directory
 | `PROXY_SECRET` | backend e front, mesmo valor | O front informa o IP real de quem acessa; sem ele, os limites por IP valem para o IP do servidor do front |
 | `BACKEND_URL` | front | Endereço do backend usado pelo front |
 | `LAB_SOCKET_URL` | front | Endereço do WebSocket do laboratório |
+| `SESSION_COOKIE_DOMAIN` | backend | Domínio do cookie de sessão, sem `www` nem `api` (`<dominio>`). Sem ele, quem está logado entra como visitante no laboratório ao vivo, porque o cookie não chega a `api.<dominio>`. Obrigatório em produção |
+| `LAB_ALLOWED_ORIGINS` | backend | Origens extras que podem abrir o laboratório ao vivo, separadas por vírgula (por exemplo `https://www.<dominio>`). O `SITE_URL` sempre pode. Vazio: em produção só o `SITE_URL`; no seu computador, `localhost` |
 | `SITE_URL` | front | Domínio público, para canônicos e sitemap |
 | `LEGAL_CONTROLLER` | front | Quem responde pelos dados, nos Termos e na Política |
 | `PRIVACY_CONTACT_EMAIL` | front | Contato de privacidade e de contestação da moderação |
@@ -94,7 +96,7 @@ Crie três serviços a partir deste repositório, cada um com o **Root Directory
 | `STORAGE_LOCAL_DIR` | backend | Pasta do disco para vídeos no seu computador, quando não há R2 |
 | `REDIS_URL` | backend | Laboratório ao vivo e limites por IP divididos entre várias instâncias. Vazio: uma instância só |
 | `BACKUP_BUCKET` | backend e tarefa de backup | Bucket das cópias do banco. No backend, só para o monitor mostrar a idade da última cópia |
-| `READINESS_CHECK` | backend | `true` (padrão): com o perfil `prod`, o backend não sobe se faltar `SITE_URL` em https, `PROXY_SECRET`, `RESEND_API_KEY`, `METRICS_TOKEN` ou `S3_*`. O `docker-compose.yml` local usa `false` |
+| `READINESS_CHECK` | backend | `true` (padrão): com o perfil `prod`, o backend não sobe se faltar `SITE_URL` em https, `SESSION_COOKIE_DOMAIN` que cubra o `SITE_URL`, `PROXY_SECRET`, `RESEND_API_KEY`, `METRICS_TOKEN` ou `S3_*`. O `docker-compose.yml` local usa `false` |
 | `MINORS_ENABLED`, `MINORS_MINIMUM_AGE` | backend | Cadastro de menores com autorização do responsável. Fica `false` até a revisão jurídica |
 | `AGE_VERIFICATION_PROVIDER` | backend | Serviço que confirma a idade do responsável: `none` (padrão, desligado) ou o nome de um adaptador. `test` só fora de produção. Com `MINORS_ENABLED=true` em produção, precisa ser um serviço real |
 
@@ -107,10 +109,10 @@ Gere o `PROXY_SECRET` com, por exemplo, `openssl rand -hex 32`. Nunca o coloque 
 3. CORS do bucket, para o navegador enviar o vídeo direto para o R2 (R2 > bucket > Settings > CORS policy):
 
    ```json
-   [{ "AllowedOrigins": ["https://questi-verso.vercel.app"], "AllowedMethods": ["PUT"], "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 3600 }]
+   [{ "AllowedOrigins": ["https://<dominio>"], "AllowedMethods": ["PUT"], "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 3600 }]
    ```
 
-   Troque a origem pelo domínio final quando ele existir.
+   A origem tem de ser exatamente o `SITE_URL` (com `https://` e sem barra no fim). Se o site também abrir em `www.<dominio>`, coloque as duas. Com a origem errada, o envio de vídeo falha no navegador.
 4. O bucket fica privado: quem lê é o backend, que confere se a quest está visível antes de entregar a imagem ou o vídeo.
 5. Imagens antigas: com o R2 configurado, o backend move as imagens que estão no banco para o bucket, 20 por minuto (`questiverso.storage.migrate-images`). O painel de conteúdo mostra o espaço usado em `images_bytes` e `videos_bytes`.
 6. Arquivos apagados entram na tabela `media_trash` e saem do bucket a cada 10 minutos.
@@ -217,10 +219,10 @@ docker run --rm -e BASE_URL=https://api.<dominio> -e PEAK=30 -v "%cd%/loadtest:/
 Na ordem, marcando cada item:
 
 1. **Domínio**: comprar e passar o DNS para a Cloudflare (o R2 e a detecção de abuso de imagens ficam no mesmo lugar).
-2. **R2**: criar o bucket de arquivos (com o CORS da seção do R2) e o bucket `questiverso-backups`; criar dois tokens, um para cada bucket.
+2. **R2**: criar o bucket de arquivos (com o CORS da seção do R2, já com `https://<dominio>`) e o bucket `questiverso-backups`; criar dois tokens, um para cada bucket.
 3. **Resend**: adicionar o domínio, criar os registros SPF, DKIM e DMARC na Cloudflare, esperar "Verified" e criar a chave de produção. `MAIL_FROM=QuestiVerso <ola@<dominio>>`.
 4. **Railway, banco**: criar o PostgreSQL 18.
-5. **Railway, backend**: serviço com Root Directory `backend`, domínio `api.<dominio>` e as variáveis: `POSTGRES_*`, `SITE_URL=https://<dominio>`, `PROXY_SECRET`, `METRICS_TOKEN` (novo, `openssl rand -hex 32`), `RESEND_API_KEY`, `MAIL_FROM`, `S3_*`, `BACKUP_BUCKET`. Se faltar algo, os logs dizem qual variável (`Production settings missing`).
+5. **Railway, backend**: serviço com Root Directory `backend`, domínio `api.<dominio>` e as variáveis: `POSTGRES_*`, `SITE_URL=https://<dominio>`, `SESSION_COOKIE_DOMAIN=<dominio>`, `PROXY_SECRET`, `METRICS_TOKEN` (novo, `openssl rand -hex 32`), `RESEND_API_KEY`, `MAIL_FROM`, `S3_*`, `BACKUP_BUCKET`. Se faltar algo, os logs dizem qual variável (`Production settings missing`).
 6. **Railway, backup**: serviço `ops/backup` com o cron. Rodar uma vez na mão e fazer a restauração de teste.
 7. **Railway, monitor**: os três serviços da seção "Na Railway" com as senhas novas. Conferir os 4 alvos `UP` e mandar um alerta de teste (Alerting > Contact points > Test).
 8. **Vercel**: domínio `<dominio>`, `SITE_URL`, `BACKEND_URL=https://api.<dominio>`, `LAB_SOCKET_URL=wss://api.<dominio>`, `PROXY_SECRET`, `LEGAL_CONTROLLER`, `PRIVACY_CONTACT_EMAIL`.
