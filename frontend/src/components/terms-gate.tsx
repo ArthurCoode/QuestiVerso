@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
 import { TERMS_DATE, TERMS_VERSION } from "@/lib/legal";
+import { forgetLocalData } from "@/lib/local-data";
 import { openFresh } from "@/lib/navigation";
 import button from "./button.module.css";
 import styles from "./terms-gate.module.css";
@@ -42,6 +43,7 @@ export function TermsGate() {
 
   async function leave() {
     await apiSend("POST", "/api/auth/logout").catch(() => {});
+    forgetLocalData();
     openFresh("/");
   }
 

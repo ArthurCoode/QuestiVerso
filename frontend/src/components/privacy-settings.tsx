@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { apiSend } from "@/lib/api-client";
+import { forgetLocalData } from "@/lib/local-data";
 import { openFresh } from "@/lib/navigation";
 import { useSubmit } from "@/lib/use-submit";
 import button from "./button.module.css";
@@ -26,6 +27,7 @@ export function DeleteAccount() {
   const [open, setOpen] = useState(false);
   const { formRef, onSubmit, onChange, pending, message, fields } = useSubmit(async (data) => {
     await apiSend("DELETE", "/api/me", { password: data.get("password") });
+    forgetLocalData();
     openFresh("/?aviso=conta-excluida");
   });
 

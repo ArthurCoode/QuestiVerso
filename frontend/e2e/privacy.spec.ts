@@ -81,6 +81,7 @@ test("people download their data and delete their account", async ({ page }, inf
   expect(data.account.email).toBe(account.email);
   expect(data.quests[0].title).toBe("Por que o mar é salgado e a chuva não?");
 
+  await page.evaluate(() => window.localStorage.setItem("questiverso:rascunho-quest:teste", "{}"));
   await page.getByRole("button", { name: "Excluir minha conta" }).click();
   const sheet = page.getByRole("dialog", { name: "Excluir sua conta?" });
   await expect(sheet).toBeVisible();
@@ -91,6 +92,7 @@ test("people download their data and delete their account", async ({ page }, inf
   await sheet.getByRole("button", { name: "Excluir para sempre" }).click();
 
   await expect(page.getByRole("status").filter({ hasText: "Sua conta foi excluída." })).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith("questiverso:")))).toEqual([]);
   await expect(page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Entrar", exact: true })).toBeVisible();
 
   const visitor = await (await page.context().browser()!.newContext({ ...info.project.use })).newPage();

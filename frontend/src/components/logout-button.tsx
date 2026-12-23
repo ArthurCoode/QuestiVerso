@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { apiSend } from "@/lib/api-client";
+import { forgetLocalData } from "@/lib/local-data";
 import { openFresh } from "@/lib/navigation";
 import button from "./button.module.css";
 
@@ -12,6 +13,7 @@ export function LogoutButton() {
     setState("leaving");
     try {
       await apiSend("POST", "/api/auth/logout");
+      forgetLocalData();
       openFresh("/");
     } catch {
       setState("failed");

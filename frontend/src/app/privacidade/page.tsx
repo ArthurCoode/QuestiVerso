@@ -148,6 +148,10 @@ export default async function PrivacyPage() {
           </li>
         </ul>
         <p>São cookies necessários para o site funcionar. Não usamos cookies de publicidade nem de análise, por isso não pedimos consentimento.</p>
+        <p>
+          O seu navegador também guarda, só no seu aparelho, o rascunho da quest que você está escrevendo e o caminho que você fez pelos
+          buracos de minhoca. Eles não são enviados para nós e são apagados quando você publica ou cancela a quest, sai da conta ou a exclui.
+        </p>
       </section>
 
       <section id="tempo">
