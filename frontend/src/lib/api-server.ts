@@ -75,7 +75,13 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   }
 });
 
-export const getAreas = cache(() => read<Area[]>("/api/areas"));
+export const getAreas = cache(async (): Promise<Area[]> => {
+  const response = await fetch(backendUrl + "/api/areas", { next: { revalidate: 3600 } });
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+  return response.json();
+});
 
 export function getFeed(tab: FeedTab): Promise<FeedPage> {
   return read(`/api/feed?tab=${tab}`);
