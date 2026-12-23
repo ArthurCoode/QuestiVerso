@@ -92,14 +92,14 @@ export function ExploreGrid({ areas, area, firstPage, userId, initialSearch = ""
         <form role="search" className={styles.search} onSubmit={(event) => event.preventDefault()}>
           <Icon name="search" />
           <label htmlFor="buscar-pessoas" className="visually-hidden">
-            Buscar pessoas
+            Buscar quests e pessoas
           </label>
           <input
             id="buscar-pessoas"
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar pessoas pelo nome ou @"
+            placeholder="Buscar quests ou pessoas"
             maxLength={60}
             autoComplete="off"
             enterKeyHint="search"

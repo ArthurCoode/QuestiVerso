@@ -41,6 +41,12 @@ class AccentSearchTests {
 		assertThat(titles("ACAO A DISTANCIA " + marker)).containsExactly(title);
 		assertThat(titles("Física")).contains(title);
 		assertThat(titles("física_" + marker)).isEmpty();
+
+		String asked = "Por que o gelo boia na água " + marker + "?";
+		ana.post("/api/quests", """
+				{"title":"%s","context":"Pensei que toda matéria sólida afundasse no próprio líquido.","type":"how_why","areas":["materia"]}"""
+			.formatted(asked));
+		assertThat(titles("materia solida afundasse")).contains(asked);
 		assertThat(JsonPath.<List<String>>read(new ApiClient(port).get("/api/users?q=avila%20" + marker).body(),
 				"$.items[*].username")).containsExactly(name);
 	}

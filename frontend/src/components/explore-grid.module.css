@@ -78,6 +78,53 @@
   text-align: center;
 }
 
+.resultsHeading {
+  margin: 1rem 0.2rem 0.5rem;
+  color: var(--chalk-soft);
+  font: 500 0.85rem var(--font-title);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.found {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.foundQuest {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: border-color 160ms var(--ease);
+}
+
+.foundQuest:hover,
+.foundQuest:focus-visible {
+  border-color: var(--line-strong);
+}
+
+.foundQuest small {
+  color: var(--amber);
+  font: 500 0.78rem var(--font-title);
+}
+
+.foundQuest small[data-type="counterfactual"] {
+  color: var(--blue);
+}
+
+.foundQuest span {
+  font: 500 1rem/1.25 var(--font-title);
+}
+
 .areas {
   display: flex;
   gap: 0.4rem;

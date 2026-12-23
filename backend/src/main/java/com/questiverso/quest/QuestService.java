@@ -208,7 +208,9 @@ class QuestService {
 				conditions.add(criteria.equal(quest.get("author").get("id"), authorId));
 			}
 			if (pattern != null) {
-				conditions.add(criteria.like(criteria.function("qv_fold", String.class, quest.get("title")), pattern, '\\'));
+				conditions.add(criteria.or(
+						criteria.like(criteria.function("qv_fold", String.class, quest.get("title")), pattern, '\\'),
+						criteria.like(criteria.function("qv_fold", String.class, quest.get("context")), pattern, '\\')));
 			}
 			if (cursor != null) {
 				conditions.add(criteria.lessThan(quest.<UUID>get("id"), cursor));
