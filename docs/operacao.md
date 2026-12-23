@@ -10,7 +10,7 @@ Como saber se o sistema está de pé, onde ver os erros e o que configurar ao co
 
 ## Monitor no Grafana
 
-A pasta `monitoring/` tem três serviços, cada um com seu `Dockerfile`:
+Em produção o monitor fica no **Grafana Cloud gratuito** (seção "No Grafana Cloud"), para não pagar três serviços sempre ligados na Railway. No seu computador, a pasta `monitoring/` sobe o mesmo painel e os mesmos alertas com três serviços, cada um com seu `Dockerfile`:
 
 - **Prometheus** lê as métricas do backend a cada 15 segundos (`/api/system/prometheus`, com `Authorization: Bearer <METRICS_TOKEN>`) e guarda 30 dias.
 - **Blackbox** abre o `/api/system/health` pelo domínio do site a cada minuto, como uma pessoa faria, e mede o tempo e o certificado HTTPS.
@@ -39,7 +39,7 @@ Alertas (todos por e-mail; os críticos repetem a cada hora, os outros a cada 4 
 
 Limites revisados para o lançamento (20/12/2026): servem para a fase de até alguns milhares de pessoas. Com poucos pedidos por minuto, uma porcentagem de erros oscila muito, por isso o alerta de 5xx espera 5 minutos; o "Site lento" usa 1 segundo porque o p95 medido no teste de carga ficou abaixo de 100 ms. Reveja depois do primeiro mês com números reais.
 
-O painel e os alertas são arquivos do repositório: mudanças feitas na tela do Grafana não ficam. Para mudar, edite `monitoring/grafana/dashboards/questiverso.json` ou `monitoring/grafana/provisioning/alerting/rules.yaml` e publique de novo.
+O painel e os alertas são arquivos do repositório. Para mudar, edite `monitoring/grafana/dashboards/questiverso.json` ou `monitoring/grafana/provisioning/alerting/rules.yaml`. No seu computador, `docker compose up -d --build`; no Grafana Cloud, rode o `monitoring/cloud/import.py` de novo (ele substitui o que existe).
 
 Pedidos recusados pela segurança antes de chegar a uma rota (por exemplo, sem CSRF) aparecem com a rota `UNKNOWN`.
 
@@ -50,21 +50,38 @@ Pedidos recusados pela segurança antes de chegar a uma rota (por exemplo, sem C
 3. Abra `http://localhost:3300` e entre com `GF_SECURITY_ADMIN_USER` e `GF_SECURITY_ADMIN_PASSWORD`. O Prometheus fica em `http://localhost:9090` (em **Status > Target health** os quatro alvos devem estar `UP`).
 4. Para desligar: `docker compose down` (os dados ficam nos volumes; `down -v` apaga).
 
-### Na Railway (quando o backend estiver lá)
+### No Grafana Cloud (produção)
 
-Crie três serviços a partir deste repositório, cada um com o **Root Directory** apontando para a pasta do serviço:
+O plano gratuito guarda até 10 mil séries de métricas por 14 dias, o bastante para o QuestiVerso (o tempo dos pedidos usa 9 faixas fixas para caber com folga). Nada roda na Railway.
 
-| Serviço | Root Directory | Variáveis | Volume |
-|---|---|---|---|
-| `blackbox` | `monitoring/blackbox` | nenhuma | não |
-| `prometheus` | `monitoring/prometheus` | `METRICS_TOKEN`, `BACKEND_METRICS_TARGET=<backend>.railway.internal:8080`, `SITE_HEALTH_URL=https://<dominio>/api/system/health`, `BLACKBOX_TARGET=blackbox.railway.internal:9115`, `MONITORING_ENVIRONMENT=producao`, `RAILWAY_RUN_UID=0` | `/prometheus` |
-| `grafana` | `monitoring/grafana` | `PROMETHEUS_URL=http://prometheus.railway.internal:9090`, `GF_SECURITY_ADMIN_USER`, `GF_SECURITY_ADMIN_PASSWORD`, `GF_SERVER_ROOT_URL`, `GF_SMTP_PASSWORD`, `GF_SMTP_FROM_ADDRESS`, `ALERT_EMAIL`, `RAILWAY_RUN_UID=0` | `/var/lib/grafana` |
+1. Crie a conta em grafana.com e um stack (região São Paulo, se houver, ou a mais próxima).
+2. **Métricas do backend**: em Connections, adicione a integração **Metrics Endpoint**. Nome do scrape job: `questiverso-backend` (precisa ser esse nome: o painel e os alertas filtram por ele). URL: `https://api.<dominio>/api/system/prometheus`. Autenticação **Bearer** com o `METRICS_TOKEN` (sem a palavra "Bearer"). Intervalo de 1 minuto. Use "Test connection" antes de salvar.
+3. **Site no ar e certificado**: em Testing & synthetics > Synthetics, crie um teste HTTP com job `site-health`, endereço `https://<dominio>/api/system/health`, a cada 1 minuto, de 2 ou 3 locais (inclua São Paulo). Ele gera o `probe_success` e o `probe_ssl_earliest_cert_expiry` que o painel e os alertas usam.
+4. **Painel e alertas**: em Administration > Users and access > Service accounts, crie uma conta de serviço com papel **Admin** e um token. No seu computador, na raiz do repositório:
 
-- Só o Grafana ganha domínio público. O Prometheus e o Blackbox ficam só na rede privada da Railway.
-- `RAILWAY_RUN_UID=0` deixa o Prometheus e o Grafana escreverem no volume.
-- No backend, configure o mesmo `METRICS_TOKEN`.
-- O e-mail dos alertas sai pelo Resend: `GF_SMTP_PASSWORD` é a chave da API. Antes do domínio verificado, o remetente `onboarding@resend.dev` só entrega para o e-mail dono da conta do Resend.
-- Um monitor que roda na mesma Railway não avisa se a própria Railway cair. Mantenha também um monitor externo gratuito (UptimeRobot) no `/api/system/health`.
+   ```
+   python -m pip install pyyaml
+   GRAFANA_URL=https://<stack>.grafana.net GRAFANA_TOKEN=<token> ALERT_EMAIL=<seu e-mail> python monitoring/cloud/import.py
+   ```
+
+   No PowerShell, defina antes `$env:GRAFANA_URL`, `$env:GRAFANA_TOKEN` e `$env:ALERT_EMAIL`. O script importa o painel "QuestiVerso", o contato de e-mail, a política de avisos e os 14 alertas, trocando a fonte de dados pela do Grafana Cloud. No alerta "Backend não responde ao monitor", ele usa a presença das métricas do backend em vez do `up`, que a integração não garante. O e-mail dos alertas sai pelo próprio Grafana Cloud, sem SMTP. Apague o token depois.
+5. Confira em Dashboards > QuestiVerso se os números aparecem e mande um alerta de teste (Alerting > Contact points > Test).
+6. Mantenha também o UptimeRobot no `/api/system/health`: um segundo monitor, de outra empresa, avisa se o próprio Grafana Cloud falhar.
+
+Se um dia preferir hospedar o monitor, os três serviços de `monitoring/` sobem em qualquer lugar com Docker (Prometheus com `METRICS_TOKEN`, `BACKEND_METRICS_TARGET`, `SITE_HEALTH_URL` e `BLACKBOX_TARGET`; Grafana com `PROMETHEUS_URL`, `GF_SECURITY_ADMIN_*`, `GF_SMTP_*` e `ALERT_EMAIL`).
+
+## Consumo do servidor
+
+O backend foi ajustado para gastar pouco num servidor pequeno:
+
+- **JVM**: usa até 75% da memória do contêiner (`-XX:MaxRAMPercentage=75`) e reinicia sozinha se a memória acabar (`-XX:+ExitOnOutOfMemoryError`). Para mudar, defina `JDK_JAVA_OPTIONS` na Railway.
+- **Virtual threads**: cada pedido roda numa virtual thread, que custa quase nada enquanto espera o banco ou o R2.
+- **Banco**: até 5 conexões (`DB_POOL_SIZE`). Se o alerta "Pedidos esperando o banco" disparar com frequência, aumente para 8 ou 10.
+- **Imagens e vídeos**: o backend confere quem pode ver e responde com um redirecionamento para um link assinado do R2, que vale por até 1 hora e fica igual dentro de cada meia hora (o navegador aproveita o cache). Os bytes saem direto do R2, que não cobra tráfego de saída, sem passar pela Railway nem pela Vercel. Sem R2, o backend continua entregando os arquivos como antes. As legendas continuam saindo do backend.
+- **Situação da conta**: o backend guarda por até 30 segundos se a conta existe e se está suspensa, em vez de perguntar ao banco a cada pedido. Suspender ou excluir pela moderação vale na hora nesta instância; com mais de uma instância, pode levar até 30 segundos nas outras.
+- **Vídeos**: uma conversão por vez (`VIDEO_WORKERS`), com 2 núcleos (`VIDEO_THREADS`) e prioridade baixa, para o site não ficar lento enquanto um vídeo converte.
+- **Tarefas e métricas**: os totais do banco são contados a cada 5 minutos, as sessões vencidas saem a cada 10 minutos, as respostas em texto saem comprimidas e o tempo dos pedidos usa 9 faixas fixas.
+- **Front**: as áreas ficam em cache por 1 hora e o sino pergunta por avisos no máximo a cada 15 segundos ao trocar de página (e a cada minuto com a aba aberta).
 
 ## Erros
 
@@ -96,6 +113,8 @@ Crie três serviços a partir deste repositório, cada um com o **Root Directory
 | `STORAGE_LOCAL_DIR` | backend | Pasta do disco para vídeos no seu computador, quando não há R2 |
 | `REDIS_URL` | backend | Laboratório ao vivo e limites por IP divididos entre várias instâncias. Vazio: uma instância só |
 | `BACKUP_BUCKET` | backend e tarefa de backup | Bucket das cópias do banco. No backend, só para o monitor mostrar a idade da última cópia |
+| `DB_POOL_SIZE` | backend | Máximo de conexões com o banco. Padrão 5 |
+| `VIDEO_WORKERS`, `VIDEO_THREADS` | backend | Conversões de vídeo ao mesmo tempo (padrão 1) e núcleos por conversão (padrão 2) |
 | `READINESS_CHECK` | backend | `true` (padrão): com o perfil `prod`, o backend não sobe se faltar `SITE_URL` em https, `SESSION_COOKIE_DOMAIN` que cubra o `SITE_URL`, `PROXY_SECRET`, `RESEND_API_KEY`, `METRICS_TOKEN` ou `S3_*`. O `docker-compose.yml` local usa `false` |
 | `MINORS_ENABLED`, `MINORS_MINIMUM_AGE` | backend | Cadastro de menores com autorização do responsável. Fica `false` até a revisão jurídica |
 | `AGE_VERIFICATION_PROVIDER` | backend | Serviço que confirma a idade do responsável: `none` (padrão, desligado) ou o nome de um adaptador. `test` só fora de produção. Com `MINORS_ENABLED=true` em produção, precisa ser um serviço real |
@@ -113,7 +132,7 @@ Gere o `PROXY_SECRET` com, por exemplo, `openssl rand -hex 32`. Nunca o coloque 
    ```
 
    A origem tem de ser exatamente o `SITE_URL` (com `https://` e sem barra no fim). Se o site também abrir em `www.<dominio>`, coloque as duas. Com a origem errada, o envio de vídeo falha no navegador.
-4. O bucket fica privado: quem lê é o backend, que confere se a quest está visível antes de entregar a imagem ou o vídeo.
+4. O bucket fica privado: o backend confere se a quest está visível e só então redireciona para um link assinado que vale por até 1 hora (seção "Consumo do servidor"). O `<img>` e o `<video>` seguem o redirecionamento sem precisar de CORS.
 5. Imagens antigas: com o R2 configurado, o backend move as imagens que estão no banco para o bucket, 20 por minuto (`questiverso.storage.migrate-images`). O painel de conteúdo mostra o espaço usado em `images_bytes` e `videos_bytes`.
 6. Arquivos apagados entram na tabela `media_trash` e saem do bucket a cada 10 minutos.
 
@@ -224,7 +243,7 @@ Na ordem, marcando cada item:
 4. **Railway, banco**: criar o PostgreSQL 18.
 5. **Railway, backend**: serviço com Root Directory `backend`, domínio `api.<dominio>` e as variáveis: `POSTGRES_*`, `SITE_URL=https://<dominio>`, `SESSION_COOKIE_DOMAIN=<dominio>`, `PROXY_SECRET`, `METRICS_TOKEN` (novo, `openssl rand -hex 32`), `RESEND_API_KEY`, `MAIL_FROM`, `S3_*`, `BACKUP_BUCKET`. Se faltar algo, os logs dizem qual variável (`Production settings missing`).
 6. **Railway, backup**: serviço `ops/backup` com o cron. Rodar uma vez na mão e fazer a restauração de teste.
-7. **Railway, monitor**: os três serviços da seção "Na Railway" com as senhas novas. Conferir os 4 alvos `UP` e mandar um alerta de teste (Alerting > Contact points > Test).
+7. **Grafana Cloud**: seguir a seção "No Grafana Cloud" (Metrics Endpoint, teste sintético e `monitoring/cloud/import.py`) e mandar um alerta de teste.
 8. **Vercel**: domínio `<dominio>`, `SITE_URL`, `BACKEND_URL=https://api.<dominio>`, `LAB_SOCKET_URL=wss://api.<dominio>`, `PROXY_SECRET`, `LEGAL_CONTROLLER`, `PRIVACY_CONTACT_EMAIL`.
 9. **Primeiro administrador**: depois de criar a sua conta no site, `UPDATE users SET role = 'admin' WHERE username = '<seu @>';` no banco de produção.
 10. **Teste rápido em produção**: cadastro com e-mail real (o e-mail chega e confirma), quest com imagem e com vídeo, resposta, "Me fez pensar", seguir, notificação, laboratório aberto em dois aparelhos logados, denúncia e a fila em `/moderacao`, baixar meus dados.
