@@ -188,7 +188,7 @@ class QuestTests {
 		HttpResponse<String> response = visitor.get("/api/areas");
 
 		assertThat(response.statusCode()).isEqualTo(200);
-		assertThat(JsonPath.<List<String>>read(response.body(), "$[*].slug")).hasSize(6).contains("historia-ciencia");
+		assertThat(JsonPath.<List<String>>read(response.body(), "$[*].slug")).hasSize(20).contains("historia-ciencia", "historia");
 	}
 
 	private static HttpResponse<String> create(ApiClient client, String title, String type, String areas) {

@@ -28,7 +28,9 @@ class DatabaseMigrationTests {
 	@Test
 	void seedsTheExploreAreas() {
 		assertThat(jdbc.sql("SELECT slug FROM areas").query(String.class).list())
-			.containsExactlyInAnyOrder("universo", "materia", "tempo", "mente", "matematica", "historia-ciencia");
+			.containsExactlyInAnyOrder("universo", "materia", "tempo", "mente", "matematica", "historia-ciencia", "astronomia",
+					"biologia", "ciencia", "computacao", "cosmologia", "epistemologia", "evolucao", "filosofia", "fisica",
+					"historia", "neurociencia", "quimica", "relatividade", "tecnologia");
 	}
 
 }
