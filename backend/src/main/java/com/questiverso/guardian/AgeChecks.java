@@ -1,6 +1,7 @@
 package com.questiverso.guardian;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -62,12 +63,26 @@ public class AgeChecks {
 			.single();
 	}
 
+	static boolean validReturnTo(String returnTo) {
+		if (returnTo == null || !returnTo.startsWith("/") || returnTo.startsWith("//") || returnTo.length() > 300
+				|| returnTo.contains("\\")) {
+			return false;
+		}
+		try {
+			URI uri = new URI(returnTo);
+			return uri.getScheme() == null && uri.getRawAuthority() == null;
+		}
+		catch (URISyntaxException ex) {
+			return false;
+		}
+	}
+
 	@Transactional
 	URI start(UUID userId, String returnTo) {
 		if (!verifier.available()) {
 			throw new ForbiddenException(UNAVAILABLE);
 		}
-		if (returnTo == null || !returnTo.startsWith("/") || returnTo.startsWith("//") || returnTo.length() > 300) {
+		if (!validReturnTo(returnTo)) {
 			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "returnTo", "Endereço de volta inválido");
 		}
 		long today = jdbc.sql("SELECT count(*) FROM age_checks WHERE user_id = :user AND created_at > now() - interval '1 day'")
