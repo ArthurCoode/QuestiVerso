@@ -44,13 +44,13 @@ class ContentGauges {
 		QUERIES.keySet().forEach(name -> {
 			AtomicLong value = values.computeIfAbsent(name, ignored -> new AtomicLong());
 			Gauge.builder("questiverso.content", value, AtomicLong::get)
-				.description("Totais do banco, atualizados a cada minuto")
+				.description("Totais do banco, atualizados a cada 5 minutos")
 				.tag("kind", name)
 				.register(registry);
 		});
 	}
 
-	@Scheduled(initialDelayString = "PT10S", fixedDelayString = "PT1M")
+	@Scheduled(initialDelayString = "PT10S", fixedDelayString = "PT5M")
 	void refresh() {
 		QUERIES.forEach((name, sql) -> {
 			try {
