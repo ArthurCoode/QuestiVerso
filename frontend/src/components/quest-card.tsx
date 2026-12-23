@@ -81,7 +81,7 @@ export function QuestCard({ quest: received, top, reason, userId, onAnswers, onW
   const router = useRouter();
   const href = `/quest/${quest.id}`;
   const titleId = `card-${quest.id}`;
-  const best = bestOf(top);
+  const best = bestOf(top, reason?.kind === "answered" ? reason.level : null);
   const depth = quest.contributionCounts ? depthOf(quest.contributionCounts) : null;
   const answers = quest.contributionCounts ? totalAnswers(quest.contributionCounts) : 0;
   const area = quest.areas[0];

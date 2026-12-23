@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { depthOf, shortName } from "./card";
+import { bestOf, depthOf, shortName } from "./card";
+import type { Contribution } from "./types";
 
 describe("depthOf", () => {
   it("counts the answered levels and finds the deepest one", () => {
@@ -12,6 +13,19 @@ describe("depthOf", () => {
 
   it("finds the shallowest answered level", () => {
     expect(depthOf({ surface: 0, orbit: 0, deep_dive: 2, abyss: 1 }).shallowest).toBe("deep_dive");
+  });
+});
+
+describe("bestOf", () => {
+  const answer = (id: string) => ({ id }) as Contribution;
+
+  it("shows the shallowest answer by default", () => {
+    expect(bestOf({ surface: answer("s"), deep_dive: answer("d") })?.id).toBe("s");
+  });
+
+  it("shows the answer of the level the card talks about", () => {
+    expect(bestOf({ surface: answer("s"), deep_dive: answer("d") }, "deep_dive")?.id).toBe("d");
+    expect(bestOf({ surface: answer("s") }, "abyss")?.id).toBe("s");
   });
 });
 

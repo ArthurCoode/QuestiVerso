@@ -27,9 +27,10 @@ export function useSubmit(action: (form: FormData) => Promise<void>) {
       await action(form);
     } catch (error) {
       const known = error instanceof ApiError;
+      const repeatsAField = known && Object.values(error.fields).includes(error.message);
       setState({
         pending: false,
-        message: known ? error.message : "Algo deu errado. Tente de novo.",
+        message: repeatsAField ? undefined : known ? error.message : "Algo deu errado. Tente de novo.",
         fields: known ? error.fields : {},
       });
       if (known && Object.keys(error.fields).length > 0) {

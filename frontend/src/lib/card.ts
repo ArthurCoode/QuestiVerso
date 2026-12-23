@@ -25,9 +25,13 @@ export function shortName(name: string): string {
   return (first + rest).slice(0, 3);
 }
 
-export function bestOf(top: Partial<Record<DepthLevel, Contribution | null>> | null | undefined): Contribution | null {
+export function bestOf(top: Partial<Record<DepthLevel, Contribution | null>> | null | undefined, prefer?: DepthLevel | null): Contribution | null {
   if (!top) {
     return null;
+  }
+  const preferred = prefer ? top[prefer] : null;
+  if (preferred) {
+    return preferred;
   }
   for (const level of DEPTH_LEVELS) {
     const found = top[level];
