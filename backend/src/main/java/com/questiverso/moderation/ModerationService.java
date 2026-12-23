@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.questiverso.auth.AccountStatuses;
 import com.questiverso.config.ForbiddenException;
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
@@ -54,9 +55,12 @@ class ModerationService {
 
 	private final Notifications notifications;
 
+	private final AccountStatuses statuses;
+
 	ModerationService(ModerationRepository moderation, ModerationLog log, LabModeration labs, UserRepository users,
-			Clock clock, Notifications notifications) {
+			Clock clock, Notifications notifications, AccountStatuses statuses) {
 		this.notifications = notifications;
+		this.statuses = statuses;
 		this.moderation = moderation;
 		this.log = log;
 		this.labs = labs;
@@ -145,12 +149,17 @@ class ModerationService {
 				User person = requirePerson(target, id, moderator);
 				Instant until = suspensionEnd(request.days());
 				person.suspendUntil(until);
+				statuses.forget(person.getId());
 				labs.disconnect(person.getId());
 				moderation.closeReports(target, id, "resolved", moderatorId);
 				notifications.moderation(person.getId(), target.value(), id, "suspend_user");
 				note = join(request.days() == null ? "Para sempre" : request.days() + (request.days() == 1 ? " dia" : " dias"), note);
 			}
-			case UNSUSPEND_USER -> requirePerson(target, id, moderator).suspendUntil(null);
+			case UNSUSPEND_USER -> {
+				User person = requirePerson(target, id, moderator);
+				person.suspendUntil(null);
+				statuses.forget(person.getId());
+			}
 			case WARN_USER -> {
 				User person = requirePerson(target, id, moderator);
 				moderation.closeReports(target, id, "resolved", moderatorId);

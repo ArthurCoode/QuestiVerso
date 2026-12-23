@@ -33,6 +33,9 @@ class AuthenticationTests {
 	@Autowired
 	private JdbcClient jdbc;
 
+	@Autowired
+	private AccountStatuses statuses;
+
 	private ApiClient client;
 
 	private String username;
@@ -206,6 +209,7 @@ class AuthenticationTests {
 
 	private void suspendUntil(String sqlExpression) {
 		jdbc.sql("UPDATE users SET suspended_until = " + sqlExpression + " WHERE email = ?").param(email).update();
+		statuses.forgetAll();
 	}
 
 	private String column(String name) {

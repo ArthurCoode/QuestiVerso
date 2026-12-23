@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.questiverso.auth.AccountStatuses;
 import com.questiverso.lab.LabModeration;
 
 @Component
@@ -22,7 +23,10 @@ public class AccountEraser {
 
 	private final LabModeration labs;
 
-	AccountEraser(JdbcClient jdbc, LabModeration labs) {
+	private final AccountStatuses statuses;
+
+	AccountEraser(JdbcClient jdbc, LabModeration labs, AccountStatuses statuses) {
+		this.statuses = statuses;
 		this.jdbc = jdbc;
 		this.labs = labs;
 	}
@@ -76,6 +80,7 @@ public class AccountEraser {
 			.param("user", userId)
 			.update();
 
+		statuses.forget(userId);
 		hostedLabs.forEach(labs::hide);
 		labs.disconnect(userId);
 	}

@@ -2,16 +2,12 @@ package com.questiverso.auth;
 
 import java.io.IOException;
 import java.time.Clock;
-import java.util.Optional;
 
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
-
-import com.questiverso.user.User;
-import com.questiverso.user.UserRepository;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -21,12 +17,12 @@ import jakarta.servlet.http.HttpServletResponse;
 
 class ActiveAccountFilter extends OncePerRequestFilter {
 
-	private final UserRepository users;
+	private final AccountStatuses statuses;
 
 	private final Clock clock;
 
-	ActiveAccountFilter(UserRepository users, Clock clock) {
-		this.users = users;
+	ActiveAccountFilter(AccountStatuses statuses, Clock clock) {
+		this.statuses = statuses;
 		this.clock = clock;
 	}
 
@@ -35,12 +31,12 @@ class ActiveAccountFilter extends OncePerRequestFilter {
 			throws ServletException, IOException {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser principal) {
-			Optional<User> user = users.findById(principal.getId());
-			if (user.isEmpty() || user.get().isDeleted()) {
+			AccountStatuses.Status status = statuses.of(principal.getId());
+			if (!status.exists()) {
 				request.getSession().invalidate();
 				throw new InsufficientAuthenticationException("Account no longer exists");
 			}
-			if (user.get().isSuspendedAt(clock.instant())) {
+			if (status.suspendedAt(clock.instant())) {
 				request.getSession().invalidate();
 				throw new LockedException("Account suspended");
 			}

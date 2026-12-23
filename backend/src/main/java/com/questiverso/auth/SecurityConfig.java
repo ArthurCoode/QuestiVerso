@@ -24,7 +24,6 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import com.questiverso.system.MetricsAccess;
-import com.questiverso.user.UserRepository;
 
 import jakarta.servlet.DispatcherType;
 
@@ -35,7 +34,7 @@ class SecurityConfig {
 	SecurityFilterChain securityFilterChain(
 			HttpSecurity http,
 			CsrfTokenRepository csrfTokens,
-			UserRepository users,
+			AccountStatuses statuses,
 			Clock clock,
 			MetricsAccess metricsAccess,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors
@@ -73,7 +72,7 @@ class SecurityConfig {
 				.accessDeniedHandler((request, response, ex) ->
 					errors.resolveException(request, response, null, ex)))
 			.addFilterBefore(
-				new ActiveAccountFilter(users, clock),
+				new ActiveAccountFilter(statuses, clock),
 				AuthorizationFilter.class)
 			.build();
 	}
