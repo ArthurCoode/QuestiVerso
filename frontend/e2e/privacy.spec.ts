@@ -16,7 +16,7 @@ test("signing up asks for the terms and links to them", async ({ page }) => {
   const account = newAccount("Termos");
   await page.goto("/cadastro");
   await page.getByLabel("Nome de exibição").fill(account.name);
-  await page.getByLabel("Username").fill(account.username);
+  await page.getByLabel("Nome de usuário").fill(account.username);
   await page.getByLabel("Data de nascimento").fill("1990-05-20");
   await page.getByLabel("E-mail").fill(account.email);
   await page.getByLabel("Senha").fill("uma senha bem longa");

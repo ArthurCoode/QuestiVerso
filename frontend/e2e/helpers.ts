@@ -20,7 +20,7 @@ export async function register(page: Page, account: Account, returnTo = "/") {
   await skipOpening(page);
   await page.goto(`/cadastro?voltar=${encodeURIComponent(returnTo)}`);
   await page.getByLabel("Nome de exibição").fill(account.name);
-  await page.getByLabel("Username").fill(account.username);
+  await page.getByLabel("Nome de usuário").fill(account.username);
   await page.getByLabel("Data de nascimento").fill("1990-05-20");
   await page.getByLabel("E-mail").fill(account.email);
   await page.getByLabel("Senha").fill(PASSWORD);

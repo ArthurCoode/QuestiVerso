@@ -51,7 +51,7 @@ test("explore shows the chosen area and ignores unknown ones", async ({ page }) 
   await expect(chosen).toHaveAttribute("aria-current", "page");
   await expect(chosen).toBeInViewport({ ratio: 1 });
 
-  await page.goto("/explorar?area=fisica");
+  await page.goto("/explorar?area=area-que-nao-existe");
   await expect(page).toHaveURL(/\/explorar$/);
   await expect(page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Tudo" })).toHaveAttribute("aria-current", "page");
 });

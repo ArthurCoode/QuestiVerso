@@ -154,7 +154,7 @@ test("explore finds people by name or @ and follows them from the results", asyn
 
   await register(page, newAccount("Caio"));
   await page.goto("/explorar");
-  const search = page.getByRole("searchbox", { name: "Buscar pessoas" });
+  const search = page.getByRole("searchbox", { name: "Buscar quests e pessoas" });
   await search.fill(`@${bia.username}`);
   const results = page.getByRole("region", { name: "Pessoas encontradas" });
   await expect(results.getByRole("link", { name: new RegExp(`@${bia.username}`) })).toBeVisible();
@@ -165,7 +165,7 @@ test("explore finds people by name or @ and follows them from the results", asyn
   await expect(results.getByRole("button", { name: "Seguindo Bia Estrela" })).toHaveAttribute("aria-pressed", "true");
 
   await search.fill("ninguem com este nome xyz");
-  await expect(results.getByText("Ninguém encontrado")).toBeVisible();
+  await expect(page.getByText(/Nada encontrado para/)).toBeVisible();
   await page.getByRole("button", { name: "Limpar busca" }).click();
   await expect(page.getByRole("navigation", { name: "Áreas" })).toBeVisible();
   await expect(page).toHaveURL("/explorar");

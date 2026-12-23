@@ -34,12 +34,31 @@ test("login never sends people to another site", async ({ page }) => {
 test("the registration form points to the first field to fix", async ({ page }) => {
   await page.goto("/cadastro");
   await page.getByLabel("Data de nascimento").fill("2020-01-01");
-  await page.getByLabel("Username").fill("com espaço");
+  await page.getByLabel("Nome de usuário").fill("com espaço");
   await page.getByRole("button", { name: "Criar conta" }).click();
 
   await expect(page.getByLabel("Nome de exibição")).toBeFocused();
   await expect(page.getByText("Use de 3 a 30 letras, números ou _")).toBeVisible();
-  await expect(page.getByLabel("Username")).toHaveValue("com espaço");
+  await expect(page.getByLabel("Nome de usuário")).toHaveValue("com espaço");
+
+  await page.keyboard.type("Maria");
+  await expect(page.getByLabel("Nome de exibição")).toBeFocused();
+  await expect(page.getByLabel("Nome de exibição")).toHaveValue("Maria");
+  await expect(page.getByLabel("Nome de usuário")).toHaveValue("com espaço");
+});
+
+test("a quest being written survives leaving the page", async ({ page }) => {
+  await register(page, newAccount("Ana"));
+  await page.goto("/nova");
+  const question = page.getByLabel("Pergunta", { exact: true });
+  await question.fill("Por que o céu fica laranja no fim da tarde?");
+  await page.goto("/explorar");
+  await page.goto("/nova");
+  await expect(question).toHaveValue("Por que o céu fica laranja no fim da tarde?");
+
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await page.goto("/nova");
+  await expect(question).toHaveValue("");
 });
 
 test("the quest editor says what is missing before publishing", async ({ page }) => {
@@ -237,4 +256,16 @@ test("unknown quests answer 404", async ({ page }) => {
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "Não encontramos esta página" })).toBeVisible();
   }
+});
+
+test("the explore search finds quests as well as people", async ({ page }) => {
+  const account = newAccount("Ana");
+  await register(page, account);
+  await seedQuests(page, account.username, 1);
+
+  await page.goto("/explorar");
+  await page.getByRole("searchbox", { name: "Buscar quests e pessoas" }).fill(`pergunta ${account.username}`);
+  const quests = page.getByRole("region", { name: "Quests encontradas" });
+  await quests.getByRole("link", { name: new RegExp(`Pergunta ${account.username} 0`) }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Pergunta ${account.username} 0` })).toBeVisible();
 });
