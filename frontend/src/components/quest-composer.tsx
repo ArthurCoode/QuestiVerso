@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
 import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
 import { forgetDeck } from "@/lib/deck-store";
 import { uploadImage } from "@/lib/image-upload";
 import { forgetLinks } from "@/lib/links-store";
+import { clearQuestDraft, readQuestDraft, saveQuestDraft, type QuestDraft } from "@/lib/quest-draft";
 import { jump, type Step } from "@/lib/trail";
 import { QUEST_TYPES, type Area, type Author, type Quest, type QuestType, type Video } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
@@ -25,7 +26,7 @@ const MAX_TITLE = 200;
 const MIN_TITLE = 10;
 const RING = 2 * Math.PI * 8;
 
-type Props = { areas: Area[]; author: Author; editing?: Quest; origin?: Step; start?: { title: string; area: string | null } };
+type Props = { areas: Area[]; author: Author; editing?: Quest; origin?: Step; start?: { title: string; area: string | null }; draft?: QuestDraft | null };
 
 type Picture = { id: string; url: string };
 
@@ -55,16 +56,41 @@ function grow(field: HTMLTextAreaElement | null) {
   }
 }
 
-export function QuestComposer({ areas, author, editing, origin, start }: Props) {
+const noChanges = () => () => undefined;
+
+export function NewQuestComposer(props: Omit<Props, "editing" | "draft">) {
+  const inBrowser = useSyncExternalStore(noChanges, () => true, () => false);
+  return inBrowser && !props.start ? <DraftedComposer key="browser" {...props} /> : <QuestComposer key="server" {...props} />;
+}
+
+function DraftedComposer(props: Omit<Props, "editing" | "draft">) {
+  const [draft] = useState(() => readQuestDraft(props.author.id));
+  return <QuestComposer {...props} draft={draft} />;
+}
+
+export function QuestComposer({ areas, author, editing, origin, start, draft }: Props) {
   const router = useRouter();
   const id = useId();
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const contextRef = useRef<HTMLTextAreaElement>(null);
-  const [title, setTitle] = useState(editing?.title ?? start?.title ?? "");
-  const [context, setContext] = useState(editing?.context ?? "");
-  const [withContext, setWithContext] = useState(Boolean(editing?.context));
-  const [type, setType] = useState<QuestType | null>(editing?.type ?? null);
-  const [chosen, setChosen] = useState<string[]>(editing?.areas.map((area) => area.slug) ?? (start?.area ? [start.area] : []));
+  const [title, setTitle] = useState(editing?.title ?? start?.title ?? draft?.title ?? "");
+  const [context, setContext] = useState(editing?.context ?? draft?.context ?? "");
+  const [withContext, setWithContext] = useState(editing ? Boolean(editing.context) : Boolean(draft?.withContext));
+  const [type, setType] = useState<QuestType | null>(
+    editing?.type ?? (draft?.type && QUEST_TYPES.includes(draft.type) ? draft.type : null),
+  );
+  const [chosen, setChosen] = useState<string[]>(
+    editing?.areas.map((area) => area.slug) ??
+      (start?.area ? [start.area] : (draft?.areas ?? []).filter((slug) => areas.some((area) => area.slug === slug)).slice(0, MAX_AREAS)),
+  );
+
+  const keepsDraft = !editing && draft !== undefined;
+
+  useEffect(() => {
+    if (keepsDraft) {
+      saveQuestDraft(author.id, { title, context, withContext, type, areas: chosen });
+    }
+  }, [keepsDraft, author.id, title, context, withContext, type, chosen]);
   const [picture, setPicture] = useState<Picture | null>(pictureOf(editing?.image));
   const [imageAlt, setImageAlt] = useState(editing?.imageAlt ?? "");
   const [uploading, setUploading] = useState(false);
@@ -105,6 +131,9 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
         },
         () => undefined,
       );
+    }
+    if (!editing) {
+      clearQuestDraft(author.id);
     }
     router.push(`/quest/${quest.id}`);
   });
@@ -174,6 +203,9 @@ export function QuestComposer({ areas, author, editing, origin, start }: Props) 
   }
 
   function cancel() {
+    if (!editing) {
+      clearQuestDraft(author.id);
+    }
     if (editing) {
       router.push(`/quest/${editing.id}`);
     } else if (window.history.length > 1) {

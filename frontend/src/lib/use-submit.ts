@@ -8,12 +8,13 @@ type State = { pending: boolean; message?: string; fields: Record<string, string
 export function useSubmit(action: (form: FormData) => Promise<void>) {
   const formRef = useRef<HTMLFormElement>(null);
   const [state, setState] = useState<State>({ pending: false, fields: {} });
+  const [focusRequest, setFocusRequest] = useState(0);
 
   useEffect(() => {
-    if (Object.keys(state.fields).length > 0) {
+    if (focusRequest > 0) {
       formRef.current?.querySelector<HTMLElement>("[aria-invalid='true'], [data-invalid='true']")?.focus();
     }
-  }, [state.fields]);
+  }, [focusRequest]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,6 +32,9 @@ export function useSubmit(action: (form: FormData) => Promise<void>) {
         message: known ? error.message : "Algo deu errado. Tente de novo.",
         fields: known ? error.fields : {},
       });
+      if (known && Object.keys(error.fields).length > 0) {
+        setFocusRequest((count) => count + 1);
+      }
       return;
     }
     setState({ pending: false, fields: {} });

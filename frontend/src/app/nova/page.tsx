@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { QuestComposer } from "@/components/quest-composer";
+import { NewQuestComposer } from "@/components/quest-composer";
 import { getAreas, getCurrentUser, getQuest } from "@/lib/api-server";
 import { loginPath, oneOf } from "@/lib/params";
 
@@ -31,7 +31,7 @@ export default async function NewQuestPage({ searchParams }: PageProps<"/nova">)
   return (
     <>
       <h1 className="visually-hidden">Criar quest</h1>
-      <QuestComposer
+      <NewQuestComposer
         areas={areas}
         author={user}
         origin={origin ? { id: origin.id, title: origin.title } : undefined}
