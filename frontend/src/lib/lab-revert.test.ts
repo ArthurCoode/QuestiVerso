@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { addCard, editCard, extendStroke, moveCard, removeCard, snapshot, startStroke } from "./lab-board";
+import { chatSnapshot, pinMessage, removeMessage, sendMessage, toggleThink } from "./lab-chat";
 import { revertUpdate } from "./lab-revert";
 
 function recorder() {
@@ -16,56 +16,49 @@ function rebuild(payloads: Uint8Array[]): Y.Doc {
   return doc;
 }
 
-describe("taking the board back", () => {
-  it("leaves the board exactly as it was at the chosen point", () => {
+describe("taking the conversation back", () => {
+  it("leaves the conversation exactly as it was at the chosen point", () => {
     const { doc, payloads } = recorder();
-    const kept = addCard(doc, "text", 100, 100, "ana", "o gelo boia");
-    const stroke = startStroke(doc, "#fff", 4, "ana", 10, 10);
-    extendStroke(doc, stroke, [20, 20]);
+    const kept = sendMessage(doc, "ana", "o gelo boia", null, 1)!;
+    toggleThink(doc, kept, "bia");
+    pinMessage(doc, kept);
     const point = payloads.length;
-    const before = snapshot(doc);
+    const before = chatSnapshot(doc);
 
-    editCard(doc, kept, "texto apagado por vandalismo");
-    moveCard(doc, kept, 900, 700);
-    addCard(doc, "formula", 300, 300, "bia", "x");
-    removeCard(doc, kept);
-    startStroke(doc, "#f00", 4, "bia", 50, 50);
+    sendMessage(doc, "bia", "spam spam", null, 2);
+    toggleThink(doc, kept, "bia");
+    removeMessage(doc, kept);
 
     const revert = revertUpdate(payloads, point);
     expect(revert).not.toBeNull();
     Y.applyUpdate(doc, revert!);
 
-    const after = snapshot(doc);
-    expect(after.strokes).toEqual(before.strokes);
-    expect(after.cards.map(({ text, x, y, kind }) => ({ text, x, y, kind }))).toEqual(
-      before.cards.map(({ text, x, y, kind }) => ({ text, x, y, kind })),
-    );
+    expect(chatSnapshot(doc)).toEqual(before);
   });
 
   it("works on a copy that only knows the recorded changes", () => {
     const ana = recorder();
-    addCard(ana.doc, "text", 100, 100, "ana", "primeira ideia");
+    sendMessage(ana.doc, "ana", "primeira ideia");
     const point = ana.payloads.length;
     const bia = new Y.Doc();
     Y.applyUpdate(bia, Y.encodeStateAsUpdate(ana.doc));
     bia.on("update", (update: Uint8Array) => ana.payloads.push(update));
-    addCard(bia, "text", 400, 400, "bia", "spam");
+    sendMessage(bia, "bia", "spam");
 
     const live = rebuild(ana.payloads);
     Y.applyUpdate(live, revertUpdate(ana.payloads, point)!);
 
-    expect(snapshot(live).cards.map((card) => card.text)).toEqual(["primeira ideia"]);
+    expect(chatSnapshot(live).messages.map((message) => message.text)).toEqual(["primeira ideia"]);
   });
 
-  it("can clear the whole board and has nothing to do at the end", () => {
+  it("can clear the whole conversation and has nothing to do at the end", () => {
     const { doc, payloads } = recorder();
-    addCard(doc, "text", 100, 100, "ana", "algo");
-    startStroke(doc, "#fff", 4, "ana", 10, 10);
+    sendMessage(doc, "ana", "algo");
 
     const live = rebuild(payloads);
     Y.applyUpdate(live, revertUpdate(payloads, 0)!);
 
-    expect(snapshot(live)).toEqual({ cards: [], strokes: [] });
+    expect(chatSnapshot(live).messages).toEqual([]);
     expect(revertUpdate(payloads, payloads.length)).toBeNull();
   });
 });

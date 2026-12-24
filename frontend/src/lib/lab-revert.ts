@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { cardsOf, strokesOf } from "./lab-board";
+import { chatTypes } from "./lab-chat";
 
 const LATER = Symbol("later");
 
@@ -9,7 +9,7 @@ export function revertUpdate(payloads: Uint8Array[], keep: number): Uint8Array |
   }
   const doc = new Y.Doc({ gc: false });
   payloads.slice(0, keep).forEach((payload) => Y.applyUpdate(doc, payload));
-  const later = new Y.UndoManager([cardsOf(doc), strokesOf(doc)], {
+  const later = new Y.UndoManager(chatTypes(doc), {
     trackedOrigins: new Set([LATER]),
     captureTimeout: Number.MAX_SAFE_INTEGER,
   });

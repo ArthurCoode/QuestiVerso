@@ -8,21 +8,21 @@ import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
 import { formatDate } from "@/lib/format";
 import { loadEvents } from "@/lib/lab-events";
+import { chatSnapshot } from "@/lib/lab-chat";
 import { toBase64, type LabRecord } from "@/lib/lab-protocol";
 import { appliedAt, clock, timeline } from "@/lib/lab-replay";
 import { loginPath } from "@/lib/params";
+import { useLabPeople } from "@/lib/use-lab-people";
 import type { Lab, ReportSubject } from "@/lib/types";
 import { ActionMenu } from "./action-menu";
 import button from "./button.module.css";
 import { Icon } from "./icons";
-import { LabBoard, type Zoom } from "./lab-board";
+import { LabChat } from "./lab-chat";
 import { LabHeader } from "./lab-header";
-import { ZoomControls } from "./live-lab";
 import { ReportDialog } from "./report-dialog";
 import styles from "./lab.module.css";
 
 const SPEEDS = [1, 2, 4];
-const ZOOMS = [0.35, 0.5, 0.75, 1, 1.25];
 
 type Loaded = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; records: LabRecord[] };
 
@@ -72,7 +72,7 @@ export function LabReplay({ lab, userId }: { lab: Lab; userId: string | null }) 
       {loaded.status === "ready" &&
         (loaded.records.length === 0 ? (
           <div className={styles.empty}>
-            <p>Este laboratório terminou sem nada no quadro.</p>
+            <p>Este laboratório terminou sem nenhuma mensagem.</p>
             <Link href={`/quest/${lab.quest.id}`} className={`${button.button} ${button.quiet}`}>
               Voltar para a quest
             </Link>
@@ -86,12 +86,11 @@ export function LabReplay({ lab, userId }: { lab: Lab; userId: string | null }) 
 
 function Player({ lab, records, userId }: { lab: Lab; records: LabRecord[]; userId: string | null }) {
   const router = useRouter();
+  const people = useLabPeople(lab);
   const line = useMemo(() => timeline(records.map((record) => record.at)), [records]);
   const [position, setPosition] = useState(line.duration);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [zoom, setZoom] = useState<Zoom>("fit");
-  const [scale, setScale] = useState(1);
   const [board, setBoard] = useState(() => ({ doc: new Y.Doc(), applied: 0 }));
   const [forking, setForking] = useState<{ pending: boolean; error?: string }>({ pending: false });
   const applied = useRef(board);
@@ -143,12 +142,6 @@ function Player({ lab, records, userId }: { lab: Lab; records: LabRecord[]; user
     setPlaying(!playing);
   }
 
-  function zoomBy(direction: 1 | -1) {
-    const current = zoom === "fit" ? scale : zoom;
-    const next = direction > 0 ? ZOOMS.find((value) => value > current + 0.01) : [...ZOOMS].reverse().find((value) => value < current - 0.01);
-    setZoom(next ?? current);
-  }
-
   async function continueHere() {
     const seq = records[board.applied - 1]?.seq;
     if (!seq) {
@@ -170,7 +163,19 @@ function Player({ lab, records, userId }: { lab: Lab; records: LabRecord[]; user
     }
   }
 
-  const names = Object.fromEntries(lab.people.map((person) => [person.id, person.displayName]));
+  const chat = chatSnapshot(board.doc);
+  const legacy = useMemo(() => chatSnapshot(finalDoc(records)).legacy, [records]);
+
+  if (legacy) {
+    return (
+      <div className={styles.empty}>
+        <p>Este laboratório foi feito no quadro antigo, que não existe mais, por isso o replay dele não está disponível.</p>
+        <Link href={`/quest/${lab.quest.id}`} className={`${button.button} ${button.quiet}`}>
+          Voltar para a quest
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -182,20 +187,9 @@ function Player({ lab, records, userId }: { lab: Lab; records: LabRecord[]; user
             </li>
           ))}
         </ul>
-        <ZoomControls onZoom={zoomBy} onFit={() => setZoom("fit")} />
       </div>
 
-      <LabBoard
-        doc={board.doc}
-        editable={false}
-        tool="move"
-        ink=""
-        me={null}
-        zoom={zoom}
-        names={names}
-        label="Quadro do replay"
-        onScale={setScale}
-      />
+      <LabChat chat={chat} people={people} hostId={lab.host.id} me={null} label="Conversa do replay" empty="Nenhuma mensagem até este momento." />
 
       <div className={styles.player} role="group" aria-label="Controles do replay">
         <button type="button" className={styles.play} onClick={toggle} aria-label={playing ? "Pausar" : "Assistir"}>
@@ -250,4 +244,10 @@ function Player({ lab, records, userId }: { lab: Lab; records: LabRecord[]; user
       )}
     </>
   );
+}
+
+function finalDoc(records: LabRecord[]): Y.Doc {
+  const doc = new Y.Doc();
+  Y.transact(doc, () => records.forEach((record) => Y.applyUpdate(doc, record.payload)));
+  return doc;
 }

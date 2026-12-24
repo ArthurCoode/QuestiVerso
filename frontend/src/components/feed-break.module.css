@@ -205,38 +205,38 @@
 .board {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 16 / 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  min-height: 12rem;
+  padding: 0.8rem;
   border-radius: 0.8rem;
-  background-color: var(--abyss);
-  background-image: radial-gradient(circle, #ffffff14 1px, transparent 1.2px);
-  background-size: 14px 14px;
+  background: var(--abyss);
 }
 
-.board svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.board path {
-  animation: draw 420ms var(--ease) both;
-}
-
-.card {
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
   animation: pop 360ms var(--ease) both;
-  transform-box: fill-box;
-  transform-origin: center;
 }
 
-.card rect {
-  fill: #1d2130;
-  stroke: #ffffff26;
-  stroke-width: 2;
+.line p {
+  min-width: 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.25rem 0.8rem 0.8rem 0.8rem;
+  background: #1d2130;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
-.card text {
-  fill: var(--chalk);
-  font: 500 24px var(--font-text);
+.line b {
+  display: block;
+  color: var(--chalk-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .boardNote {
@@ -339,8 +339,7 @@
   .lab,
   .replay,
   .pulse,
-  .board path,
-  .card,
+  .line,
   .again {
     animation: none;
   }

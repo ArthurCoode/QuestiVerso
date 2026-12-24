@@ -100,6 +100,9 @@ const PATHS = {
   shield: <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z" />,
   rewind: <path d="M11 7l-6 5 6 5zM19 7l-6 5 6 5z" />,
   exit: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
+  pin: <path d="M12 16v5M9 3h6l-1 6 3.5 4h-11L10 9z" />,
+  reply: <path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6" />,
+  send: <path d="M4 12l16-8-6 16-2.5-6.5z" />,
   lock: (
     <>
       <rect x="5" y="10.5" width="14" height="10" rx="2" />

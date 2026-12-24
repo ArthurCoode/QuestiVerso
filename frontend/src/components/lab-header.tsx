@@ -16,7 +16,7 @@ export function LabHeader({ lab, state, children }: { lab: Lab; state: "live" | 
       <div className={styles.heading}>
         <p className={styles.kicker}>
           {state === "live" ? <span className={styles.live}>Ao vivo</span> : <span className={styles.replayBadge} data-state={state}>{BADGES[state]}</span>}
-          Laboratório · {LAB_TYPES[lab.type].name}
+          <span className={styles.kind}>Laboratório · {LAB_TYPES[lab.type].name}</span>
         </p>
         <h1>{lab.title ?? lab.quest.title}</h1>
         {lab.title && (

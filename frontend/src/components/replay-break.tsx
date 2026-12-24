@@ -3,24 +3,29 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import * as Y from "yjs";
-import { BOARD_HEIGHT, BOARD_WIDTH, CARD_WIDTH, pathOf, snapshot, type BoardSnapshot } from "@/lib/lab-board";
+import { EMPTY_CHAT, chatSnapshot, type ChatSnapshot } from "@/lib/lab-chat";
 import { loadEvents } from "@/lib/lab-events";
 import { timeline } from "@/lib/lab-replay";
-import { compress, wrapText } from "@/lib/replay-preview";
+import { compress } from "@/lib/replay-preview";
 import type { Lab } from "@/lib/types";
 import { LAB_TYPES } from "@/lib/vocabulary";
 import { Avatar } from "./avatar";
 import styles from "./feed-break.module.css";
 import { Icon } from "./icons";
 
-const EMPTY: BoardSnapshot = { cards: [], strokes: [] };
-const LINE = 30;
+const SHOWN = 4;
+const LETTERS = 140;
 
 type Phase = "waiting" | "playing" | "done" | "failed";
 
+function short(text: string): string {
+  const plain = text.replace(/\$+/g, "").replace(/\s+/g, " ").trim();
+  return plain.length > LETTERS ? `${plain.slice(0, LETTERS - 1)}…` : plain;
+}
+
 export function ReplayBreak({ lab }: { lab: Lab }) {
   const ref = useRef<HTMLElement>(null);
-  const [board, setBoard] = useState<BoardSnapshot>(EMPTY);
+  const [chat, setChat] = useState<ChatSnapshot>(EMPTY_CHAT);
   const [phase, setPhase] = useState<Phase>("waiting");
   const [run, setRun] = useState(0);
 
@@ -46,7 +51,7 @@ export function ReplayBreak({ lab }: { lab: Lab }) {
             const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             if (still || records.length === 0) {
               Y.transact(doc, () => records.forEach((record) => Y.applyUpdate(doc, record.payload)));
-              setBoard(snapshot(doc));
+              setChat(chatSnapshot(doc));
               setPhase("done");
               return;
             }
@@ -62,7 +67,7 @@ export function ReplayBreak({ lab }: { lab: Lab }) {
               }
               if (applied > start) {
                 Y.transact(doc, () => records.slice(start, applied).forEach((record) => Y.applyUpdate(doc, record.payload)));
-                setBoard(snapshot(doc));
+                setChat(chatSnapshot(doc));
               }
               if (applied < records.length) {
                 frame = requestAnimationFrame(tick);
@@ -87,6 +92,8 @@ export function ReplayBreak({ lab }: { lab: Lab }) {
   }, [lab.id, run]);
 
   const people = lab.people.slice(0, 5);
+  const names = Object.fromEntries([lab.host, ...lab.people].map((person) => [person.id, person]));
+  const shown = chat.messages.slice(-SHOWN);
 
   return (
     <section ref={ref} className={styles.replay} aria-label="Replay de laboratório">
@@ -96,32 +103,25 @@ export function ReplayBreak({ lab }: { lab: Lab }) {
       </p>
       <h2 className={styles.title}>{lab.title ?? lab.quest.title}</h2>
       {lab.title && <p className={styles.quest}>Sobre: {lab.quest.title}</p>}
-      <div className={styles.board} data-phase={phase}>
-        <svg viewBox={`0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}`} role="img" aria-label={`Quadro do laboratório com ${board.cards.length} cartões e ${board.strokes.length} traços`}>
-          {board.strokes.map((stroke) => (
-            <path key={stroke.id} d={pathOf(stroke.points)} stroke={stroke.color} strokeWidth={stroke.width} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          ))}
-          {board.cards.map((card) => {
-            const lines = wrapText(card.text, 26, 5);
-            const height = Math.max(1, lines.length) * LINE + 36;
-            return (
-              <g key={card.id} className={styles.card} transform={`translate(${card.x} ${card.y})`}>
-                <rect width={CARD_WIDTH} height={height} rx="18" />
-                <text x="20" y="44">
-                  {lines.map((line, index) => (
-                    <tspan key={index} x="20" dy={index === 0 ? 0 : LINE}>
-                      {line}
-                    </tspan>
-                  ))}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-        {phase === "waiting" && <span className={styles.boardNote}>Carregando o quadro...</span>}
-        {phase === "failed" && <span className={styles.boardNote}>Não foi possível carregar o quadro.</span>}
-        {phase === "done" && board.cards.length + board.strokes.length > 0 && (
-          <button type="button" className={styles.again} onClick={() => setRun((value) => value + 1)} aria-label="Ver o quadro sendo montado de novo">
+      <div className={styles.board} data-phase={phase} aria-label={`Conversa do laboratório com ${chat.messages.length} mensagens`} role="group">
+        {shown.map((message) => {
+          const author = names[message.by];
+          const name = author?.displayName ?? "Alguém";
+          return (
+            <div key={message.id} className={styles.line}>
+              <Avatar name={name} src={author?.avatar} size="small" />
+              <p>
+                <b>{name}</b>
+                {short(message.text)}
+              </p>
+            </div>
+          );
+        })}
+        {phase === "waiting" && <span className={styles.boardNote}>Carregando a conversa...</span>}
+        {phase === "failed" && <span className={styles.boardNote}>Não foi possível carregar a conversa.</span>}
+        {phase === "done" && chat.messages.length === 0 && <span className={styles.boardNote}>Este laboratório foi feito no formato antigo.</span>}
+        {phase === "done" && chat.messages.length > 0 && (
+          <button type="button" className={styles.again} onClick={() => setRun((value) => value + 1)} aria-label="Ver a conversa acontecendo de novo">
             <Icon name="play" />
           </button>
         )}

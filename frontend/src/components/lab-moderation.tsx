@@ -7,14 +7,16 @@ import { ApiError } from "@/lib/api-error";
 import { loadEvents } from "@/lib/lab-events";
 import { toBase64, type LabRecord } from "@/lib/lab-protocol";
 import { clock, timeline } from "@/lib/lab-replay";
+import { chatSnapshot } from "@/lib/lab-chat";
 import { revertUpdate } from "@/lib/lab-revert";
+import { useLabPeople } from "@/lib/use-lab-people";
 import type { Author, Lab } from "@/lib/types";
 import sheet from "./answers-sheet.module.css";
 import { Avatar } from "./avatar";
 import button from "./button.module.css";
 import { ConfirmDialog } from "./confirm-dialog";
 import { Icon } from "./icons";
-import { LabBoard } from "./lab-board";
+import { LabChat } from "./lab-chat";
 import styles from "./lab-moderation.module.css";
 
 function Sheet({ open, title, subtitle, className, onClose, children }: { open: boolean; title: string; subtitle: string; className?: string; onClose: () => void; children: ReactNode }) {
@@ -66,8 +68,8 @@ export function RevertSheet({ lab, open, onClose, onDone }: { lab: Lab; open: bo
   return (
     <Sheet
       open={open}
-      title="Voltar o quadro"
-      subtitle="Escolha um ponto. Tudo o que veio depois sai do quadro, mas continua no replay."
+      title="Voltar a conversa"
+      subtitle="Escolha um ponto. Tudo o que veio depois sai da conversa, mas continua no replay."
       className={styles.revert}
       onClose={onClose}
     >
@@ -93,24 +95,25 @@ function RevertBody({ lab, onDone }: { lab: Lab; onDone: (text: string) => void 
   if (loaded.status === "loading") {
     return (
       <p className={styles.state} aria-busy="true">
-        Carregando o que aconteceu no quadro...
+        Carregando a conversa...
       </p>
     );
   }
   if (loaded.status === "error") {
     return (
       <p className={styles.state} role="alert">
-        Não foi possível carregar o quadro. Tente de novo em instantes.
+        Não foi possível carregar a conversa. Tente de novo em instantes.
       </p>
     );
   }
   if (loaded.records.length === 0) {
-    return <p className={styles.state}>O quadro ainda está vazio. Não há nada para voltar.</p>;
+    return <p className={styles.state}>A conversa ainda está vazia. Não há nada para voltar.</p>;
   }
   return <RevertPicker lab={lab} records={loaded.records} onDone={onDone} />;
 }
 
 function RevertPicker({ lab, records, onDone }: { lab: Lab; records: LabRecord[]; onDone: (text: string) => void }) {
+  const people = useLabPeople(lab);
   const line = useMemo(() => timeline(records.map((record) => record.at)), [records]);
   const [keep, setKeep] = useState(Math.max(0, records.length - 1));
   const [board, setBoard] = useState(() => ({ doc: new Y.Doc(), applied: 0 }));
@@ -140,15 +143,15 @@ function RevertPicker({ lab, records, onDone }: { lab: Lab; records: LabRecord[]
       keep,
     );
     if (!update) {
-      setState({ pending: false, error: "Nesse ponto o quadro já está como agora." });
+      setState({ pending: false, error: "Nesse ponto a conversa já está como agora." });
       return;
     }
     setState({ pending: true });
     try {
       await apiSend("POST", `/api/labs/${lab.id}/revert`, { seq: records[keep - 1]?.seq ?? 0, update: toBase64(update) });
-      onDone("O quadro voltou ao ponto escolhido.");
+      onDone("A conversa voltou ao ponto escolhido.");
     } catch (error) {
-      setState({ pending: false, error: error instanceof ApiError ? error.message : "Não foi possível voltar o quadro." });
+      setState({ pending: false, error: error instanceof ApiError ? error.message : "Não foi possível voltar a conversa." });
     }
   }
 
@@ -157,7 +160,14 @@ function RevertPicker({ lab, records, onDone }: { lab: Lab; records: LabRecord[]
   return (
     <>
       <div className={styles.preview}>
-        <LabBoard doc={board.doc} editable={false} tool="move" ink="" me={null} zoom="fit" label="Quadro no ponto escolhido" />
+        <LabChat
+          chat={chatSnapshot(board.doc)}
+          people={people}
+          hostId={lab.host.id}
+          me={null}
+          label="Conversa no ponto escolhido"
+          empty="Conversa vazia neste ponto."
+        />
       </div>
       <div className={styles.controls}>
         <input
@@ -167,11 +177,11 @@ function RevertPicker({ lab, records, onDone }: { lab: Lab; records: LabRecord[]
           step={1}
           value={keep}
           onChange={(event) => setKeep(Number(event.target.value))}
-          aria-label="Ponto do quadro"
-          aria-valuetext={keep === 0 ? "Quadro vazio" : `${keep} de ${records.length} mudanças, ${clock(moment)}`}
+          aria-label="Ponto da conversa"
+          aria-valuetext={keep === 0 ? "Conversa vazia" : `${keep} de ${records.length} mudanças, ${clock(moment)}`}
         />
         <p className={styles.point}>
-          <span>{keep === 0 ? "Quadro vazio" : `Mudança ${keep} de ${records.length}`}</span>
+          <span>{keep === 0 ? "Conversa vazia" : `Mudança ${keep} de ${records.length}`}</span>
           <span>
             {clock(moment)} / {clock(line.duration)}
           </span>
@@ -185,7 +195,7 @@ function RevertPicker({ lab, records, onDone }: { lab: Lab; records: LabRecord[]
           onClick={revert}
           disabled={state.pending || keep === records.length}
         >
-          {state.pending ? "Voltando..." : "Voltar o quadro para cá"}
+          {state.pending ? "Voltando..." : "Voltar a conversa para cá"}
         </button>
       </div>
     </>
@@ -211,12 +221,12 @@ export function PeopleSheet({ lab, people, me, open, onClose, onDone }: PeoplePr
 
   return (
     <>
-      <Sheet open={open} title="Pessoas no quadro" subtitle="Quem for removido não volta para este laboratório." onClose={onClose}>
+      <Sheet open={open} title="Pessoas na conversa" subtitle="Quem for removido não volta para este laboratório." onClose={onClose}>
         <div className={sheet.body}>
           {others.length === 0 ? (
-            <p className={styles.state}>Ninguém além de você está editando agora.</p>
+            <p className={styles.state}>Ninguém além de você está conversando agora.</p>
           ) : (
-            <ul className={styles.people} aria-label="Pessoas editando">
+            <ul className={styles.people} aria-label="Pessoas conversando">
               {others.map((person) => (
                 <li key={person.id}>
                   <span className={styles.person}>
@@ -243,7 +253,7 @@ export function PeopleSheet({ lab, people, me, open, onClose, onDone }: PeoplePr
       <ConfirmDialog
         open={removing !== null}
         title={`Remover ${removing?.displayName ?? ""}?`}
-        text="A pessoa sai na hora e não consegue voltar para este laboratório. O que ela fez continua no quadro; use Voltar o quadro se precisar desfazer."
+        text="A pessoa sai na hora e não consegue voltar para este laboratório. As mensagens dela continuam na conversa; apague-as ou use Voltar a conversa se precisar."
         confirmLabel="Remover"
         pendingLabel="Removendo..."
         onConfirm={() => (removing ? remove(removing) : Promise.resolve(null))}

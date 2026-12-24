@@ -2,48 +2,52 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import * as Y from "yjs";
 import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
-import { BOARD_HEIGHT, BOARD_WIDTH, CARD_WIDTH, INKS, LOCAL, addCard, cardsOf, strokesOf, type CardKind } from "@/lib/lab-board";
+import { chatSnapshot, pinMessage, removeMessage, sendMessage, toggleThink, type ChatMessage, type ChatSnapshot } from "@/lib/lab-chat";
 import { loginPath } from "@/lib/params";
 import { canModerate, type CurrentUser, type Lab, type ReportSubject } from "@/lib/types";
 import { useLabConnection } from "@/lib/use-lab-connection";
+import { useLabPeople } from "@/lib/use-lab-people";
 import { ActionMenu, type Action } from "./action-menu";
 import { ConfirmDialog } from "./confirm-dialog";
-import { LabBoard, type BoardCursor, type Tool, type Zoom } from "./lab-board";
+import { ChatComposer, LabChat, nameOf } from "./lab-chat";
 import { LabHeader } from "./lab-header";
 import { PeopleSheet, RevertSheet } from "./lab-moderation";
 import { ReportDialog } from "./report-dialog";
-import { Icon, type IconName } from "./icons";
 import styles from "./lab.module.css";
 
-const CURSOR_EVERY = 50;
-const ZOOMS = [0.35, 0.5, 0.75, 1, 1.25];
-
 type Props = { lab: Lab; user: CurrentUser | null; socketBase: string | null };
+
+const TONES = 5;
+
+export function answerHrefOf(lab: Lab) {
+  return (message: ChatMessage) => `/quest/${lab.quest.id}?rascunho=${encodeURIComponent(message.text)}`;
+}
+
+function useChat(doc: Y.Doc): ChatSnapshot {
+  const [chat, setChat] = useState<ChatSnapshot>(() => chatSnapshot(doc));
+  useEffect(() => {
+    const sync = () => setChat(chatSnapshot(doc));
+    doc.on("update", sync);
+    sync();
+    return () => doc.off("update", sync);
+  }, [doc]);
+  return chat;
+}
 
 export function LiveLab({ lab, user, socketBase }: Props) {
   const router = useRouter();
   const [doc] = useState(() => new Y.Doc());
-  const [history] = useState(
-    () => new Y.UndoManager([cardsOf(doc), strokesOf(doc)], { trackedOrigins: new Set([LOCAL]), captureTimeout: 400 }),
-  );
-  const [stacks, setStacks] = useState({ undo: false, redo: false });
-  const [tool, setTool] = useState<Tool>("move");
-  const [focusCard, setFocusCard] = useState<string | null>(null);
-  const clearFocusCard = useCallback(() => setFocusCard(null), []);
-  const [ink, setInk] = useState<string>(INKS[1]);
-  const [zoom, setZoom] = useState<Zoom>("fit");
-  const [scale, setScale] = useState(1);
+  const chat = useChat(doc);
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [focusKey, setFocusKey] = useState(0);
   const [ending, setEnding] = useState(false);
   const [panel, setPanel] = useState<"revert" | "people" | null>(null);
   const [reporting, setReporting] = useState<ReportSubject | null>(null);
   const [said, setSaid] = useState("");
-  const placed = useRef(0);
-  const center = useRef<(() => [number, number]) | null>(null);
-  const lastCursor = useRef(0);
   const onEnded = useCallback(() => router.refresh(), [router]);
   const { state, sendCursor, hideCursor } = useLabConnection(lab.id, socketBase, doc, onEnded);
   const editable = state.status === "live" && state.role === "editor" && user !== null;
@@ -53,7 +57,7 @@ export function LiveLab({ lab, user, socketBase }: Props) {
   const options: Action[] = [
     ...(canManage && !removed
       ? [
-          { label: "Voltar o quadro", icon: "rewind" as const, onSelect: () => setPanel("revert") },
+          { label: "Voltar a conversa", icon: "rewind" as const, onSelect: () => setPanel("revert") },
           { label: "Remover pessoas", icon: "block" as const, onSelect: () => setPanel("people") },
         ]
       : []),
@@ -69,78 +73,17 @@ export function LiveLab({ lab, user, socketBase }: Props) {
       : []),
   ];
 
+  const people = useLabPeople(lab, state.people);
+
+  const typing = Object.keys(state.cursors)
+    .filter((id) => id !== user?.id && people[id])
+    .map((id) => nameOf(people, id));
+
+  const replying = replyTo ? chat.messages.find((message) => message.id === replyTo) : undefined;
+
   function done(text: string) {
     setPanel(null);
     setSaid(text);
-  }
-
-  useEffect(() => {
-    const sync = () => setStacks({ undo: history.canUndo(), redo: history.canRedo() });
-    history.on("stack-item-added", sync);
-    history.on("stack-item-popped", sync);
-    history.on("stack-cleared", sync);
-    return () => {
-      history.off("stack-item-added", sync);
-      history.off("stack-item-popped", sync);
-      history.off("stack-cleared", sync);
-    };
-  }, [history]);
-
-  useEffect(() => {
-    if (!editable) {
-      return;
-    }
-    function onKey(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea") || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") {
-        return;
-      }
-      event.preventDefault();
-      if (event.shiftKey) {
-        history.redo();
-      } else {
-        history.undo();
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editable, history]);
-
-  const names = useMemo(() => {
-    const known: Record<string, string> = {};
-    [...lab.people, ...state.people].forEach((person) => (known[person.id] = person.displayName));
-    return known;
-  }, [lab.people, state.people]);
-
-  const cursors: BoardCursor[] = Object.entries(state.cursors).flatMap(([id, point]) => {
-    const name = names[id];
-    return id !== user?.id && name ? [{ id, name, tone: tone(id), ...point }] : [];
-  });
-
-  function place(kind: CardKind) {
-    if (!user) {
-      return;
-    }
-    const step = (placed.current++ % 6) * 24;
-    const [centerX, centerY] = center.current?.() ?? [BOARD_WIDTH / 2, BOARD_HEIGHT / 2];
-    const x = centerX - CARD_WIDTH / 2 + (Math.random() - 0.5) * 160 + step;
-    const y = centerY - 110 + (Math.random() - 0.5) * 120 + step;
-    setFocusCard(addCard(doc, kind, x, y, user.id, kind === "formula" ? "a^2 + b^2 = c^2" : ""));
-    setTool("move");
-  }
-
-  function pointer(x: number, y: number) {
-    const now = performance.now();
-    if (editable && now - lastCursor.current >= CURSOR_EVERY) {
-      lastCursor.current = now;
-      sendCursor(x, y);
-    }
-  }
-
-  function zoomBy(direction: 1 | -1) {
-    const current = zoom === "fit" ? scale : zoom;
-    const next = direction > 0 ? ZOOMS.find((value) => value > current + 0.01) : [...ZOOMS].reverse().find((value) => value < current - 0.01);
-    setZoom(next ?? current);
   }
 
   async function end(): Promise<string | null> {
@@ -186,78 +129,68 @@ export function LiveLab({ lab, user, socketBase }: Props) {
         {options.length > 0 && <ActionMenu label="Opções do laboratório" actions={options} />}
       </LabHeader>
 
-      {editable ? (
-        <div className={styles.toolbar} role="toolbar" aria-label="Ferramentas do quadro">
-          <div className={styles.group}>
-            <ToolButton icon="move" label="Mover" active={tool === "move"} onClick={() => setTool("move")} />
-            <ToolButton icon="pen" label="Caneta" active={tool === "pen"} onClick={() => setTool("pen")} />
-            <ToolButton icon="eraser" label="Borracha" active={tool === "eraser"} onClick={() => setTool("eraser")} />
-          </div>
-          {tool === "pen" && (
-            <div className={styles.group} aria-label="Cor da caneta" role="group">
-              {INKS.map((color, index) => (
-                <button
-                  key={color}
-                  type="button"
-                  className={styles.swatch}
-                  style={{ color }}
-                  aria-label={`Tinta ${index + 1}`}
-                  aria-pressed={ink === color}
-                  onClick={() => setInk(color)}
-                />
-              ))}
-            </div>
-          )}
-          <div className={styles.group}>
-            <ToolButton icon="text" label="Nova nota" onClick={() => place("text")} />
-            <ToolButton icon="formula" label="Nova fórmula" onClick={() => place("formula")} />
-          </div>
-          <div className={styles.group}>
-            <ToolButton icon="undo" label="Desfazer" disabled={!stacks.undo} onClick={() => history.undo()} />
-            <ToolButton icon="redo" label="Refazer" disabled={!stacks.redo} onClick={() => history.redo()} />
-          </div>
-          <ZoomControls onZoom={zoomBy} onFit={() => setZoom("fit")} />
-        </div>
+      {chat.legacy ? (
+        <p className={styles.status}>Este laboratório começou no quadro antigo, que não existe mais. Abra um laboratório novo para conversar.</p>
       ) : (
-        <div className={styles.toolbar}>
-          <p className={styles.watching}>
-            {removed ? (
-              "Você foi removido deste laboratório."
-            ) : state.reason === "full" ? (
-              "A sala chegou ao limite de pessoas editando. Você está assistindo."
-            ) : user ? (
-              "Você está assistindo."
-            ) : (
-              <>
-                Você está assistindo. <Link href={loginPath(`/lab/${lab.id}`)}>Entre</Link> para escrever e desenhar no quadro.
-              </>
-            )}
-          </p>
-          <ZoomControls onZoom={zoomBy} onFit={() => setZoom("fit")} />
-        </div>
+        <LabChat
+          chat={chat}
+          people={people}
+          hostId={lab.host.id}
+          me={user?.id ?? null}
+          label="Conversa do laboratório"
+          canAct={editable}
+          canManage={editable && canManage}
+          typing={typing}
+          answerHref={editable ? answerHrefOf(lab) : undefined}
+          actions={{
+            onThink: (id) => user && toggleThink(doc, id, user.id),
+            onReply: (id) => {
+              setReplyTo(id);
+              setFocusKey((key) => key + 1);
+            },
+            onPin: (id) => pinMessage(doc, id),
+            onRemove: (id) => {
+              removeMessage(doc, id);
+              if (replyTo === id) {
+                setReplyTo(null);
+              }
+            },
+          }}
+        />
       )}
-
-      <LabBoard
-        doc={doc}
-        editable={editable}
-        tool={tool}
-        ink={ink}
-        me={user?.id ?? null}
-        zoom={zoom}
-        cursors={cursors}
-        names={names}
-        label="Quadro do laboratório"
-        onPointer={pointer}
-        onLeave={editable ? hideCursor : undefined}
-        onScale={setScale}
-        centerRef={center}
-        focusCard={focusCard}
-        onFocused={clearFocusCard}
-      />
 
       <p role="status" className={styles.status}>
         {status}
       </p>
+
+      {editable && !chat.legacy ? (
+        <ChatComposer
+          focusKey={focusKey}
+          replyingTo={replying ? { name: nameOf(people, replying.by), text: replying.text } : null}
+          onCancelReply={() => setReplyTo(null)}
+          onSend={(text) => {
+            if (user) {
+              sendMessage(doc, user.id, text, replying ? replying.id : null);
+              setReplyTo(null);
+            }
+          }}
+          onTyping={(now) => (now ? sendCursor(1, 1) : hideCursor())}
+        />
+      ) : (
+        <p className={styles.watching}>
+          {removed ? (
+            "Você foi removido deste laboratório."
+          ) : state.reason === "full" ? (
+            "A sala chegou ao limite de pessoas conversando. Você está assistindo."
+          ) : user ? (
+            state.status === "live" ? "Você está assistindo." : null
+          ) : (
+            <>
+              Você está assistindo. <Link href={loginPath(`/lab/${lab.id}`)}>Entre</Link> para participar da conversa.
+            </>
+          )}
+        </p>
+      )}
 
       {canManage && user && (
         <>
@@ -271,7 +204,7 @@ export function LiveLab({ lab, user, socketBase }: Props) {
       <ConfirmDialog
         open={ending}
         title="Encerrar o laboratório?"
-        text="Ninguém mais poderá editar o quadro. Tudo o que aconteceu vira um replay que qualquer pessoa pode assistir."
+        text="Ninguém mais poderá escrever na conversa. Tudo o que aconteceu vira um replay que qualquer pessoa pode assistir."
         confirmLabel="Encerrar"
         pendingLabel="Encerrando..."
         onConfirm={end}
@@ -281,36 +214,10 @@ export function LiveLab({ lab, user, socketBase }: Props) {
   );
 }
 
-function ToolButton({ icon, label, active, disabled, onClick }: { icon: IconName; label: string; active?: boolean; disabled?: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className={styles.tool}
-      aria-label={label}
-      title={label}
-      aria-pressed={active === undefined ? undefined : active}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <Icon name={icon} />
-    </button>
-  );
-}
-
-export function ZoomControls({ onZoom, onFit }: { onZoom: (direction: 1 | -1) => void; onFit: () => void }) {
-  return (
-    <div className={styles.group}>
-      <ToolButton icon="minus" label="Diminuir zoom" onClick={() => onZoom(-1)} />
-      <ToolButton icon="fit" label="Ajustar à tela" onClick={onFit} />
-      <ToolButton icon="plus" label="Aumentar zoom" onClick={() => onZoom(1)} />
-    </div>
-  );
-}
-
 export function tone(id: string): number {
   let hash = 0;
   for (const char of id) {
     hash = (hash * 31 + (char.codePointAt(0) ?? 0)) | 0;
   }
-  return Math.abs(hash) % INKS.length;
+  return Math.abs(hash) % TONES;
 }

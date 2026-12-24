@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import * as Y from "yjs";
-import { addCard, applyTextChange, editCard, extendStroke, pathOf, snapshot, startStroke, strokeNear } from "./lab-board";
 import { cursorMessage, message, parseFrame, parseRecords, toBase64 } from "./lab-protocol";
 import { appliedAt, clock, timeline } from "./lab-replay";
 
@@ -43,46 +41,6 @@ describe("lab protocol", () => {
     expect([...message(1, new Uint8Array([5, 6]))]).toEqual([1, 5, 6]);
     expect(cursorMessage(1, 2).length).toBe(9);
     expect(toBase64(new Uint8Array([104, 105]))).toBe("aGk=");
-  });
-});
-
-describe("lab board", () => {
-  it("merges text typed at the same time by two people", () => {
-    const one = new Y.Doc();
-    const other = new Y.Doc();
-    const id = addCard(one, "text", 100, 100, "ana", "gelo boia");
-    Y.applyUpdate(other, Y.encodeStateAsUpdate(one));
-
-    editCard(one, id, "o gelo boia");
-    editCard(other, id, "gelo boia porque é menos denso");
-    Y.applyUpdate(one, Y.encodeStateAsUpdate(other));
-    Y.applyUpdate(other, Y.encodeStateAsUpdate(one));
-
-    expect(snapshot(one).cards[0]?.text).toBe("o gelo boia porque é menos denso");
-    expect(snapshot(other)).toEqual(snapshot(one));
-  });
-
-  it("changes only the edited part of a text", () => {
-    const doc = new Y.Doc();
-    const text = doc.getText("t");
-    text.insert(0, "abcdef");
-    applyTextChange(text, "abXYef");
-    expect(text.toString()).toBe("abXYef");
-    applyTextChange(text, "");
-    expect(text.toString()).toBe("");
-  });
-
-  it("keeps cards and strokes inside the board", () => {
-    const doc = new Y.Doc();
-    addCard(doc, "formula", 99999, -50, "ana", "E = mc^2");
-    const stroke = startStroke(doc, "#fff", 4, "ana", 10, 10);
-    extendStroke(doc, stroke, [20, 20, 30, 30]);
-    const board = snapshot(doc);
-    expect(board.cards[0]).toMatchObject({ kind: "formula", x: 1280, y: 0, text: "E = mc^2" });
-    expect(board.strokes[0]?.points).toEqual([10, 10, 20, 20, 30, 30]);
-    expect(strokeNear(board.strokes, 21, 19, 4)?.id).toBe(stroke);
-    expect(strokeNear(board.strokes, 300, 300, 4)).toBeUndefined();
-    expect(pathOf([1, 2, 3, 4])).toBe("M1 2L3 4");
   });
 });
 
