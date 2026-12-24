@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatDay, formatWeek, questIdFrom } from "./rituals";
+import { formatDay, formatDayTitle, formatWeek, questIdFrom } from "./rituals";
 
 describe("rituals", () => {
   it("names the day and the week in Portuguese", () => {
     expect(formatDay("2026-12-20")).toBe("domingo, 20 de dezembro");
+    expect(formatDayTitle("2026-12-23")).toBe("Quarta-feira, 23 de dezembro");
     expect(formatWeek("2026-12-14")).toBe("14 de dez a 20 de dez");
   });
 

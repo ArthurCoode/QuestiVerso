@@ -100,7 +100,6 @@
 
 .dayLink small:first-child {
   color: var(--amber);
-  text-transform: capitalize;
 }
 
 .empty {

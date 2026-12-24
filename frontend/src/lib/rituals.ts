@@ -9,6 +9,11 @@ export function formatDay(day: string): string {
   return dayFormat.format(noon(day));
 }
 
+export function formatDayTitle(day: string): string {
+  const text = formatDay(day);
+  return text.charAt(0).toLocaleUpperCase("pt-BR") + text.slice(1);
+}
+
 export function formatWeek(week: string): string {
   const start = noon(week);
   const end = new Date(start.getTime() + 6 * 86_400_000);

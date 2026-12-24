@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
-import { formatDay, questIdFrom } from "@/lib/rituals";
+import { formatDay, formatDayTitle, questIdFrom } from "@/lib/rituals";
 import type { PlannedDay } from "@/lib/types";
 import button from "./button.module.css";
 import styles from "./moderation.module.css";
@@ -58,7 +58,7 @@ function DayRow({ day, onDone }: { day: PlannedDay; onDone: (text: string) => vo
 
   return (
     <section className={styles.planDay} aria-label={label}>
-      <h2>{label}</h2>
+      <h2>{formatDayTitle(day.day)}</h2>
       {day.quest ? (
         <p className={styles.planQuest}>
           <Link href={`/quest/${day.quest.id}`}>{day.quest.title}</Link>

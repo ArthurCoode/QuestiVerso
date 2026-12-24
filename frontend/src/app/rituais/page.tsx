@@ -4,7 +4,7 @@ import { DailyCard, WeeklyCard } from "@/components/rituals";
 import styles from "@/components/rituals-page.module.css";
 import { getDailyArchive, getRituals, getWeeklyArchive } from "@/lib/api-server";
 import { plural } from "@/lib/format";
-import { formatDay } from "@/lib/rituals";
+import { formatDayTitle } from "@/lib/rituals";
 import { SHARE_IMAGE } from "@/lib/site";
 import { TYPES } from "@/lib/vocabulary";
 
@@ -59,7 +59,7 @@ export default async function RitualsPage({ searchParams }: PageProps<"/rituais"
               {daily.map((item) => (
                 <li key={item.day}>
                   <Link href={`/quest/${item.quest.id}`} className={styles.dayLink}>
-                    <small>{formatDay(item.day)}</small>
+                    <small>{formatDayTitle(item.day)}</small>
                     <span>{item.quest.title}</span>
                     <small>
                       {TYPES[item.quest.type].name} · {plural(item.quest.answers, "resposta", "respostas")}
