@@ -53,10 +53,7 @@ export function pictureOf(image: string | null | undefined): Picture | null {
 function grow(field: HTMLTextAreaElement | null) {
   if (field) {
     field.style.height = "auto";
-    if (!field.value) {
-      field.dataset.rest = String(field.scrollHeight);
-    }
-    field.style.height = `${Math.max(field.scrollHeight, Number(field.dataset.rest ?? 0))}px`;
+    field.style.height = `${field.scrollHeight}px`;
   }
 }
 
@@ -269,7 +266,7 @@ export function QuestComposer({ areas, author, editing, origin, start, draft }: 
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={MAX_TITLE}
-              rows={2}
+              rows={1}
               placeholder="Qual pergunta não sai da sua cabeça?"
               aria-invalid={fields.title ? true : undefined}
               aria-describedby={fields.title ? `${id}-erro` : undefined}

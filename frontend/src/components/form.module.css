@@ -29,6 +29,10 @@
   font-size: 0.95rem;
 }
 
+.pairHint {
+  margin-top: -1rem;
+}
+
 .error,
 .message:not(:empty) {
   color: var(--danger);

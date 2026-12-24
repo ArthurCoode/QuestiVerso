@@ -57,17 +57,28 @@ test("explore shows the chosen area and ignores unknown ones", async ({ page }) 
   await expect(page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Tudo" })).toHaveAttribute("aria-current", "page");
 });
 
-test("forms keep their size while typing and the feed stops at its end", async ({ page }) => {
+test("forms keep their size while typing and the feed stops at its end", async ({ page, browser }, info) => {
   await register(page, newAccount("Lia"));
   await createQuest(page, "Por que o mar é salgado e os rios não?");
   await page.getByRole("button", { name: "Responder na Superfície" }).click();
   const level = await page.getByLabel("Nível", { exact: true }).boundingBox();
   const angle = await page.getByLabel("Ângulo", { exact: true }).boundingBox();
   expect(Math.round(angle?.height ?? 0)).toBe(Math.round(level?.height ?? -1));
+  expect(Math.round(angle?.y ?? 0)).toBe(Math.round(level?.y ?? -1));
+
+  const raw = await browser.newContext({ ...info.project.use, storageState: await page.context().storageState(), javaScriptEnabled: false });
+  const served = await raw.newPage();
+  await served.goto("/nova");
+  const fromServer = (await served.getByRole("button", { name: "Escolher tipo" }).boundingBox())?.y;
+  await raw.close();
 
   await page.goto("/nova");
   const type = page.getByRole("button", { name: "Escolher tipo" });
   await page.getByRole("button", { name: /contexto/i }).first().click();
+  await expect(type).toBeVisible();
+  expect((await type.boundingBox())?.y).toBe(fromServer);
+  await page.getByLabel("Pergunta", { exact: true }).pressSequentially("Por que");
+  expect((await type.boundingBox())?.y).toBe(fromServer);
   const before = (await type.boundingBox())?.y;
   await page.getByLabel("Contexto (opcional)").pressSequentially("a");
   expect((await type.boundingBox())?.y).toBe(before);

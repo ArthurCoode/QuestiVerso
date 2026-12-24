@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
 import { ANGLES, DEPTH_LEVELS, type Contribution, type DepthLevel } from "@/lib/types";
@@ -34,6 +34,7 @@ function draftsOf(contribution?: Contribution): SourceDraft[] {
 }
 
 export function ContributionComposer({ questId, level, editing, initialBody, onCancel, onSaved }: Props) {
+  const id = useId();
   const nextKey = useRef(1);
   const [chosenLevel, setChosenLevel] = useState(editing?.depthLevel ?? level);
   const [body, setBody] = useState(editing?.body ?? initialBody ?? "");
@@ -65,16 +66,17 @@ export function ContributionComposer({ questId, level, editing, initialBody, onC
     setSources(visibleSources.map((source) => (source.key === key ? { ...source, ...change } : source)));
   }
 
+  const levelHint = `${id}-nivel`;
+
   return (
     <form ref={formRef} className={form.form} onSubmit={onSubmit} onChange={onChange} noValidate aria-label={editing ? "Editar resposta" : "Nova resposta"}>
       <div className={form.pair}>
-        <Field
-          label="Nível"
-          hint={editing ? "O nível não muda depois de publicar." : LEVELS[chosenLevel].description}
-          error={fields.depthLevel}
-        >
+        <Field label="Nível" error={fields.depthLevel}>
           {(control) => (
-            <select {...control} data-field="depthLevel" value={chosenLevel} disabled={Boolean(editing)} onChange={(event) => setChosenLevel(event.target.value as DepthLevel)}>
+            <select
+              {...control}
+              aria-describedby={[levelHint, control["aria-describedby"]].filter(Boolean).join(" ")}
+              data-field="depthLevel" value={chosenLevel} disabled={Boolean(editing)} onChange={(event) => setChosenLevel(event.target.value as DepthLevel)}>
               {DEPTH_LEVELS.map((option) => (
                 <option key={option} value={option}>
                   {LEVELS[option].name}
@@ -96,6 +98,9 @@ export function ContributionComposer({ questId, level, editing, initialBody, onC
           )}
         </Field>
       </div>
+      <p id={levelHint} className={`${form.hint} ${form.pairHint}`}>
+        {editing ? "O nível não muda depois de publicar." : LEVELS[chosenLevel].description}
+      </p>
 
       <Field
         label="Sua resposta"
