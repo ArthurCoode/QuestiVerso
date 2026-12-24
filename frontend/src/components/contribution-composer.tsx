@@ -24,6 +24,7 @@ type Props = {
   questId: string;
   level: DepthLevel;
   editing?: Contribution;
+  initialBody?: string;
   onCancel: () => void;
   onSaved: (level: DepthLevel) => void;
 };
@@ -32,10 +33,10 @@ function draftsOf(contribution?: Contribution): SourceDraft[] {
   return (contribution?.sources ?? []).map((source, index) => ({ key: -index - 1, url: source.url, title: source.title ?? "" }));
 }
 
-export function ContributionComposer({ questId, level, editing, onCancel, onSaved }: Props) {
+export function ContributionComposer({ questId, level, editing, initialBody, onCancel, onSaved }: Props) {
   const nextKey = useRef(1);
   const [chosenLevel, setChosenLevel] = useState(editing?.depthLevel ?? level);
-  const [body, setBody] = useState(editing?.body ?? "");
+  const [body, setBody] = useState(editing?.body ?? initialBody ?? "");
   const [preview, setPreview] = useState(false);
   const [sources, setSources] = useState<SourceDraft[]>(() => draftsOf(editing));
 

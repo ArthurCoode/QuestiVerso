@@ -73,13 +73,15 @@ export default async function QuestPage({ params, searchParams }: PageProps<"/qu
     }
     notFound();
   }
-  const nivel = (await searchParams).nivel;
+  const query = await searchParams;
+  const nivel = query.nivel;
+  const draft = typeof query.rascunho === "string" ? query.rascunho.slice(0, 1000) : undefined;
   const tab: Tab = nivel === "buracos" ? "wormholes" : (oneOf(DEPTH_LEVELS, nivel) ?? "surface");
 
   return (
     <>
       <JsonLd data={questGraph(deck)} />
-      <QuestDetail key={`${deck.quest.id}:${user?.id}`} deck={deck} userId={user?.id ?? null} initialTab={tab} />
+      <QuestDetail key={`${deck.quest.id}:${user?.id}`} deck={deck} userId={user?.id ?? null} initialTab={tab} draft={draft} />
     </>
   );
 }

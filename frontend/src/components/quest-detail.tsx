@@ -33,17 +33,18 @@ export type Tab = DepthLevel | "wormholes";
 
 type Writing = { compose: boolean; editing?: Contribution };
 
-type Props = { deck: Deck; userId: string | null; initialTab: Tab };
+type Props = { deck: Deck; userId: string | null; initialTab: Tab; draft?: string };
 
 const TAB_PARAM: Record<Tab, string> = { surface: "surface", orbit: "orbit", deep_dive: "deep_dive", abyss: "abyss", wormholes: "buracos" };
 
-export function QuestDetail({ deck: initialDeck, userId, initialTab }: Props) {
+export function QuestDetail({ deck: initialDeck, userId, initialTab, draft }: Props) {
   const router = useRouter();
   const state = useDeck(initialDeck.quest.id, true, initialDeck);
   const deck = state?.status === "ready" ? state.deck : initialDeck;
   const quest = withoutReviewedMedia(deck.quest);
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [writing, setWriting] = useState<Writing>({ compose: false });
+  const [writing, setWriting] = useState<Writing>({ compose: Boolean(draft && userId && initialTab !== "wormholes") });
+  const [startText, setStartText] = useState(draft);
   const [version, setVersion] = useState(0);
   const [status, setStatus] = useState("");
   const [deletingQuest, setDeletingQuest] = useState(false);
@@ -59,6 +60,7 @@ export function QuestDetail({ deck: initialDeck, userId, initialTab }: Props) {
 
   useEffect(() => {
     const url = new URL(window.location.href);
+    url.searchParams.delete("rascunho");
     if (tab === "surface") {
       url.searchParams.delete("nivel");
     } else {
@@ -218,8 +220,15 @@ export function QuestDetail({ deck: initialDeck, userId, initialTab }: Props) {
                 questId={quest.id}
                 level={level}
                 editing={writing.editing}
-                onCancel={() => setWriting({ compose: false })}
-                onSaved={(target) => saved(target, writing.editing ? "Resposta atualizada." : "Resposta publicada.")}
+                initialBody={writing.editing ? undefined : startText}
+                onCancel={() => {
+                  setStartText(undefined);
+                  setWriting({ compose: false });
+                }}
+                onSaved={(target) => {
+                  setStartText(undefined);
+                  saved(target, writing.editing ? "Resposta atualizada." : "Resposta publicada.");
+                }}
               />
             ) : (
               <>
