@@ -267,9 +267,9 @@ class LabService {
 		}
 		if (!rooms.inject(labId, actorId, decode("update", request.update()))) {
 			throw new InvalidFieldException(HttpStatus.CONFLICT, "lab",
-					"O quadro chegou ao limite de mudanças. Encerre e continue num laboratório novo");
+					"A conversa chegou ao limite de mensagens. Encerre e continue num laboratório novo");
 		}
-		log.record(actorId, "revert_lab", "lab", labId, "Voltou o quadro ao ponto " + request.seq());
+		log.record(actorId, "revert_lab", "lab", labId, "Voltou a conversa ao ponto " + request.seq());
 	}
 
 	@Transactional(readOnly = true)
@@ -309,17 +309,17 @@ class LabService {
 
 	private static byte[] decode(String field, String value) {
 		if (value == null || value.isBlank()) {
-			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, field, "Falta o estado do quadro");
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, field, "Falta o estado da conversa");
 		}
 		byte[] bytes;
 		try {
 			bytes = Base64.getDecoder().decode(value);
 		}
 		catch (IllegalArgumentException ex) {
-			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, field, "Estado do quadro inválido");
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, field, "Estado da conversa inválido");
 		}
 		if (bytes.length == 0 || bytes.length > MAX_SEED_BYTES) {
-			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, field, "Estado do quadro inválido");
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, field, "Estado da conversa inválido");
 		}
 		return bytes;
 	}

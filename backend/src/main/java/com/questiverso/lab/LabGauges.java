@@ -10,7 +10,7 @@ class LabGauges {
 
 	LabGauges(MeterRegistry registry, LabRooms rooms) {
 		Gauge.builder("questiverso.labs.rooms", rooms, LabRooms::openRooms)
-			.description("Laboratórios com o quadro aberto na memória agora")
+			.description("Laboratórios com a conversa aberta na memória agora")
 			.register(registry);
 		Gauge.builder("questiverso.labs.connections", rooms, LabRooms::connections)
 			.description("Conexões de WebSocket abertas nos laboratórios")

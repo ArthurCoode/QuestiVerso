@@ -167,7 +167,7 @@ export default async function PrivacyPage() {
         <p>
           O texto das quests e respostas fica guardado fora do ar por 30 dias, ligado a uma conta sem identificação, para apurar abusos
           denunciados e cumprir obrigações legais (art. 16). Depois disso é apagado de vez, junto com as imagens e as fontes, e o mesmo vale
-          para qualquer quest ou resposta que você apagar com a conta ativa. As edições que você fez no quadro de laboratórios que abriu também
+          para qualquer quest ou resposta que você apagar com a conta ativa. As mensagens que você escreveu em laboratórios que abriu também
           são apagadas 30 dias depois da exclusão da conta; o que você escreveu em laboratórios abertos por outras pessoas continua no replay,
           sem o seu nome. Conteúdo ocultado pela moderação fica guardado enquanto puder ser contestado. Denúncias que você fez continuam no
           histórico da moderação, também sem o seu nome. Se quiser que algum desses textos seja apagado antes, escreva para {contact}.

@@ -93,7 +93,7 @@ function LabBody({ quest, userId }: { quest: QuestSummary; userId: string | null
 
   return (
     <div className={`${sheet.body} ${styles.stack}`}>
-      <p className={styles.hint}>Um quadro ao vivo para pensar esta quest em grupo. Tudo fica gravado e vira um replay.</p>
+      <p className={styles.hint}>Uma conversa ao vivo para pensar esta quest em grupo. Tudo fica gravado e vira um replay.</p>
       {userId ? (
         <Creator quest={quest} />
       ) : (

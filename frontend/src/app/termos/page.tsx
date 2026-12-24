@@ -103,7 +103,7 @@ export default async function TermsPage() {
             publicado.
           </li>
           <li>
-            Laboratórios são feitos em grupo: ao escrever ou desenhar no quadro, você aceita que isso faça parte do replay que todos podem ver e
+            Laboratórios são feitos em grupo: ao escrever na conversa, você aceita que isso faça parte do replay que todos podem ver e
             continuar.
           </li>
           <li>

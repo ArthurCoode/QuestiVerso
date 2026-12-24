@@ -115,12 +115,12 @@
 - **Laboratório nasce ao vivo** (`status = 'live'`, `started_at` preenchido). O status `scheduled` fica reservado para o agendamento.
 - **Uma pessoa tem no máximo um laboratório ao vivo** (índice único parcial `ux_labs_live_host`). Só quem abriu encerra.
 - **Laboratório sem nenhum evento por 60 minutos** é encerrado sozinho (tarefa agendada a cada minuto).
-- **Quem edita o quadro:** pessoas logadas, até 20 por sala. Visitantes e quem passar do limite só assistem. Até 200 conexões por sala.
-- **`lab_events.payload` guarda as mudanças do Yjs** como bytes, na ordem de `seq`. O servidor não interpreta o conteúdo: só numera, grava e repassa.
+- **Quem escreve na conversa:** pessoas logadas, até 20 por sala. Visitantes e quem passar do limite só assistem. Até 200 conexões por sala.
+- **`lab_events.payload` guarda as mudanças do Yjs** como bytes, na ordem de `seq`. O servidor não interpreta o conteúdo: só numera, grava e repassa. Desde 23/12/2026 o laboratório é uma conversa: o documento tem `messages` (lista de mensagens com `id`, `by`, `text`, `at` e `reply`), `thinks` (`<mensagem>|<pessoa>`) e `meta.pinned`. Laboratórios antigos, com `cards` e `strokes`, aparecem como "formato antigo". Fixar e apagar mensagens de outros é regra do navegador (só quem abriu e a moderação veem os botões); como o servidor não lê o conteúdo, um abuso se desfaz com Voltar a conversa ou expulsando a pessoa.
 - **Limites por laboratório:** 64 KB por mensagem, 20.000 eventos e 16 MB no total; até 40 mudanças por segundo por conexão (acima disso a conexão cai).
-- **"Continuar daqui"** cria um laboratório novo da mesma quest com `forked_from_lab_id` e `forked_at_seq`. O estado do quadro naquele ponto vira o evento 1 da sala nova (até 2 MB).
+- **"Continuar daqui"** cria um laboratório novo da mesma quest com `forked_from_lab_id` e `forked_at_seq`. O estado da conversa naquele ponto vira o evento 1 da sala nova (até 2 MB).
 - **Laboratório de quest escondida ou apagada** some: a API responde 404 e a conexão ao vivo é recusada.
-- **Cursores e presença** não são gravados: só passam pela conexão.
+- **Presença e "digitando…"** não são gravados: só passam pela conexão (o "digitando" usa a mensagem de cursor).
 - **Bloquear** desfaz o seguir nos dois sentidos e esconde tudo nos dois sentidos: quests, respostas, feeds, perfil (quem foi bloqueado recebe 404), listas de seguidores, ligações e laboratórios. Quem foi bloqueado não segue, não responde as quests de quem bloqueou e não entra nos laboratórios dessa pessoa. Ninguém é avisado.
 - **Denúncia:** de pessoa, quest, resposta ou laboratório visível; ninguém denuncia a si mesmo nem o próprio conteúdo; até 20 por pessoa a cada 24 horas.
 - **Esconder automático:** com denúncias abertas de 3 pessoas diferentes, a quest, a resposta ou o laboratório sai do ar até a revisão (`auto_hide`, sem moderador).
@@ -129,7 +129,7 @@
 - **Suspender** também tira a pessoa dos laboratórios abertos na hora.
 - **Laboratório escondido** (`labs.hidden_at`) some de todas as listas e termina se estava ao vivo.
 - **Expulsar do laboratório** (quem abriu ou a moderação) marca `lab_participants.removed_at`: a pessoa sai na hora, não volta e some da lista de quem participou.
-- **Voltar o quadro** (quem abriu ou a moderação) grava um evento novo que desfaz o que veio depois do ponto escolhido. O navegador calcula esse evento com o Yjs; o replay continua mostrando tudo.
+- **Voltar a conversa** (quem abriu ou a moderação) grava um evento novo que desfaz o que veio depois do ponto escolhido. O navegador calcula esse evento com o Yjs; o replay continua mostrando tudo.
 - **Login:** 5 senhas erradas para o mesmo e-mail em 15 minutos bloqueiam novas tentativas até a mais antiga sair da janela (429). Fica na memória do backend.
 - **Trocar a senha** pede a atual e apaga as outras sessões da pessoa em `spring_session`. "Sair dos outros aparelhos" faz o mesmo sem trocar a senha.
 - **Regras de menores:** perfil privado por padrão e sem mensagem direta com adultos.

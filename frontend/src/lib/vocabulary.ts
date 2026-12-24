@@ -26,7 +26,7 @@ export const MODERATION_ACTIONS: Record<string, string> = {
   dismiss_report: "Descartou as denúncias",
   auto_hide: "Escondido automaticamente",
   kick_from_lab: "Removeu do laboratório",
-  revert_lab: "Voltou o quadro",
+  revert_lab: "Voltou a conversa do laboratório",
   remove_image: "Removeu a imagem",
   remove_video: "Removeu o vídeo",
   change_role: "Mudou o papel na equipe",
@@ -39,7 +39,7 @@ export const MODERATION_ACTIONS: Record<string, string> = {
 export const LAB_TYPES: Record<LabType, { name: string; hint: string }> = {
   explore: { name: "Explorar", hint: "Puxar o fio de uma ideia em grupo" },
   debate: { name: "Debater", hint: "Duas visões sobre a quest, com público" },
-  build: { name: "Construir", hint: "Montar um modelo ou esquema juntos" },
+  build: { name: "Construir", hint: "Montar uma explicação juntos" },
   solve: { name: "Resolver", hint: "Atacar um problema passo a passo" },
 };
 

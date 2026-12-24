@@ -147,7 +147,7 @@ class LabRooms {
 			}
 			byte kind = message.get();
 			if (!member.editor) {
-				send(member, text(Map.of("type", "error", "message", "Entre na sua conta para editar o quadro")));
+				send(member, text(Map.of("type", "error", "message", "Entre na sua conta para participar da conversa")));
 				return;
 			}
 			if (kind == UPDATE) {
@@ -343,7 +343,7 @@ class LabRooms {
 		}
 		if (room.count >= MAX_EVENTS || room.bytes + payload.length > MAX_BYTES) {
 			send(member, text(Map.of("type", "error", "code", "full", "message",
-					"O quadro chegou ao limite de mudanças. Encerre e continue num laboratório novo")));
+					"A conversa chegou ao limite de mensagens. Encerre e continue num laboratório novo")));
 			return;
 		}
 		LabEvent event = append(room, member.person.id(), payload);
