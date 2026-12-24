@@ -44,11 +44,11 @@ test("a scheduled lab tells followers, takes reminders and opens when the host i
 
   await page.getByRole("button", { name: "Abrir a sala agora" }).click();
   await expect(page.getByText("Ao vivo", { exact: true })).toBeVisible();
-  await expect(page.getByRole("toolbar", { name: "Ferramentas do quadro" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Mensagem" })).toBeVisible();
 
   await other.goto("/notificacoes");
   await expect(other.getByRole("list", { name: "Avisos" }).getByRole("listitem").first()).toContainText(`${ana.name} abriu um laboratório ao vivo sobre`);
   await other.goto(path);
-  await expect(other.getByRole("toolbar", { name: "Ferramentas do quadro" })).toBeVisible();
+  await expect(other.getByRole("textbox", { name: "Mensagem" })).toBeVisible();
   await other.context().close();
 });

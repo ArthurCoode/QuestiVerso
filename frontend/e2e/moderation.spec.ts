@@ -11,8 +11,8 @@ async function becomeModerator(page: Page) {
   });
 }
 
-function board(page: Page) {
-  return page.getByRole("region", { name: "Quadro do laboratório" });
+function chat(page: Page) {
+  return page.getByRole("region", { name: "Conversa do laboratório" });
 }
 
 test("people report a quest and the moderation takes it down", async ({ page, browser }) => {
@@ -135,26 +135,26 @@ test("the host removes someone and takes the board back", async ({ page, browser
   const biaPage = await browser.newPage();
   await register(biaPage, newAccount("Bia"));
   await biaPage.goto(path);
-  await biaPage.getByRole("button", { name: "Nova nota" }).click();
-  await board(biaPage).getByLabel("Texto da nota").fill("spam spam spam");
-  await expect(board(page).getByLabel("Texto da nota")).toHaveValue("spam spam spam");
+  await biaPage.getByRole("textbox", { name: "Mensagem" }).fill("spam spam spam");
+  await biaPage.keyboard.press("Enter");
+  await expect(chat(page).getByRole("article", { name: "Mensagem de Bia" })).toContainText("spam spam spam");
 
   await page.getByRole("button", { name: "Opções do laboratório" }).click();
   await page.getByRole("button", { name: "Remover pessoas" }).click();
-  await page.getByRole("dialog", { name: "Pessoas no quadro" }).getByRole("button", { name: "Remover Bia" }).click();
+  await page.getByRole("dialog", { name: "Pessoas na conversa" }).getByRole("button", { name: "Remover Bia" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remover" }).click();
   await expect(biaPage.getByText("Você foi removido deste laboratório.")).toBeVisible();
-  await expect(biaPage.getByRole("toolbar", { name: "Ferramentas do quadro" })).toHaveCount(0);
+  await expect(biaPage.getByRole("textbox", { name: "Mensagem" })).toHaveCount(0);
   await expect(page.getByText("Bia foi removido do laboratório.")).toBeVisible();
 
   await page.getByRole("button", { name: "Opções do laboratório" }).click();
-  await page.getByRole("button", { name: "Voltar o quadro" }).click();
-  const revert = page.getByRole("dialog", { name: "Voltar o quadro" });
-  await revert.getByRole("slider", { name: "Ponto do quadro" }).fill("0");
-  await expect(revert.getByText("Quadro vazio", { exact: true })).toBeVisible();
-  await revert.getByRole("button", { name: "Voltar o quadro para cá" }).click();
-  await expect(page.getByText("O quadro voltou ao ponto escolhido.")).toBeVisible();
-  await expect(board(page).getByRole("article")).toHaveCount(0);
+  await page.getByRole("button", { name: "Voltar a conversa" }).click();
+  const revert = page.getByRole("dialog", { name: "Voltar a conversa" });
+  await revert.getByRole("slider", { name: "Ponto da conversa" }).fill("0");
+  await expect(revert.getByText("Conversa vazia", { exact: true })).toBeVisible();
+  await revert.getByRole("button", { name: "Voltar a conversa para cá" }).click();
+  await expect(page.getByText("A conversa voltou ao ponto escolhido.")).toBeVisible();
+  await expect(chat(page).getByRole("article")).toHaveCount(0);
 
   await biaPage.reload();
   await expect(biaPage.getByText("Você foi removido deste laboratório.")).toBeVisible();
