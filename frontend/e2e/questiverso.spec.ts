@@ -57,8 +57,20 @@ test("a quest being written survives leaving the page", async ({ page }) => {
   await expect(question).toHaveValue("Por que o céu fica laranja no fim da tarde?");
 
   await page.getByRole("button", { name: "Cancelar" }).click();
+  const discard = page.getByRole("alertdialog", { name: "Descartar esta quest?" });
+  await discard.getByRole("button", { name: "Cancelar" }).click();
+  await expect(discard).toBeHidden();
+  await expect(question).toHaveValue("Por que o céu fica laranja no fim da tarde?");
+
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await discard.getByRole("button", { name: "Descartar" }).click();
+  await expect(page).not.toHaveURL(/\/nova$/);
   await page.goto("/nova");
   await expect(question).toHaveValue("");
+
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(discard).toHaveCount(0);
+  await expect(page).not.toHaveURL(/\/nova$/);
 });
 
 test("the quest editor says what is missing before publishing", async ({ page }) => {
@@ -84,6 +96,7 @@ test("the quest editor says what is missing before publishing", async ({ page })
   await expectNoSidewaysScroll(page);
 
   await page.getByRole("button", { name: "Cancelar" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
   await expect(page).not.toHaveURL(/\/nova$/);
 });
 

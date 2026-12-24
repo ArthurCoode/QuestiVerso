@@ -56,3 +56,40 @@ test("explore shows the chosen area and ignores unknown ones", async ({ page }) 
   await expect(page).toHaveURL(/\/explorar$/);
   await expect(page.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Tudo" })).toHaveAttribute("aria-current", "page");
 });
+
+test("forms keep their size while typing and the feed stops at its end", async ({ page }) => {
+  await register(page, newAccount("Lia"));
+  await createQuest(page, "Por que o mar é salgado e os rios não?");
+  await page.getByRole("button", { name: "Responder na Superfície" }).click();
+  const level = await page.getByLabel("Nível", { exact: true }).boundingBox();
+  const angle = await page.getByLabel("Ângulo", { exact: true }).boundingBox();
+  expect(Math.round(angle?.height ?? 0)).toBe(Math.round(level?.height ?? -1));
+
+  await page.goto("/nova");
+  const type = page.getByRole("button", { name: "Escolher tipo" });
+  await page.getByRole("button", { name: /contexto/i }).first().click();
+  const before = (await type.boundingBox())?.y;
+  await page.getByLabel("Contexto (opcional)").pressSequentially("a");
+  expect((await type.boundingBox())?.y).toBe(before);
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
+
+  await page.goto("/");
+  const end = page.getByRole("heading", { name: "Você chegou ao fim." });
+  await expect(async () => {
+    await page.getByRole("article").last().scrollIntoViewIfNeeded();
+    await expect(end).toBeAttached({ timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+  const blank = await page.evaluate(async () => {
+    const end = [...document.querySelectorAll("h2")].find((element) => element.textContent?.includes("Você chegou ao fim"))?.parentElement;
+    const scroller = [...document.querySelectorAll("*")].find((element) => ["auto", "scroll"].includes(getComputedStyle(element).overflowY) && element.contains(end ?? null));
+    if (!end || !scroller) {
+      return -100;
+    }
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: "instant" });
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return scroller.getBoundingClientRect().bottom - end.getBoundingClientRect().bottom;
+  });
+  expect(blank).toBeGreaterThan(-2);
+  expect(blank).toBeLessThan(8);
+});

@@ -5,6 +5,8 @@
 }
 
 .column {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 38rem);
   min-height: 100%;
 }

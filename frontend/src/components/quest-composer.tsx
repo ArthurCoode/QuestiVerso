@@ -17,6 +17,7 @@ import { TYPES } from "@/lib/vocabulary";
 import sheet from "./answers-sheet.module.css";
 import { Avatar } from "./avatar";
 import button from "./button.module.css";
+import { ConfirmDialog } from "./confirm-dialog";
 import { Icon } from "./icons";
 import styles from "./quest-composer.module.css";
 import { QuestVideo } from "./quest-video";
@@ -52,7 +53,10 @@ export function pictureOf(image: string | null | undefined): Picture | null {
 function grow(field: HTMLTextAreaElement | null) {
   if (field) {
     field.style.height = "auto";
-    field.style.height = `${field.scrollHeight}px`;
+    if (!field.value) {
+      field.dataset.rest = String(field.scrollHeight);
+    }
+    field.style.height = `${Math.max(field.scrollHeight, Number(field.dataset.rest ?? 0))}px`;
   }
 }
 
@@ -99,6 +103,7 @@ export function QuestComposer({ areas, author, editing, origin, start, draft }: 
   const [videoProgress, setVideoProgress] = useState<VideoProgress | null>(null);
   const [captionStatus, setCaptionStatus] = useState("");
   const [picking, setPicking] = useState<"type" | "areas" | null>(null);
+  const [leaving, setLeaving] = useState(false);
   const missing = missingOf(title, type, chosen);
 
   useLayoutEffect(() => {
@@ -203,6 +208,15 @@ export function QuestComposer({ areas, author, editing, origin, start, draft }: 
   }
 
   function cancel() {
+    const written = Boolean(title.trim() || context.trim() || type || chosen.length || picture || video || uploading || videoProgress);
+    if (!editing && written) {
+      setLeaving(true);
+      return;
+    }
+    leave();
+  }
+
+  function leave() {
     if (!editing) {
       clearQuestDraft(author.id);
     }
@@ -476,6 +490,19 @@ export function QuestComposer({ areas, author, editing, origin, start, draft }: 
           Pronto
         </button>
       </Picker>
+
+      <ConfirmDialog
+        open={leaving}
+        title="Descartar esta quest?"
+        text="O que você escreveu até aqui será apagado deste aparelho."
+        confirmLabel="Descartar"
+        pendingLabel="Descartando..."
+        onConfirm={async () => {
+          leave();
+          return null;
+        }}
+        onClose={() => setLeaving(false)}
+      />
     </form>
   );
 }
