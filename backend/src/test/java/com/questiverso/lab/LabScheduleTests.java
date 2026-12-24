@@ -112,7 +112,7 @@ class LabScheduleTests {
 	}
 
 	@Test
-	void endedLabsWithEnoughOnTheBoardShowUpAsReplays() {
+	void endedLabsWithEnoughMessagesShowUpAsReplays() {
 		ApiClient host = ApiClient.loggedIn(port, name());
 		String quest = quest(host);
 		String lab = JsonPath.read(host.post("/api/labs", """
@@ -124,6 +124,25 @@ class LabScheduleTests {
 		assertThat(JsonPath.<List<String>>read(new ApiClient(port).get("/api/labs/replays").body(), "$[*].id")).doesNotContain(lab);
 		host.post("/api/labs/" + lab + "/end", "{}");
 		assertThat(JsonPath.<List<String>>read(new ApiClient(port).get("/api/labs/replays").body(), "$[*].id")).contains(lab);
+	}
+
+	@Test
+	void labsFromTheOldBoardStayOutOfTheReplaysAndCannotBeContinued() {
+		ApiClient host = ApiClient.loggedIn(port, name());
+		String quest = quest(host);
+		String lab = JsonPath.read(host.post("/api/labs", """
+				{"questId":"%s","type":"explore"}""".formatted(quest)).body(), "$.id");
+		UUID id = UUID.fromString(lab);
+		for (int seq = 1; seq <= LabService.REPLAY_MIN_EVENTS; seq++) {
+			jdbc.sql("INSERT INTO lab_events (lab_id, seq, payload) VALUES (?, ?, ?)").params(id, seq, new byte[] { 1 }).update();
+		}
+		host.post("/api/labs/" + lab + "/end", "{}");
+		jdbc.sql("UPDATE labs SET format = 'board' WHERE id = ?").param(id).update();
+
+		assertThat(JsonPath.<List<String>>read(new ApiClient(port).get("/api/labs/replays").body(), "$[*].id")).doesNotContain(lab);
+		HttpResponse<String> fork = host.post("/api/labs", """
+				{"questId":"%s","type":"explore","from":{"lab":"%s","seq":1},"seed":"AQ=="}""".formatted(quest, lab));
+		assertThat(fork.statusCode()).isEqualTo(409);
 	}
 
 	private static String schedule(String quest, Instant at) {

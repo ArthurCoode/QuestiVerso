@@ -91,6 +91,9 @@ class LabService {
 			if (!source.quest().id().equals(request.questId())) {
 				throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "from", "O laboratório de origem é de outra quest");
 			}
+			if (!labs.isChat(source.id())) {
+				throw new InvalidFieldException(HttpStatus.CONFLICT, "from", "Este laboratório é do formato antigo e não pode ser continuado");
+			}
 			if (request.from().seq() > labs.totals(source.id()).lastSeq()) {
 				throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "from", "Esse ponto não existe no replay");
 			}

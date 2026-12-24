@@ -55,6 +55,14 @@ class LabRepository {
 			.single();
 	}
 
+	boolean isChat(UUID labId) {
+		return jdbc.sql("SELECT format = 'chat' FROM labs WHERE id = :id")
+			.param("id", labId)
+			.query(Boolean.class)
+			.optional()
+			.orElse(false);
+	}
+
 	Optional<UUID> findLiveLabOf(UUID hostId) {
 		return jdbc.sql("SELECT id FROM labs WHERE host_id = :host AND status = 'live'")
 			.param("host", hostId)
@@ -158,7 +166,7 @@ class LabRepository {
 
 	List<LabResponse> findReplays(UUID viewerId, int minEvents, int days, int limit) {
 		return withPeople(jdbc.sql("SELECT " + LAB_COLUMNS + """
-				WHERE l.status = 'ended' AND NOT l.had_minor AND l.ended_at > now() - make_interval(days => :days)
+				WHERE l.status = 'ended' AND l.format = 'chat' AND NOT l.had_minor AND l.ended_at > now() - make_interval(days => :days)
 				AND (SELECT count(*) FROM lab_events e WHERE e.lab_id = l.id) >= :minEvents
 				AND %s
 				ORDER BY EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = CAST(:viewer AS uuid) AND f.followed_id = l.host_id) DESC,
