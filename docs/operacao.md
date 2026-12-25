@@ -30,12 +30,12 @@ Alertas (todos por e-mail; os críticos repetem a cada hora, os outros a cada 4 
 | Memória do backend quase cheia | acima de 90% por 10 minutos | aviso |
 | Certificado perto de vencer | menos de 14 dias | aviso |
 | Muitas senhas erradas | mais de 100 logins recusados em 10 minutos | aviso |
-| Denúncias acumuladas | mais de 10 itens esperando a moderação por 1 hora | aviso |
+| Denúncia esperando a moderação | qualquer denúncia aberta (o e-mail se repete a cada 4 horas até a fila esvaziar) | aviso |
 | Backup do banco atrasado | a cópia mais recente tem mais de 26 horas, ou não há nenhuma, por 30 minutos | crítico |
 | Vídeos falhando na conversão | mais de 3 falhas em 24 horas | aviso |
 | Vídeos presos na conversão | mais de 5 esperando por 30 minutos | aviso |
 | Denúncia envolvendo menor sem resposta | uma denúncia prioritária aberta há mais de 24 horas | crítico |
-| Imagens e vídeos de menores esperando revisão | mais de 20 por 2 horas | aviso |
+| Imagens e vídeos esperando revisão | qualquer arquivo esperando por mais de 1 hora | aviso |
 
 Limites revisados para o lançamento (20/12/2026): servem para a fase de até alguns milhares de pessoas. Com poucos pedidos por minuto, uma porcentagem de erros oscila muito, por isso o alerta de 5xx espera 5 minutos; o "Site lento" usa 1 segundo porque o p95 medido no teste de carga ficou abaixo de 100 ms. Reveja depois do primeiro mês com números reais.
 
@@ -69,6 +69,25 @@ O plano gratuito guarda até 10 mil séries de métricas por 14 dias, o bastante
 6. Mantenha também o UptimeRobot no `/api/system/health`: um segundo monitor, de outra empresa, avisa se o próprio Grafana Cloud falhar.
 
 Se um dia preferir hospedar o monitor, os três serviços de `monitoring/` sobem em qualquer lugar com Docker (Prometheus com `METRICS_TOKEN`, `BACKEND_METRICS_TARGET`, `SITE_HEALTH_URL` e `BLACKBOX_TARGET`; Grafana com `PROMETHEUS_URL`, `GF_SECURITY_ADMIN_*`, `GF_SMTP_*` e `ALERT_EMAIL`).
+
+## Rotina da moderação
+
+- **Quando olhar a fila:** 2 vezes por dia (manhã e noite), em `/moderacao`, e sempre que chegar o e-mail "Denúncia esperando a moderação". Meta: responder cada denúncia em até 24 horas; denúncias que envolvem adolescentes têm alerta crítico próprio.
+- **O alerta chega na primeira denúncia**, com até uns 7 minutos de atraso (os totais do banco são lidos a cada 5 minutos, o monitor lê a cada minuto e o e-mail espera 30 segundos para juntar alertas), e se repete a cada 4 horas enquanto houver denúncia aberta.
+- **Imagens e vídeos:** com "Revisar toda mídia antes de aparecer" ligado (padrão do lançamento), todo arquivo novo espera na aba Imagens e vídeos. Aprove ou bloqueie junto com a fila de denúncias.
+
+## Interruptores do site
+
+Na aba **Equipe** de `/moderacao`, só a administração vê quatro interruptores. A mudança vale na hora, sem reiniciar nada, e fica registrada com quem mudou e quando (`site_setting_changes`).
+
+| Interruptor | Desligado | Padrão |
+|---|---|---|
+| Laboratórios ao vivo | encerra na hora todos os laboratórios ao vivo, recusa conexões e não deixa abrir nem iniciar laboratórios; os replays continuam | ligado |
+| Cadastro aberto | `/cadastro` mostra "Cadastro fechado" e a API recusa contas novas; quem já tem conta entra normalmente | ligado |
+| Vídeos | ninguém envia vídeo novo; os publicados continuam | ligado |
+| Revisar toda mídia antes de aparecer | (ligado) toda imagem e todo vídeo novo só aparece para os outros depois de aprovado | ligado (`REVIEW_ALL_MEDIA`) |
+
+Os padrões só valem até a primeira mudança pelo painel. Em caso de ataque: desligue o interruptor do recurso atacado primeiro, depois investigue.
 
 ## Consumo do servidor
 
@@ -116,6 +135,7 @@ O backend foi ajustado para gastar pouco num servidor pequeno:
 | `DB_POOL_SIZE` | backend | Máximo de conexões com o banco. Padrão 5 |
 | `VIDEO_WORKERS`, `VIDEO_THREADS` | backend | Conversões de vídeo ao mesmo tempo (padrão 1) e núcleos por conversão (padrão 2) |
 | `READINESS_CHECK` | backend | `true` (padrão): com o perfil `prod`, o backend não sobe se faltar `SITE_URL` em https, `SESSION_COOKIE_DOMAIN` que cubra o `SITE_URL`, `PROXY_SECRET`, `RESEND_API_KEY`, `METRICS_TOKEN` ou `S3_*`. O `docker-compose.yml` local usa `false` |
+| `REVIEW_ALL_MEDIA` | backend | Valor inicial de "Revisar toda mídia antes de aparecer" (padrão `true`). Depois da primeira mudança na aba Equipe, vale o que estiver lá |
 | `MINORS_ENABLED`, `MINORS_MINIMUM_AGE` | backend | Cadastro de menores com autorização do responsável. Fica `false` até a revisão jurídica |
 | `AGE_VERIFICATION_PROVIDER` | backend | Serviço que confirma a idade do responsável: `none` (padrão, desligado) ou o nome de um adaptador. `test` só fora de produção. Com `MINORS_ENABLED=true` em produção, precisa ser um serviço real |
 

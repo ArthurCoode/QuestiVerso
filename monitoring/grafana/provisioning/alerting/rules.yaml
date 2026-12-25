@@ -247,7 +247,7 @@ groups:
           severity: warning
         isPaused: false
       - uid: denuncias
-        title: "Denúncias acumuladas"
+        title: "Denúncia esperando a moderação"
         condition: B
         data:
           - refId: A
@@ -266,13 +266,13 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: {type: gt, params: [10]}
+                - evaluator: {type: gt, params: [0]}
         noDataState: OK
         execErrState: Error
-        for: 1h
+        for: 0s
         annotations:
-          summary: "Há mais de 10 itens denunciados esperando a moderação há 1 hora."
-          description: "Abra /moderacao no site."
+          summary: "Há denúncia aberta esperando a moderação. O aviso se repete a cada 4 horas até a fila esvaziar."
+          description: "Abra /moderacao no site e resolva a fila. Combinado: olhar a fila 2 vezes por dia e responder cada denúncia em até 24 horas."
         labels:
           severity: warning
         isPaused: false
@@ -397,7 +397,7 @@ groups:
           severity: critical
         isPaused: false
       - uid: midia-em-revisao
-        title: "Imagens e vídeos de menores esperando revisão"
+        title: "Imagens e vídeos esperando revisão"
         condition: B
         data:
           - refId: A
@@ -416,13 +416,13 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: {type: gt, params: [20]}
+                - evaluator: {type: gt, params: [0]}
         noDataState: OK
         execErrState: Error
-        for: 2h
+        for: 1h
         annotations:
-          summary: "Há mais de 20 imagens ou vídeos de adolescentes esperando revisão há 2 horas."
-          description: "Abra a aba Mídia em /moderacao. Enquanto não são revisados, esses arquivos só aparecem para o autor e o responsável."
+          summary: "Há imagem ou vídeo esperando revisão há mais de 1 hora."
+          description: "Abra a aba Imagens e vídeos em /moderacao. Enquanto não são revisados, esses arquivos só aparecem para quem enviou (e para o responsável, no caso de adolescentes)."
         labels:
           severity: warning
         isPaused: false
