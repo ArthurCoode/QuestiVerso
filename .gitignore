@@ -1,17 +1,33 @@
-# Segredos locais
+# Segredos
 .env
 .env.*
 !.env.example
 
-# IDEs e sistema
+# Java / Maven
+target/
+backend/.mvn/wrapper/maven-wrapper.jar
+*.class
+*.log
+
+# Node / Next.js
+node_modules/
+.next/
+.next-e2e/
+out/
+next-env.d.ts
+*.tsbuildinfo
+npm-debug.log*
+test-results/
+playwright-report/
+
+# IDEs e SO
 .idea/
 *.iml
 .vscode/
 .DS_Store
 Thumbs.db
 
-# Logs
-*.log
-
-#Docs
-docs/progresso.md
+# Documentos internos e skills do agente (ficam só na máquina)
+docs/
+.claude/
+CLAUDE.md
