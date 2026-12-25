@@ -152,6 +152,7 @@ export type Lab = {
   reminders: number;
   reminded: boolean;
   people: Author[];
+  format: "chat" | "board";
 };
 
 export const REPORT_REASON_VALUES = ["spam", "harassment", "misinformation", "sexual_content", "minor_safety", "other"] as const;
@@ -196,6 +197,8 @@ export type QueueItem = {
 };
 
 export type TeamMember = { person: Author; role: Role };
+
+export type SiteSetting = { key: string; label: string; enabled: boolean; changedAt: string | null; changedBy: Author | null };
 
 export type RitualQuest = { id: string; title: string; type: QuestType; author: Author; answers: number; thinks: number };
 

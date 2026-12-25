@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import * as Y from "yjs";
+import { useCallback, useMemo, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
-import { chatSnapshot, pinMessage, removeMessage, sendMessage, toggleThink, type ChatMessage, type ChatSnapshot } from "@/lib/lab-chat";
+import { chatAt, type ChatMessage } from "@/lib/lab-chat";
 import { loginPath } from "@/lib/params";
 import { canModerate, type CurrentUser, type Lab, type ReportSubject } from "@/lib/types";
 import { useLabConnection } from "@/lib/use-lab-connection";
@@ -27,21 +26,8 @@ export function answerHrefOf(lab: Lab) {
   return (message: ChatMessage) => `/quest/${lab.quest.id}?rascunho=${encodeURIComponent(message.text)}`;
 }
 
-function useChat(doc: Y.Doc): ChatSnapshot {
-  const [chat, setChat] = useState<ChatSnapshot>(() => chatSnapshot(doc));
-  useEffect(() => {
-    const sync = () => setChat(chatSnapshot(doc));
-    doc.on("update", sync);
-    sync();
-    return () => doc.off("update", sync);
-  }, [doc]);
-  return chat;
-}
-
 export function LiveLab({ lab, user, socketBase }: Props) {
   const router = useRouter();
-  const [doc] = useState(() => new Y.Doc());
-  const chat = useChat(doc);
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [focusKey, setFocusKey] = useState(0);
   const [ending, setEnding] = useState(false);
@@ -49,7 +35,9 @@ export function LiveLab({ lab, user, socketBase }: Props) {
   const [reporting, setReporting] = useState<ReportSubject | null>(null);
   const [said, setSaid] = useState("");
   const onEnded = useCallback(() => router.refresh(), [router]);
-  const { state, sendCursor, hideCursor } = useLabConnection(lab.id, socketBase, doc, onEnded);
+  const { state, records, send, sendCursor, hideCursor } = useLabConnection(lab.id, socketBase, onEnded);
+  const chat = useMemo(() => chatAt(records), [records]);
+  const legacy = lab.format === "board";
   const editable = state.status === "live" && state.role === "editor" && user !== null;
   const isHost = user?.id === lab.host.id;
   const canManage = isHost || canModerate(user);
@@ -129,7 +117,7 @@ export function LiveLab({ lab, user, socketBase }: Props) {
         {options.length > 0 && <ActionMenu label="Opções do laboratório" actions={options} />}
       </LabHeader>
 
-      {chat.legacy ? (
+      {legacy ? (
         <p className={styles.status}>Este laboratório começou no quadro antigo, que não existe mais. Abra um laboratório novo para conversar.</p>
       ) : (
         <LabChat
@@ -139,18 +127,18 @@ export function LiveLab({ lab, user, socketBase }: Props) {
           me={user?.id ?? null}
           label="Conversa do laboratório"
           canAct={editable}
-          canManage={editable && canManage}
+          canManage={editable && state.manage}
           typing={typing}
           answerHref={editable ? answerHrefOf(lab) : undefined}
           actions={{
-            onThink: (id) => user && toggleThink(doc, id, user.id),
+            onThink: (id) => send({ t: "think", id }),
             onReply: (id) => {
               setReplyTo(id);
               setFocusKey((key) => key + 1);
             },
-            onPin: (id) => pinMessage(doc, id),
+            onPin: (id) => send({ t: "pin", id }),
             onRemove: (id) => {
-              removeMessage(doc, id);
+              send({ t: "delete", id });
               if (replyTo === id) {
                 setReplyTo(null);
               }
@@ -163,14 +151,15 @@ export function LiveLab({ lab, user, socketBase }: Props) {
         {status}
       </p>
 
-      {editable && !chat.legacy ? (
+      {editable && !legacy ? (
         <ChatComposer
           focusKey={focusKey}
           replyingTo={replying ? { name: nameOf(people, replying.by), text: replying.text } : null}
           onCancelReply={() => setReplyTo(null)}
           onSend={(text) => {
-            if (user) {
-              sendMessage(doc, user.id, text, replying ? replying.id : null);
+            const body = text.trim();
+            if (body) {
+              send(replying ? { t: "say", text: body, reply: replying.id } : { t: "say", text: body });
               setReplyTo(null);
             }
           }}
@@ -180,6 +169,12 @@ export function LiveLab({ lab, user, socketBase }: Props) {
         <p className={styles.watching}>
           {removed ? (
             "Você foi removido deste laboratório."
+          ) : state.status === "paused" ? (
+            "Os laboratórios ao vivo estão pausados no momento."
+          ) : state.reason === "email" ? (
+            <>
+              {(state.blocked ?? "Confirme o seu e-mail para participar da conversa").replace(/\.$/, "")}. Você está assistindo.
+            </>
           ) : state.reason === "full" ? (
             "A sala chegou ao limite de pessoas conversando. Você está assistindo."
           ) : user ? (

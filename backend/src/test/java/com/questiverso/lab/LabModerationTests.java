@@ -6,7 +6,6 @@ import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
@@ -108,31 +107,32 @@ class LabModerationTests {
 				LabSocketClient watcher = LabSocketClient.connect(port, lab, null)) {
 			anaSocket.nextText("ready");
 			watcher.nextText("ready");
-			anaSocket.send(LabRooms.UPDATE, bytes("bom"));
-			anaSocket.send(LabRooms.UPDATE, bytes("vandalismo"));
+			anaSocket.send(LabRooms.UPDATE, LabTests.say("bom"));
+			anaSocket.send(LabRooms.UPDATE, LabTests.say("vandalismo"));
 			assertThat(texts(watcher.nextBinary())).containsExactly("bom");
 			assertThat(texts(watcher.nextBinary())).containsExactly("vandalismo");
 
-			assertThat(bia.post(revert(lab), revertBody(1, "desfaz")).statusCode()).isEqualTo(403);
-			assertThat(ana.post(revert(lab), revertBody(9, "desfaz")).statusCode()).isEqualTo(400);
-			assertThat(ana.post(revert(lab), "{\"seq\":1,\"update\":\"***\"}").statusCode()).isEqualTo(400);
-			assertThat(ana.post(revert(lab), revertBody(1, "desfaz")).statusCode()).isEqualTo(204);
+			assertThat(bia.post(revert(lab), revertBody(1)).statusCode()).isEqualTo(403);
+			assertThat(ana.post(revert(lab), revertBody(9)).statusCode()).isEqualTo(400);
+			assertThat(ana.post(revert(lab), revertBody(1)).statusCode()).isEqualTo(204);
 
-			assertThat(texts(watcher.nextBinary())).containsExactly("desfaz");
-			assertThat(texts(anaSocket.nextBinary())).containsExactly("desfaz");
+			assertThat(texts(watcher.nextBinary())).containsExactly("revert");
+			assertThat(texts(anaSocket.nextBinary())).containsExactly("bom");
+			assertThat(texts(anaSocket.nextBinary())).containsExactly("vandalismo");
+			assertThat(texts(anaSocket.nextBinary())).containsExactly("revert");
 		}
 		assertThat(JsonPath.<Integer>read(visitor.get("/api/labs/" + lab).body(), "$.eventCount")).isEqualTo(3);
 		assertThat(actions(lab)).containsExactly("revert_lab");
 
 		ana.post("/api/labs/" + lab + "/end", "");
-		assertThat(ana.post(revert(lab), revertBody(1, "tarde")).statusCode()).isEqualTo(409);
+		assertThat(ana.post(revert(lab), revertBody(1)).statusCode()).isEqualTo(409);
 	}
 
 	@Test
 	void theBoardCanBeRevertedWhenNobodyIsConnected() {
 		String lab = openLab(ana);
 
-		assertThat(ana.post(revert(lab), revertBody(0, "limpa")).statusCode()).isEqualTo(204);
+		assertThat(ana.post(revert(lab), revertBody(0)).statusCode()).isEqualTo(204);
 
 		assertThat(JsonPath.<Integer>read(visitor.get("/api/labs/" + lab).body(), "$.eventCount")).isEqualTo(1);
 	}
@@ -197,13 +197,10 @@ class LabModerationTests {
 		return "{\"userId\":\"%s\"}".formatted(userId);
 	}
 
-	private static String revertBody(long seq, String text) {
-		return "{\"seq\":%d,\"update\":\"%s\"}".formatted(seq, Base64.getEncoder().encodeToString(bytes(text)));
+	private static String revertBody(long seq) {
+		return "{\"seq\":%d}".formatted(seq);
 	}
 
-	private static byte[] bytes(String text) {
-		return text.getBytes(StandardCharsets.UTF_8);
-	}
 
 	private static List<String> texts(byte[] frame) {
 		assertThat(frame[0]).isEqualTo(LabRooms.UPDATE);
@@ -214,7 +211,8 @@ class LabModerationTests {
 			buffer.getLong();
 			byte[] payload = new byte[buffer.getInt()];
 			buffer.get(payload);
-			texts.add(new String(payload, StandardCharsets.UTF_8));
+			String json = new String(payload, StandardCharsets.UTF_8);
+			texts.add("say".equals(JsonPath.read(json, "$.t")) ? JsonPath.read(json, "$.text") : JsonPath.read(json, "$.t"));
 		}
 		return texts;
 	}

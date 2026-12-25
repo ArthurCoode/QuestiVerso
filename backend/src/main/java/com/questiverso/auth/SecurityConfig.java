@@ -53,7 +53,7 @@ class SecurityConfig {
 					"/api/labs/*", "/api/labs/*/events", "/api/labs/*/socket",
 					"/api/quests/*/labs", "/api/media/*", "/api/sitemap", "/api/rituals/**", "/api/auth/registration-rules", "/api/auth/guardian",
 					"/api/videos/config", "/api/videos/*", "/api/videos/*/stream", "/api/videos/*/poster", "/api/videos/*/captions",
-					"/api/system/health", "/api/system/health/**")
+					"/api/system/health", "/api/system/health/**", "/api/settings")
 				.permitAll()
 				.requestMatchers(HttpMethod.POST,
 					"/api/auth/register", "/api/auth/login", "/api/client-errors",

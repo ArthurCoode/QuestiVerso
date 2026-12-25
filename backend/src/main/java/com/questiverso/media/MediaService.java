@@ -19,6 +19,8 @@ import com.questiverso.guardian.MinorAccess;
 import com.questiverso.moderation.BlockedFiles;
 import com.questiverso.storage.BlobStore;
 import com.questiverso.storage.StorageJobs;
+import com.questiverso.settings.Setting;
+import com.questiverso.settings.SiteSettings;
 
 @Service
 public class MediaService {
@@ -41,8 +43,11 @@ public class MediaService {
 
 	private final MinorAccess minors;
 
+	private final SiteSettings settings;
+
 	MediaService(MediaRepository media, ImageProcessor processor, Clock clock, BlobStore store, BlockedFiles blocked,
-			MinorAccess minors) {
+			MinorAccess minors, SiteSettings settings) {
+		this.settings = settings;
 		this.blocked = blocked;
 		this.minors = minors;
 		this.store = store;
@@ -74,7 +79,7 @@ public class MediaService {
 			key = StorageJobs.imageKey(id);
 			store.put(key, image.bytes(), "image/jpeg");
 		}
-		media.insert(id, ownerId, purpose, image, key, sha, minors.isMinor(ownerId));
+		media.insert(id, ownerId, purpose, image, key, sha, minors.isMinor(ownerId) || settings.on(Setting.REVIEW_MEDIA));
 		return new MediaResponse(id, MediaUrls.of(id), image.width(), image.height());
 	}
 

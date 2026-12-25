@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -26,8 +27,13 @@ import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 import com.questiverso.block.Blocks;
+import com.questiverso.guardian.MinorAccess;
+import com.questiverso.settings.Setting;
+import com.questiverso.settings.SiteSettings;
 import com.questiverso.user.AuthorResponse;
 
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
@@ -51,6 +57,8 @@ class LabRooms {
 
 	static final Duration PRESENCE_TTL = Duration.ofSeconds(90);
 
+	static final int MAX_COMMAND_BYTES = 8 * 1024;
+
 	private static final Logger log = LoggerFactory.getLogger(LabRooms.class);
 
 	private static final UUID EVERY_LAB = new UUID(0, 0);
@@ -67,7 +75,17 @@ class LabRooms {
 
 	private final LabBus bus;
 
-	LabRooms(LabRepository labs, Blocks blocks, JsonMapper json, LabBus bus) {
+	private final SiteSettings settings;
+
+	private final MinorAccess minors;
+
+	private final boolean emailRequired;
+
+	LabRooms(LabRepository labs, Blocks blocks, JsonMapper json, LabBus bus, SiteSettings settings, MinorAccess minors,
+			@Value("${questiverso.email.verification-required:true}") boolean emailRequired) {
+		this.settings = settings;
+		this.minors = minors;
+		this.emailRequired = emailRequired;
 		this.labs = labs;
 		this.blocks = blocks;
 		this.json = json;
@@ -93,6 +111,10 @@ class LabRooms {
 			refuse(session, Map.of("type", "ended"));
 			return;
 		}
+		if (!settings.on(Setting.LABS)) {
+			refuse(session, Map.of("type", "error", "code", "paused", "message", SiteSettings.LABS_OFF));
+			return;
+		}
 		if (!labs.visibleTo(labId, userId) || userId != null
 				&& (labs.isRemoved(labId, userId) || blocks.between(labs.findHost(labId).orElse(null), userId))) {
 			refuse(session, Map.of("type", "removed"));
@@ -103,6 +125,8 @@ class LabRooms {
 			return;
 		}
 		AuthorResponse person = userId == null ? null : labs.findPerson(userId).orElse(null);
+		String blocked = person == null ? null : writeBlock(person.id());
+		boolean moderator = person != null && labs.isModerator(person.id());
 		while (true) {
 			Room room = rooms.computeIfAbsent(labId, Room::new);
 			synchronized (room) {
@@ -114,8 +138,9 @@ class LabRooms {
 					refuse(session, Map.of("type", "error", "message", "Esta sala está cheia"));
 					return;
 				}
-				boolean editor = person != null && (room.editorIds().contains(person.id()) || room.editorIds().size() < MAX_EDITORS);
-				Member member = new Member(session, person, editor);
+				boolean seat = person != null && (room.editorIds().contains(person.id()) || room.editorIds().size() < MAX_EDITORS);
+				boolean editor = seat && blocked == null && room.chat != null;
+				Member member = new Member(session, person, editor, moderator || person != null && person.id().equals(room.hostId));
 				room.members.put(session.getId(), member);
 				roomOfSession.put(session.getId(), room);
 				if (editor) {
@@ -125,7 +150,10 @@ class LabRooms {
 				Map<String, Object> ready = new LinkedHashMap<>();
 				ready.put("type", "ready");
 				ready.put("role", editor ? "editor" : "viewer");
-				ready.put("reason", editor ? null : person == null ? "visitor" : "full");
+				ready.put("reason", editor ? null
+						: person == null ? "visitor" : room.chat == null ? "legacy" : blocked != null ? "email" : "full");
+				ready.put("blocked", editor ? null : blocked);
+				ready.put("manage", member.manage);
 				ready.put("me", person == null ? null : person.id());
 				ready.put("lastSeq", room.nextSeq - 1);
 				send(member, text(ready));
@@ -146,6 +174,7 @@ class LabRooms {
 				return;
 			}
 			byte kind = message.get();
+			room.load();
 			if (!member.editor) {
 				send(member, text(Map.of("type", "error", "message", "Entre na sua conta para participar da conversa")));
 				return;
@@ -279,10 +308,8 @@ class LabRooms {
 			}
 			if (kind == LabBus.EVENTS) {
 				ByteBuffer buffer = ByteBuffer.wrap(payload);
-				long lastSeq = buffer.getLong();
-				if (room.loaded) {
-					room.nextSeq = Math.max(room.nextSeq, lastSeq + 1);
-				}
+				buffer.getLong();
+				room.loaded = false;
 				byte[] frame = new byte[buffer.remaining()];
 				buffer.get(frame);
 				broadcast(room, new BinaryMessage(frame), null);
@@ -303,7 +330,8 @@ class LabRooms {
 		}
 	}
 
-	boolean inject(UUID labId, UUID authorId, byte[] payload) {
+	boolean inject(UUID labId, UUID authorId, Map<String, Object> event) {
+		byte[] payload = json.writeValueAsBytes(event);
 		while (true) {
 			Room room = rooms.computeIfAbsent(labId, Room::new);
 			synchronized (room) {
@@ -315,9 +343,9 @@ class LabRooms {
 					if (room.count >= MAX_EVENTS || room.bytes + payload.length > MAX_BYTES) {
 						return false;
 					}
-					LabEvent event = append(room, authorId, payload);
-					broadcast(room, events(List.of(event)), null);
-					publishEvent(room, event);
+					LabEvent recorded = append(room, authorId, payload);
+					broadcast(room, events(List.of(recorded)), null);
+					publishEvent(room, recorded);
 					return true;
 				}
 				finally {
@@ -336,9 +364,23 @@ class LabRooms {
 			closeQuietly(member.session, CloseStatus.POLICY_VIOLATION);
 			return;
 		}
-		byte[] payload = new byte[message.remaining()];
-		message.get(payload);
-		if (payload.length == 0) {
+		if (message.remaining() == 0 || message.remaining() > MAX_COMMAND_BYTES) {
+			send(member, text(Map.of("type", "error", "message", "Mensagem grande demais")));
+			return;
+		}
+		byte[] raw = new byte[message.remaining()];
+		message.get(raw);
+		byte[] payload;
+		try {
+			JsonNode command = json.readTree(raw);
+			payload = json.writeValueAsBytes(room.chat.accept(command, member.person.id(), member.manage));
+		}
+		catch (JacksonException ex) {
+			send(member, text(Map.of("type", "error", "message", "Pedido inválido")));
+			return;
+		}
+		catch (LabChat.Rejected ex) {
+			send(member, text(Map.of("type", "error", "message", ex.getMessage())));
 			return;
 		}
 		if (room.count >= MAX_EVENTS || room.bytes + payload.length > MAX_BYTES) {
@@ -347,7 +389,7 @@ class LabRooms {
 			return;
 		}
 		LabEvent event = append(room, member.person.id(), payload);
-		broadcast(room, events(List.of(event)), member);
+		broadcast(room, events(List.of(event)), null);
 		publishEvent(room, event);
 	}
 
@@ -364,6 +406,7 @@ class LabRooms {
 		room.nextSeq = event.seq() + 1;
 		room.count++;
 		room.bytes += payload.length;
+		room.record(event);
 		return event;
 	}
 
@@ -392,6 +435,17 @@ class LabRooms {
 			}
 			after = page.getLast().seq();
 		}
+	}
+
+	private String writeBlock(UUID userId) {
+		Optional<String> minor = minors.blockReason(userId);
+		if (minor.isPresent()) {
+			return minor.get();
+		}
+		if (emailRequired && !labs.isEmailVerified(userId)) {
+			return "Confirme o seu e-mail para participar da conversa";
+		}
+		return null;
 	}
 
 	private void broadcastPresence(Room room) {
@@ -526,6 +580,12 @@ class LabRooms {
 
 		private boolean closed;
 
+		private UUID hostId;
+
+		private LabChat chat;
+
+		private final List<LabChat.Recorded> history = new ArrayList<>();
+
 		private long nextSeq;
 
 		private long count;
@@ -542,8 +602,39 @@ class LabRooms {
 				nextSeq = totals.lastSeq() + 1;
 				count = totals.count();
 				bytes = totals.bytes();
+				hostId = labs.findHost(labId).orElse(null);
+				history.clear();
+				chat = null;
+				if (labs.isChat(labId)) {
+					chat = new LabChat();
+					long after = 0;
+					while (true) {
+						List<LabEvent> page = labs.findEvents(labId, after, LabService.EVENTS_PAGE);
+						page.forEach(this::record);
+						if (page.size() < LabService.EVENTS_PAGE) {
+							break;
+						}
+						after = page.getLast().seq();
+					}
+				}
 				loaded = true;
 			}
+		}
+
+		void record(LabEvent event) {
+			if (chat == null) {
+				return;
+			}
+			JsonNode node;
+			try {
+				node = json.readTree(event.payload());
+			}
+			catch (JacksonException ex) {
+				return;
+			}
+			LabChat.Recorded recorded = new LabChat.Recorded(event.seq(), event.at().toEpochMilli(), node);
+			chat.apply(recorded, history);
+			history.add(recorded);
 		}
 
 		Set<UUID> editorIds() {
@@ -562,14 +653,17 @@ class LabRooms {
 
 		private final boolean editor;
 
-		private final TokenBucket updates = new TokenBucket(40, 200);
+		private final boolean manage;
+
+		private final TokenBucket updates = new TokenBucket(5, 20);
 
 		private final TokenBucket cursors = new TokenBucket(30, 30);
 
-		Member(WebSocketSession session, AuthorResponse person, boolean editor) {
+		Member(WebSocketSession session, AuthorResponse person, boolean editor, boolean manage) {
 			this.session = session;
 			this.person = person;
 			this.editor = editor;
+			this.manage = manage;
 		}
 
 	}

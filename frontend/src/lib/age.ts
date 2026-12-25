@@ -1,4 +1,4 @@
-export type RegistrationRules = { minimumAge: number; minorsEnabled: boolean; ageVerification: boolean };
+export type RegistrationRules = { minimumAge: number; minorsEnabled: boolean; ageVerification: boolean; registrationOpen: boolean };
 
 export const ADULT_AGE = 18;
 

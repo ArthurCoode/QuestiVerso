@@ -19,6 +19,7 @@ import type {
   ModerationEntry,
   MutableNotification,
   NotificationPage,
+  SiteSetting,
   TeamMember,
   Page,
   Person,
@@ -147,7 +148,7 @@ export async function getGuardianRequest(token: string): Promise<GuardianRequest
 }
 
 export function getRegistrationRules(): Promise<RegistrationRules> {
-  return read<RegistrationRules>("/api/auth/registration-rules").catch(() => ({ minimumAge: 18, minorsEnabled: false, ageVerification: false }));
+  return read<RegistrationRules>("/api/auth/registration-rules").catch(() => ({ minimumAge: 18, minorsEnabled: false, ageVerification: false, registrationOpen: true }));
 }
 
 export function getMyGuardian(): Promise<MinorView | null> {
@@ -188,6 +189,10 @@ export function getModerationHistory(): Promise<ModerationEntry[]> {
 
 export function getTeam(): Promise<TeamMember[]> {
   return read("/api/mod/team");
+}
+
+export function getSiteSettings(): Promise<SiteSetting[]> {
+  return read("/api/mod/settings");
 }
 
 export function getNotifications(): Promise<NotificationPage> {

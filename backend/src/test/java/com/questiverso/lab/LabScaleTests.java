@@ -7,6 +7,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,8 @@ import com.questiverso.block.Blocks;
 import com.questiverso.config.RateLimiterProbe;
 import com.questiverso.config.TooManyRequestsException;
 import com.questiverso.scale.RedisSupport;
+import com.questiverso.guardian.MinorAccess;
+import com.questiverso.settings.SiteSettings;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -57,6 +60,12 @@ class LabScaleTests {
 	private JsonMapper json;
 
 	@Autowired
+	private SiteSettings settings;
+
+	@Autowired
+	private MinorAccess minors;
+
+	@Autowired
 	private RedisSupport redisSupport;
 
 	@Autowired
@@ -64,7 +73,7 @@ class LabScaleTests {
 
 	@Test
 	void anotherInstanceReachesPeopleConnectedHere() {
-		LabRooms other = new LabRooms(labs, blocks, json, new LabBusConfig.RedisLabBus(redisSupport, "outra-instancia"));
+		LabRooms other = new LabRooms(labs, blocks, json, new LabBusConfig.RedisLabBus(redisSupport, "outra-instancia"), settings, minors, false);
 		ApiClient ana = ApiClient.loggedIn(port, name());
 		HttpResponse<String> quest = ana.post("/api/quests", """
 				{"title":"Dá para dividir o tempo em pedaços?","type":"how_why","areas":["tempo"]}""");
@@ -77,17 +86,17 @@ class LabScaleTests {
 		try (LabSocketClient socket = LabSocketClient.connect(port, lab, ana.sessionCookie())) {
 			socket.nextText("ready");
 			socket.nextText("presence");
-			assertThat(other.inject(labId, anaId, "vinda de longe".getBytes(StandardCharsets.UTF_8))).isTrue();
+			assertThat(other.inject(labId, anaId, Map.of("t", "say", "id", UUID.randomUUID().toString(), "by", anaId.toString(), "text", "vinda de longe"))).isTrue();
 			byte[] frame = socket.nextBinary();
 			assertThat(frame[0]).isEqualTo(LabRooms.UPDATE);
 			assertThat(new String(frame, StandardCharsets.UTF_8)).contains("vinda de longe");
 
-			socket.send(LabRooms.UPDATE, "daqui".getBytes(StandardCharsets.UTF_8));
+			socket.send(LabRooms.UPDATE, LabTests.say("daqui"));
 			long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
 			while (labs.totals(labId).count() < 2 && System.nanoTime() < deadline) {
 				Thread.onSpinWait();
 			}
-			assertThat(other.inject(labId, anaId, "de novo".getBytes(StandardCharsets.UTF_8))).as("the other instance learns the next number").isTrue();
+			assertThat(other.inject(labId, anaId, Map.of("t", "say", "id", UUID.randomUUID().toString(), "by", anaId.toString(), "text", "de novo"))).as("the other instance learns the next number").isTrue();
 			assertThat(labs.findEvents(labId, 0, 10)).extracting(LabEvent::seq).containsExactly(1L, 2L, 3L);
 
 			other.close(labId);

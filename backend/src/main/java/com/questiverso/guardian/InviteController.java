@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.questiverso.auth.AuthenticatedUser;
 import com.questiverso.auth.MinorsPolicy;
 import com.questiverso.config.ForbiddenException;
+import com.questiverso.settings.Setting;
+import com.questiverso.settings.SiteSettings;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -28,7 +30,10 @@ class InviteController {
 
 	private final AgeChecks ages;
 
-	InviteController(GuardianService guardians, MinorsPolicy minors, AgeChecks ages) {
+	private final SiteSettings settings;
+
+	InviteController(GuardianService guardians, MinorsPolicy minors, AgeChecks ages, SiteSettings settings) {
+		this.settings = settings;
 		this.guardians = guardians;
 		this.minors = minors;
 		this.ages = ages;
@@ -36,7 +41,7 @@ class InviteController {
 
 	@GetMapping("/registration-rules")
 	Rules rules() {
-		return new Rules(minors.minimumAge(), minors.enabled(), ages.available());
+		return new Rules(minors.minimumAge(), minors.enabled(), ages.available(), settings.on(Setting.REGISTRATION));
 	}
 
 	@GetMapping("/guardian")
@@ -57,7 +62,7 @@ class InviteController {
 		guardians.accept(decision.token(), user.getId());
 	}
 
-	record Rules(int minimumAge, boolean minorsEnabled, boolean ageVerification) {
+	record Rules(int minimumAge, boolean minorsEnabled, boolean ageVerification, boolean registrationOpen) {
 	}
 
 	record Decision(@NotBlank(message = GuardianService.EXPIRED) String token,

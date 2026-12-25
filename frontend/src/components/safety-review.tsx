@@ -41,13 +41,14 @@ export function MediaReview({ items, onDone }: { items: MediaReviewItem[]; onDon
   }
 
   if (items.length === 0) {
-    return <p className={styles.empty}>Nenhuma imagem ou vídeo de adolescente esperando revisão.</p>;
+    return <p className={styles.empty}>Nenhuma imagem ou vídeo esperando revisão.</p>;
   }
 
   return (
     <>
       <p className={styles.note}>
-        Imagens e vídeos enviados por adolescentes só aparecem para outras pessoas depois de aprovados. Bloquear guarda a impressão digital do
+        Imagens e vídeos de adolescentes, e de todas as contas quando a revisão de toda mídia está ligada, só aparecem para outras pessoas
+        depois de aprovados. Bloquear guarda a impressão digital do
         arquivo e recusa qualquer novo envio igual. Se houver risco a uma criança ou adolescente, siga também o procedimento de denúncia às
         autoridades.
       </p>

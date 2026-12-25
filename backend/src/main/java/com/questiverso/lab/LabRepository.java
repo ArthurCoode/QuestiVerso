@@ -33,7 +33,7 @@ class LabRepository {
 
 	private static final String LAB_COLUMNS = """
 			l.id, l.type, l.title, l.status, l.scheduled_for, l.started_at, l.ended_at, l.forked_from_lab_id, l.forked_at_seq,
-			l.host_id, h.username AS host_username, h.display_name AS host_display_name, h.avatar_id AS host_avatar_id,
+			l.format, l.host_id, h.username AS host_username, h.display_name AS host_display_name, h.avatar_id AS host_avatar_id,
 			q.id AS quest_id, q.title AS quest_title, q.type AS quest_type,
 			(SELECT count(*) FROM lab_events e WHERE e.lab_id = l.id) AS event_count,
 			(SELECT count(*) FROM lab_reminders r WHERE r.lab_id = l.id) AS reminder_count
@@ -236,6 +236,28 @@ class LabRepository {
 			.update() > 0;
 	}
 
+	List<UUID> endAllLive() {
+		return jdbc.sql("UPDATE labs SET status = 'ended', ended_at = now() WHERE status = 'live' RETURNING id")
+			.query(UUID.class)
+			.list();
+	}
+
+	boolean isEmailVerified(UUID userId) {
+		return jdbc.sql("SELECT email_verified_at IS NOT NULL FROM users WHERE id = :id")
+			.param("id", userId)
+			.query(Boolean.class)
+			.optional()
+			.orElse(false);
+	}
+
+	boolean isModerator(UUID userId) {
+		return jdbc.sql("SELECT role IN ('moderator', 'admin') FROM users WHERE id = :id")
+			.param("id", userId)
+			.query(Boolean.class)
+			.optional()
+			.orElse(false);
+	}
+
 	List<UUID> endIdleSince(Instant limit) {
 		return jdbc.sql("""
 				UPDATE labs l SET status = 'ended', ended_at = now()
@@ -414,7 +436,7 @@ class LabRepository {
 				LabType.fromValue(row.getString("type")), row.getString("title"),
 				LabStatus.fromValue(row.getString("status")), instant(row, "scheduled_for"), instant(row, "started_at"),
 				instant(row, "ended_at"), forkedFrom == null ? null : new LabResponse.ForkRef(forkedFrom, forkedAt),
-				row.getLong("event_count"), row.getLong("reminder_count"), false, List.of());
+				row.getLong("event_count"), row.getLong("reminder_count"), false, List.of(), row.getString("format"));
 	}
 
 	private static Instant instant(ResultSet row, String column) throws SQLException {

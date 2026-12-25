@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cursorMessage, message, parseFrame, parseRecords, toBase64 } from "./lab-protocol";
+import { cursorMessage, message, parseFrame, parseRecords } from "./lab-protocol";
 import { appliedAt, clock, timeline } from "./lab-replay";
 
 function record(seq: number, at: number, payload: number[]): number[] {
@@ -40,7 +40,6 @@ describe("lab protocol", () => {
   it("prefixes outgoing messages with their kind", () => {
     expect([...message(1, new Uint8Array([5, 6]))]).toEqual([1, 5, 6]);
     expect(cursorMessage(1, 2).length).toBe(9);
-    expect(toBase64(new Uint8Array([104, 105]))).toBe("aGk=");
   });
 });
 

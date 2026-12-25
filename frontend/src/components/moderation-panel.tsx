@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { formatDate, plural } from "@/lib/format";
 import { ApiError } from "@/lib/api-error";
-import type { ModerationAction, ModerationEntry, QueueItem, ReportReason, ReportTarget, PlannedDay, TeamMember } from "@/lib/types";
+import type { ModerationAction, ModerationEntry, QueueItem, ReportReason, ReportTarget, PlannedDay, SiteSetting, TeamMember } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
 import { MODERATION_ACTIONS, REPORT_REASONS, REPORT_TARGETS } from "@/lib/vocabulary";
 import { Avatar } from "./avatar";
@@ -40,9 +40,16 @@ const SUSPENSIONS = [
   { days: null, label: "Para sempre" },
 ];
 
-type Props = { queue: QueueItem[]; history: ModerationEntry[]; team: TeamMember[] | null; plan: PlannedDay[]; media: MediaReviewItem[] };
+type Props = {
+  queue: QueueItem[];
+  history: ModerationEntry[];
+  team: TeamMember[] | null;
+  plan: PlannedDay[];
+  media: MediaReviewItem[];
+  settings: SiteSetting[] | null;
+};
 
-export function ModerationPanel({ queue, history, team, plan, media }: Props) {
+export function ModerationPanel({ queue, history, team, plan, media, settings }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState<"queue" | "media" | "history" | "team" | "daily" | "transparency">("queue");
   const [pending, setPending] = useState<Pending | null>(null);
@@ -107,6 +114,7 @@ export function ModerationPanel({ queue, history, team, plan, media }: Props) {
       ) : tab === "team" && team ? (
         <Team
           members={team}
+          settings={settings ?? []}
           onDone={(text) => {
             setDone(text);
             router.refresh();
@@ -342,7 +350,68 @@ function History({ entries }: { entries: ModerationEntry[] }) {
   );
 }
 
-function Team({ members, onDone }: { members: TeamMember[]; onDone: (text: string) => void }) {
+const SETTING_HINTS: Record<string, string> = {
+  labs: "Desligar encerra na hora os laboratórios ao vivo e impede abrir novos. Os replays continuam.",
+  registration: "Desligado, ninguém cria conta nova. Quem já tem conta continua entrando.",
+  videos: "Desligado, ninguém envia vídeo novo. Os vídeos publicados continuam.",
+  review_media: "Ligado, toda imagem e todo vídeo novo só aparece depois de aprovado na aba Imagens e vídeos.",
+};
+
+function Switches({ settings, onDone }: { settings: SiteSetting[]; onDone: (text: string) => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  async function change(setting: SiteSetting) {
+    setBusy(setting.key);
+    setError("");
+    try {
+      await apiSend("PUT", `/api/mod/settings/${setting.key}`, { enabled: !setting.enabled });
+      onDone(`${setting.label}: ${setting.enabled ? "desligado" : "ligado"}`);
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : "Não foi possível mudar agora.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className={styles.switches} aria-labelledby="interruptores">
+      <h2 id="interruptores">Interruptores do site</h2>
+      <ul>
+        {settings.map((setting) => (
+          <li key={setting.key}>
+            <div>
+              <strong>{setting.label}</strong>
+              <small>{SETTING_HINTS[setting.key]}</small>
+              {setting.changedAt && (
+                <small>
+                  {setting.enabled ? "Ligado" : "Desligado"} em {formatDate(setting.changedAt)}
+                  {setting.changedBy ? ` por @${setting.changedBy.username}` : ""}
+                </small>
+              )}
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={setting.enabled}
+              aria-label={setting.label}
+              className={styles.switch}
+              onClick={() => change(setting)}
+              disabled={busy === setting.key}
+            >
+              <span>{setting.enabled ? "Ligado" : "Desligado"}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p role="alert" className={form.message}>
+        {error}
+      </p>
+    </section>
+  );
+}
+
+function Team({ members, settings, onDone }: { members: TeamMember[]; settings: SiteSetting[]; onDone: (text: string) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [formKey, setFormKey] = useState(0);
@@ -371,6 +440,7 @@ function Team({ members, onDone }: { members: TeamMember[]; onDone: (text: strin
 
   return (
     <div className={styles.team}>
+      {settings.length > 0 && <Switches settings={settings} onDone={onDone} />}
       <ul aria-label="Equipe de moderação">
         {members.map((member) => (
           <li key={member.person.id}>

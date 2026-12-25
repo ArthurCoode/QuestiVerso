@@ -1,7 +1,6 @@
-import * as Y from "yjs";
+import type { LabRecord } from "./lab-protocol";
 
 export const MAX_MESSAGE_TEXT = 1000;
-export const LOCAL = Symbol("local");
 
 export type ChatMessage = {
   id: string;
@@ -12,122 +11,123 @@ export type ChatMessage = {
   thinkers: string[];
 };
 
-export type ChatSnapshot = { messages: ChatMessage[]; pinned: string | null; legacy: boolean };
+export type ChatSnapshot = { messages: ChatMessage[]; pinned: string | null };
 
-export const EMPTY_CHAT: ChatSnapshot = { messages: [], pinned: null, legacy: false };
+export const EMPTY_CHAT: ChatSnapshot = { messages: [], pinned: null };
 
-type Fields = Y.Map<unknown>;
+export type ChatCommand =
+  | { t: "say"; text: string; reply?: string }
+  | { t: "delete"; id: string }
+  | { t: "think"; id: string }
+  | { t: "pin"; id: string | null };
 
-export function messagesOf(doc: Y.Doc): Y.Array<Fields> {
-  return doc.getArray<Fields>("messages");
+type Event = Record<string, unknown>;
+
+type Entry = { seq: number; at: number; event: Event };
+
+type State = { messages: Map<string, ChatMessage>; pinned: string | null };
+
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
+export function encodeCommand(command: ChatCommand): Uint8Array {
+  return encoder.encode(JSON.stringify(command));
 }
 
-export function thinksOf(doc: Y.Doc): Y.Map<boolean> {
-  return doc.getMap<boolean>("thinks");
-}
-
-export function metaOf(doc: Y.Doc): Y.Map<unknown> {
-  return doc.getMap<unknown>("meta");
-}
-
-export function chatTypes(doc: Y.Doc): Y.AbstractType<unknown>[] {
-  return [messagesOf(doc), thinksOf(doc), metaOf(doc), doc.getMap("cards"), doc.getMap("strokes")] as Y.AbstractType<unknown>[];
-}
-
-export function newId(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
-
-export function sendMessage(doc: Y.Doc, by: string, text: string, replyTo: string | null = null, at = Date.now()): string | null {
-  const body = text.trim().slice(0, MAX_MESSAGE_TEXT);
-  if (!body) {
+function decodeRecord(record: LabRecord): Entry | null {
+  try {
+    const event: unknown = JSON.parse(decoder.decode(record.payload));
+    return event && typeof event === "object" && !Array.isArray(event) ? { seq: record.seq, at: record.at, event: event as Event } : null;
+  } catch {
     return null;
   }
-  const id = newId();
-  doc.transact(() => {
-    const message = new Y.Map<unknown>();
-    message.set("id", id);
-    message.set("by", by);
-    message.set("text", body);
-    message.set("at", at);
-    if (replyTo) {
-      message.set("reply", replyTo);
-    }
-    messagesOf(doc).push([message]);
-  }, LOCAL);
-  return id;
 }
 
-export function removeMessage(doc: Y.Doc, id: string): void {
-  const list = messagesOf(doc);
-  const index = list.toArray().findIndex((message) => message.get("id") === id);
-  if (index < 0) {
-    return;
+export function chatAt(records: LabRecord[], count: number = records.length): ChatSnapshot {
+  const entries = records
+    .slice(0, count)
+    .map(decodeRecord)
+    .filter((entry): entry is Entry => entry !== null);
+  return snapshot(fold(entries));
+}
+
+function fold(entries: Entry[]): State {
+  const state: State = { messages: new Map(), pinned: null };
+  entries.forEach((entry, index) => apply(state, entry, entries.slice(0, index)));
+  return state;
+}
+
+function apply(state: State, { at, event }: Entry, before: Entry[]) {
+  const id = text(event.id);
+  switch (event.t) {
+    case "say": {
+      const by = text(event.by);
+      const body = text(event.text).slice(0, MAX_MESSAGE_TEXT);
+      if (id && by && body) {
+        state.messages.set(id, { id, by, text: body, at, replyTo: text(event.reply) || null, thinkers: [] });
+      }
+      break;
+    }
+    case "delete":
+      if (state.messages.delete(id) && state.pinned === id) {
+        state.pinned = null;
+      }
+      break;
+    case "think": {
+      const message = state.messages.get(id);
+      const by = text(event.by);
+      if (message && by) {
+        const others = message.thinkers.filter((person) => person !== by);
+        state.messages.set(id, { ...message, thinkers: event.on === true ? [...others, by] : others });
+      }
+      break;
+    }
+    case "pin":
+      state.pinned = id && state.messages.has(id) ? id : null;
+      break;
+    case "revert": {
+      const to = typeof event.to === "number" ? event.to : -1;
+      const earlier = fold(before.filter((entry) => entry.seq <= to));
+      state.messages = earlier.messages;
+      state.pinned = earlier.pinned;
+      break;
+    }
+    case "seed": {
+      state.messages = new Map();
+      const items: unknown[] = Array.isArray(event.messages) ? event.messages : [];
+      items.forEach((raw) => {
+        if (!raw || typeof raw !== "object") {
+          return;
+        }
+        const item = raw as Event;
+        const itemId = text(item.id);
+        const by = text(item.by);
+        const body = text(item.text).slice(0, MAX_MESSAGE_TEXT);
+        if (!itemId || !by || !body) {
+          return;
+        }
+        const thinkers: unknown[] = Array.isArray(item.thinkers) ? item.thinkers : [];
+        state.messages.set(itemId, {
+          id: itemId,
+          by,
+          text: body,
+          at: typeof item.at === "number" ? item.at : at,
+          replyTo: text(item.reply) || null,
+          thinkers: thinkers.filter((person): person is string => typeof person === "string"),
+        });
+      });
+      const pinned = text(event.pinned);
+      state.pinned = pinned && state.messages.has(pinned) ? pinned : null;
+      break;
+    }
   }
-  doc.transact(() => {
-    list.delete(index, 1);
-    const thinks = thinksOf(doc);
-    [...thinks.keys()].filter((key) => key.startsWith(`${id}|`)).forEach((key) => thinks.delete(key));
-    if (metaOf(doc).get("pinned") === id) {
-      metaOf(doc).delete("pinned");
-    }
-  }, LOCAL);
 }
 
-export function toggleThink(doc: Y.Doc, id: string, userId: string): void {
-  const key = `${id}|${userId}`;
-  const thinks = thinksOf(doc);
-  doc.transact(() => {
-    if (thinks.has(key)) {
-      thinks.delete(key);
-    } else {
-      thinks.set(key, true);
-    }
-  }, LOCAL);
+function snapshot(state: State): ChatSnapshot {
+  const messages = [...state.messages.values()].sort((first, second) => first.at - second.at);
+  return { messages, pinned: state.pinned };
 }
 
-export function pinMessage(doc: Y.Doc, id: string | null): void {
-  doc.transact(() => {
-    if (id) {
-      metaOf(doc).set("pinned", id);
-    } else {
-      metaOf(doc).delete("pinned");
-    }
-  }, LOCAL);
-}
-
-export function chatSnapshot(doc: Y.Doc): ChatSnapshot {
-  const thinkers = new Map<string, string[]>();
-  thinksOf(doc).forEach((value, key) => {
-    const split = key.indexOf("|");
-    if (!value || split < 0) {
-      return;
-    }
-    const id = key.slice(0, split);
-    thinkers.set(id, [...(thinkers.get(id) ?? []), key.slice(split + 1)]);
-  });
-  const messages: ChatMessage[] = [];
-  messagesOf(doc).forEach((message) => {
-    const id = message.get("id");
-    const text = message.get("text");
-    if (typeof id !== "string" || typeof text !== "string" || !text) {
-      return;
-    }
-    const reply = message.get("reply");
-    const at = message.get("at");
-    messages.push({
-      id,
-      by: String(message.get("by") ?? ""),
-      text: text.slice(0, MAX_MESSAGE_TEXT),
-      at: typeof at === "number" && Number.isFinite(at) ? at : 0,
-      replyTo: typeof reply === "string" ? reply : null,
-      thinkers: thinkers.get(id) ?? [],
-    });
-  });
-  messages.sort((first, second) => first.at - second.at);
-  const pinned = metaOf(doc).get("pinned");
-  const legacy = messages.length === 0 && (doc.getMap("cards").size > 0 || doc.getMap("strokes").size > 0);
-  return { messages, pinned: typeof pinned === "string" && messages.some((message) => message.id === pinned) ? pinned : null, legacy };
+function text(value: unknown): string {
+  return typeof value === "string" ? value : "";
 }

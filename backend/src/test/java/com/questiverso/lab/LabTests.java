@@ -6,7 +6,6 @@ import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
@@ -114,18 +113,20 @@ class LabTests {
 			assertThat(JsonPath.<List<String>>read(presence, "$.people[*].id")).hasSize(2);
 			assertThat(JsonPath.<Integer>read(presence, "$.viewers")).isEqualTo(1);
 
-			anaSocket.send(LabRooms.UPDATE, bytes("primeira mudança"));
+			anaSocket.send(LabRooms.UPDATE, say("primeira mudança"));
 			assertThat(records(biaSocket.nextBinary())).extracting(Record::text).containsExactly("primeira mudança");
-			biaSocket.send(LabRooms.UPDATE, bytes("segunda mudança"));
+			biaSocket.send(LabRooms.UPDATE, say("segunda mudança"));
 
 			List<Record> seenByWatcher = new ArrayList<>();
 			seenByWatcher.addAll(records(watcher.nextBinary()));
 			seenByWatcher.addAll(records(watcher.nextBinary()));
 			assertThat(seenByWatcher).extracting(Record::text).containsExactly("primeira mudança", "segunda mudança");
 			assertThat(seenByWatcher).extracting(Record::seq).containsExactly(1L, 2L);
+			assertThat(records(anaSocket.nextBinary())).extracting(Record::text).containsExactly("primeira mudança");
 			assertThat(records(anaSocket.nextBinary())).extracting(Record::text).containsExactly("segunda mudança");
+			assertThat(records(biaSocket.nextBinary())).extracting(Record::text).containsExactly("segunda mudança");
 
-			watcher.send(LabRooms.UPDATE, bytes("visitante tentando"));
+			watcher.send(LabRooms.UPDATE, say("visitante tentando"));
 			assertThat(JsonPath.<String>read(watcher.nextText("error"), "$.message")).contains("Entre");
 
 			anaSocket.send(LabRooms.CURSOR, ByteBuffer.allocate(8).putFloat(120f).putFloat(80f).array());
@@ -156,6 +157,74 @@ class LabTests {
 	}
 
 	@Test
+	void theServerDecidesWhoWroteAndWhoMayDeleteOrPin() throws Exception {
+		String lab = openLab(ana);
+		String anaId = JsonPath.read(ana.get("/api/me").body(), "$.id");
+		String biaId = JsonPath.read(bia.get("/api/me").body(), "$.id");
+		try (LabSocketClient anaSocket = LabSocketClient.connect(port, lab, ana.sessionCookie());
+				LabSocketClient biaSocket = LabSocketClient.connect(port, lab, bia.sessionCookie())) {
+			assertThat(JsonPath.<Boolean>read(anaSocket.nextText("ready"), "$.manage")).isTrue();
+			assertThat(JsonPath.<Boolean>read(biaSocket.nextText("ready"), "$.manage")).isFalse();
+
+			anaSocket.send(LabRooms.UPDATE, say("da ana"));
+			Record fromAna = records(biaSocket.nextBinary()).getFirst();
+			assertThat(JsonPath.<String>read(fromAna.json(), "$.by")).isEqualTo(anaId);
+
+			biaSocket.send(LabRooms.UPDATE, command("{\"t\":\"say\",\"text\":\"fingindo\",\"by\":\"%s\",\"id\":\"x\"}".formatted(anaId)));
+			Record forged = records(biaSocket.nextBinary()).getFirst();
+			assertThat(JsonPath.<String>read(forged.json(), "$.by")).isEqualTo(biaId);
+			assertThat(forged.id()).isNotEqualTo("x");
+
+			biaSocket.send(LabRooms.UPDATE, command("{\"t\":\"delete\",\"id\":\"%s\"}".formatted(fromAna.id())));
+			assertThat(JsonPath.<String>read(biaSocket.nextText("error"), "$.message")).contains("Só quem abriu");
+			biaSocket.send(LabRooms.UPDATE, command("{\"t\":\"pin\",\"id\":\"%s\"}".formatted(forged.id())));
+			assertThat(JsonPath.<String>read(biaSocket.nextText("error"), "$.message")).contains("fixa mensagens");
+			biaSocket.send(LabRooms.UPDATE, command("{\"t\":\"think\",\"id\":\"%s\"}".formatted(forged.id())));
+			assertThat(JsonPath.<String>read(biaSocket.nextText("error"), "$.message")).contains("própria mensagem");
+			biaSocket.send(LabRooms.UPDATE, command("isto não é json"));
+			assertThat(JsonPath.<String>read(biaSocket.nextText("error"), "$.message")).isEqualTo("Pedido inválido");
+			biaSocket.send(LabRooms.UPDATE, say("x".repeat(1001)));
+			assertThat(JsonPath.<String>read(biaSocket.nextText("error"), "$.message")).contains("1000");
+
+			biaSocket.send(LabRooms.UPDATE, command("{\"t\":\"think\",\"id\":\"%s\"}".formatted(fromAna.id())));
+			assertThat(JsonPath.<Boolean>read(records(biaSocket.nextBinary()).getFirst().json(), "$.on")).isTrue();
+
+			anaSocket.send(LabRooms.UPDATE, command("{\"t\":\"pin\",\"id\":\"%s\"}".formatted(forged.id())));
+			assertThat(JsonPath.<String>read(records(biaSocket.nextBinary()).getFirst().json(), "$.t")).isEqualTo("pin");
+			anaSocket.send(LabRooms.UPDATE, command("{\"t\":\"delete\",\"id\":\"%s\"}".formatted(forged.id())));
+			assertThat(JsonPath.<String>read(records(biaSocket.nextBinary()).getFirst().json(), "$.t")).isEqualTo("delete");
+
+			biaSocket.send(LabRooms.UPDATE, command("{\"t\":\"say\",\"text\":\"resposta\",\"reply\":\"%s\"}".formatted(forged.id())));
+			assertThat(JsonPath.<String>read(biaSocket.nextText("error"), "$.message")).contains("apagada");
+		}
+		assertThat(JsonPath.<Integer>read(visitor.get("/api/labs/" + lab).body(), "$.eventCount")).isEqualTo(5);
+	}
+
+	@Test
+	void labsCanBePausedByTheAdministration() throws Exception {
+		String lab = openLab(ana);
+		ApiClient admin = ApiClient.loggedIn(port, newUsername());
+		jdbc.sql("UPDATE users SET role = 'admin' WHERE id = ?").param(UUID.fromString(JsonPath.read(admin.get("/api/me").body(), "$.id"))).update();
+		assertThat(bia.put("/api/mod/settings/labs", "{\"enabled\":false}").statusCode()).isEqualTo(403);
+		try (LabSocketClient anaSocket = LabSocketClient.connect(port, lab, ana.sessionCookie())) {
+			anaSocket.nextText("ready");
+			try {
+				assertThat(admin.put("/api/mod/settings/labs", "{\"enabled\":false}").statusCode()).isEqualTo(200);
+				anaSocket.nextText("ended");
+				assertThat(JsonPath.<String>read(visitor.get("/api/labs/" + lab).body(), "$.status")).isEqualTo("ended");
+				assertThat(JsonPath.<Boolean>read(visitor.get("/api/settings").body(), "$.labs")).isFalse();
+				assertThat(bia.post("/api/labs", """
+						{"questId":"%s","type":"explore"}""".formatted(quest)).statusCode()).isEqualTo(503);
+			}
+			finally {
+				admin.put("/api/mod/settings/labs", "{\"enabled\":true}");
+			}
+		}
+		assertThat(bia.post("/api/labs", """
+				{"questId":"%s","type":"explore"}""".formatted(quest)).statusCode()).isEqualTo(201);
+	}
+
+	@Test
 	void theReplayStreamsEveryEventInOrder() throws Exception {
 		String lab = openLab(ana);
 		try (LabSocketClient anaSocket = LabSocketClient.connect(port, lab, ana.sessionCookie());
@@ -163,7 +232,7 @@ class LabTests {
 			anaSocket.nextText("ready");
 			watcher.nextText("ready");
 			for (int i = 1; i <= 3; i++) {
-				anaSocket.send(LabRooms.UPDATE, bytes("passo " + i));
+				anaSocket.send(LabRooms.UPDATE, say("passo " + i));
 				watcher.nextBinary();
 			}
 		}
@@ -178,27 +247,27 @@ class LabTests {
 				LabSocketClient watcher = LabSocketClient.connect(port, lab, null)) {
 			anaSocket.nextText("ready");
 			watcher.nextText("ready");
-			anaSocket.send(LabRooms.UPDATE, bytes("um"));
+			anaSocket.send(LabRooms.UPDATE, say("um"));
 			watcher.nextBinary();
-			anaSocket.send(LabRooms.UPDATE, bytes("dois"));
+			anaSocket.send(LabRooms.UPDATE, say("dois"));
 			watcher.nextBinary();
 		}
 		ana.post("/api/labs/" + lab + "/end", "");
-		String seed = Base64.getEncoder().encodeToString(bytes("estado no passo 1"));
 
-		assertThat(bia.post("/api/labs", fork(quest, lab, 9, seed)).statusCode()).isEqualTo(400);
-		assertThat(bia.post("/api/labs", fork(quest, lab, 1, "não é base64!")).statusCode()).isEqualTo(400);
+		assertThat(bia.post("/api/labs", fork(quest, lab, 9)).statusCode()).isEqualTo(400);
 		String otherQuest = JsonPath.read(bia.post("/api/quests", """
 				{"title":"Outra quest qualquer","type":"how_why","areas":["materia"]}""").body(), "$.id");
-		assertThat(bia.post("/api/labs", fork(otherQuest, lab, 1, seed)).statusCode()).isEqualTo(400);
+		assertThat(bia.post("/api/labs", fork(otherQuest, lab, 1)).statusCode()).isEqualTo(400);
 
-		HttpResponse<String> created = bia.post("/api/labs", fork(quest, lab, 1, seed));
+		HttpResponse<String> created = bia.post("/api/labs", fork(quest, lab, 1));
 		assertThat(created.statusCode()).isEqualTo(201);
 		assertThat(JsonPath.<String>read(created.body(), "$.forkedFrom.id")).isEqualTo(lab);
 		assertThat(JsonPath.<Integer>read(created.body(), "$.forkedFrom.seq")).isEqualTo(1);
 		String newLab = JsonPath.read(created.body(), "$.id");
-		assertThat(parse(ByteBuffer.wrap(visitor.getBytes("/api/labs/" + newLab + "/events").body()))).extracting(Record::text)
-			.containsExactly("estado no passo 1");
+		List<Record> seeded = parse(ByteBuffer.wrap(visitor.getBytes("/api/labs/" + newLab + "/events").body()));
+		assertThat(seeded).hasSize(1);
+		assertThat(JsonPath.<String>read(seeded.getFirst().json(), "$.t")).isEqualTo("seed");
+		assertThat(JsonPath.<List<String>>read(seeded.getFirst().json(), "$.messages[*].text")).containsExactly("um");
 	}
 
 	@Test
@@ -231,7 +300,7 @@ class LabTests {
 		try (LabSocketClient anaSocket = LabSocketClient.connect(port, lab, ana.sessionCookie())) {
 			anaSocket.nextText("ready");
 			for (int i = 0; i < 400; i++) {
-				anaSocket.send(LabRooms.UPDATE, bytes("x"));
+				anaSocket.send(LabRooms.UPDATE, say("x"));
 			}
 			assertThat(anaSocket.closeCode()).isEqualTo(1008);
 		}
@@ -243,14 +312,18 @@ class LabTests {
 				{"questId":"%s","type":"explore"}""".formatted(quest)).body(), "$.id");
 	}
 
-	private static String fork(String questId, String lab, long seq, String seed) {
+	private static String fork(String questId, String lab, long seq) {
 		return """
-				{"questId":"%s","type":"explore","from":{"lab":"%s","seq":%d},"seed":"%s"}"""
-			.formatted(questId, lab, seq, seed);
+				{"questId":"%s","type":"explore","from":{"lab":"%s","seq":%d}}"""
+			.formatted(questId, lab, seq);
 	}
 
-	private static byte[] bytes(String text) {
-		return text.getBytes(StandardCharsets.UTF_8);
+	static byte[] say(String text) {
+		return command("{\"t\":\"say\",\"text\":\"%s\"}".formatted(text));
+	}
+
+	static byte[] command(String json) {
+		return json.getBytes(StandardCharsets.UTF_8);
 	}
 
 	private static List<Record> records(byte[] frame) {
@@ -274,7 +347,16 @@ class LabTests {
 		return "l_" + UUID.randomUUID().toString().substring(0, 12).replace("-", "");
 	}
 
-	record Record(long seq, String text) {
+	record Record(long seq, String json) {
+
+		String text() {
+			return JsonPath.read(json, "$.text");
+		}
+
+		String id() {
+			return JsonPath.read(json, "$.id");
+		}
+
 	}
 
 }

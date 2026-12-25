@@ -16,8 +16,11 @@ import org.springframework.stereotype.Service;
 
 import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.RateLimiter;
+import com.questiverso.config.ForbiddenException;
 import com.questiverso.guardian.GuardianService;
 import com.questiverso.privacy.Terms;
+import com.questiverso.settings.Setting;
+import com.questiverso.settings.SiteSettings;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
 
@@ -49,9 +52,12 @@ class RegistrationService {
 
 	private final GuardianService guardians;
 
+	private final SiteSettings settings;
+
 	RegistrationService(UserRepository users, PasswordEncoder passwordEncoder, Clock clock, RateLimiter limiter,
-			EmailVerificationService verification, MinorsPolicy minors, GuardianService guardians,
+			EmailVerificationService verification, MinorsPolicy minors, GuardianService guardians, SiteSettings settings,
 			@Value("${questiverso.limits.registrations-per-ip:5}") int registrationsPerIp) {
+		this.settings = settings;
 		this.minors = minors;
 		this.guardians = guardians;
 		this.verification = verification;
@@ -63,6 +69,9 @@ class RegistrationService {
 	}
 
 	User register(RegisterRequest request, String ip) {
+		if (!settings.on(Setting.REGISTRATION)) {
+			throw new ForbiddenException(SiteSettings.REGISTRATION_OFF);
+		}
 		String key = "register-ip:" + ip;
 		limiter.check(key, registrationsPerIp, PER_IP_WINDOW, TOO_MANY);
 		User created = register(request);

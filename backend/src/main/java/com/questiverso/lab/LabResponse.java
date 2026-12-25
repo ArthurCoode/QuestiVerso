@@ -9,7 +9,7 @@ import com.questiverso.user.AuthorResponse;
 
 record LabResponse(UUID id, QuestRef quest, AuthorResponse host, LabType type, String title, LabStatus status,
 		Instant scheduledFor, Instant startedAt, Instant endedAt, ForkRef forkedFrom, long eventCount,
-		long reminders, boolean reminded, List<AuthorResponse> people) {
+		long reminders, boolean reminded, List<AuthorResponse> people, String format) {
 
 	record QuestRef(UUID id, String title, QuestType type) {
 	}
@@ -19,12 +19,12 @@ record LabResponse(UUID id, QuestRef quest, AuthorResponse host, LabType type, S
 
 	LabResponse withPeople(List<AuthorResponse> people) {
 		return new LabResponse(id, quest, host, type, title, status, scheduledFor, startedAt, endedAt, forkedFrom,
-				eventCount, reminders, reminded, people);
+				eventCount, reminders, reminded, people, format);
 	}
 
 	LabResponse withReminded(boolean reminded) {
 		return new LabResponse(id, quest, host, type, title, status, scheduledFor, startedAt, endedAt, forkedFrom,
-				eventCount, reminders, reminded, people);
+				eventCount, reminders, reminded, people, format);
 	}
 
 }

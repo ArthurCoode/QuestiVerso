@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import * as Y from "yjs";
+import { useEffect, useMemo, useState } from "react";
 import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
 import { formatDate } from "@/lib/format";
 import { loadEvents } from "@/lib/lab-events";
-import { chatSnapshot } from "@/lib/lab-chat";
-import { toBase64, type LabRecord } from "@/lib/lab-protocol";
+import { chatAt } from "@/lib/lab-chat";
+import type { LabRecord } from "@/lib/lab-protocol";
 import { appliedAt, clock, timeline } from "@/lib/lab-replay";
 import { loginPath } from "@/lib/params";
 import { useLabPeople } from "@/lib/use-lab-people";
@@ -59,17 +58,26 @@ export function LabReplay({ lab, userId }: { lab: Lab; userId: string | null }) 
         )}
       </LabHeader>
       <ReportDialog subject={reporting} onClose={() => setReporting(null)} />
-      {loaded.status === "loading" && (
+      {lab.format === "board" && (
+        <div className={styles.empty}>
+          <p>Este laboratório foi feito no quadro antigo, que não existe mais, por isso o replay dele não está disponível.</p>
+          <Link href={`/quest/${lab.quest.id}`} className={`${button.button} ${button.quiet}`}>
+            Voltar para a quest
+          </Link>
+        </div>
+      )}
+      {lab.format !== "board" && loaded.status === "loading" && (
         <p className={styles.status} aria-busy="true">
           Carregando o replay...
         </p>
       )}
-      {loaded.status === "error" && (
+      {lab.format !== "board" && loaded.status === "error" && (
         <p className={styles.status} role="alert">
           {loaded.message}
         </p>
       )}
-      {loaded.status === "ready" &&
+      {lab.format !== "board" &&
+        loaded.status === "ready" &&
         (loaded.records.length === 0 ? (
           <div className={styles.empty}>
             <p>Este laboratório terminou sem nenhuma mensagem.</p>
@@ -91,27 +99,9 @@ function Player({ lab, records, userId }: { lab: Lab; records: LabRecord[]; user
   const [position, setPosition] = useState(line.duration);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [board, setBoard] = useState(() => ({ doc: new Y.Doc(), applied: 0 }));
   const [forking, setForking] = useState<{ pending: boolean; error?: string }>({ pending: false });
-  const applied = useRef(board);
   const target = appliedAt(line.times, position);
-
-  useEffect(() => {
-    let current = applied.current;
-    if (target < current.applied) {
-      current.doc.destroy();
-      current = { doc: new Y.Doc(), applied: 0 };
-    }
-    if (target > current.applied) {
-      const { doc } = current;
-      Y.transact(doc, () => records.slice(current.applied, target).forEach((record) => Y.applyUpdate(doc, record.payload)));
-      current = { doc, applied: target };
-    }
-    if (current !== applied.current) {
-      applied.current = current;
-      setBoard(current);
-    }
-  }, [target, records]);
+  const chat = useMemo(() => chatAt(records, target), [records, target]);
 
   useEffect(() => {
     if (!playing) {
@@ -143,7 +133,7 @@ function Player({ lab, records, userId }: { lab: Lab; records: LabRecord[]; user
   }
 
   async function continueHere() {
-    const seq = records[board.applied - 1]?.seq;
+    const seq = records[target - 1]?.seq;
     if (!seq) {
       return;
     }
@@ -155,26 +145,11 @@ function Player({ lab, records, userId }: { lab: Lab; records: LabRecord[]; user
         type: lab.type,
         title: lab.title,
         from: { lab: lab.id, seq },
-        seed: toBase64(Y.encodeStateAsUpdate(board.doc)),
       });
       router.push(`/lab/${created.id}`);
     } catch (error) {
       setForking({ pending: false, error: error instanceof ApiError ? error.message : "Não foi possível abrir o laboratório." });
     }
-  }
-
-  const chat = chatSnapshot(board.doc);
-  const legacy = useMemo(() => chatSnapshot(finalDoc(records)).legacy, [records]);
-
-  if (legacy) {
-    return (
-      <div className={styles.empty}>
-        <p>Este laboratório foi feito no quadro antigo, que não existe mais, por isso o replay dele não está disponível.</p>
-        <Link href={`/quest/${lab.quest.id}`} className={`${button.button} ${button.quiet}`}>
-          Voltar para a quest
-        </Link>
-      </div>
-    );
   }
 
   return (
@@ -224,7 +199,7 @@ function Player({ lab, records, userId }: { lab: Lab; records: LabRecord[]; user
             type="button"
             className={`${button.button} ${button.primary} ${button.small}`}
             onClick={continueHere}
-            disabled={forking.pending || board.applied === 0}
+            disabled={forking.pending || target === 0}
           >
             {forking.pending ? "Abrindo..." : "Continuar daqui"}
           </button>
@@ -244,10 +219,4 @@ function Player({ lab, records, userId }: { lab: Lab; records: LabRecord[]; user
       )}
     </>
   );
-}
-
-function finalDoc(records: LabRecord[]): Y.Doc {
-  const doc = new Y.Doc();
-  Y.transact(doc, () => records.forEach((record) => Y.applyUpdate(doc, record.payload)));
-  return doc;
 }

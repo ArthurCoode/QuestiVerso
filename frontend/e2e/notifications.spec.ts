@@ -65,3 +65,27 @@ test("admins add and remove moderators from the team tab", async ({ page, browse
   await expect(page.getByRole("status")).toHaveText(`@${bia.username} saiu da moderação`);
   await expect(team.getByRole("listitem").filter({ hasText: `@${bia.username}` })).toHaveCount(0);
 });
+
+test("admins see the site switches in the team tab", async ({ page }) => {
+  await register(page, newAccount("Admin Chaves"));
+  await page.evaluate(async () => {
+    const { headerName, token } = await (await fetch("/api/auth/csrf")).json();
+    await fetch("/api/e2e/me/admin", { method: "PUT", headers: { [headerName]: token } });
+  });
+  await page.goto("/moderacao");
+  await page.getByRole("button", { name: "Equipe" }).click();
+  const switches = page.getByRole("region", { name: "Interruptores do site" });
+  for (const name of ["Laboratórios ao vivo", "Cadastro aberto", "Vídeos"]) {
+    await expect(switches.getByRole("switch", { name })).toHaveAttribute("aria-checked", "true");
+  }
+  await expect(switches.getByRole("switch", { name: "Revisar toda mídia antes de aparecer" })).toHaveAttribute("aria-checked", "false");
+
+  let sent: unknown = null;
+  await page.route("**/api/mod/settings/registration", async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
+  await switches.getByRole("switch", { name: "Cadastro aberto" }).click();
+  await expect(page.getByRole("status")).toHaveText("Cadastro aberto: desligado");
+  expect(sent).toEqual({ enabled: false });
+});

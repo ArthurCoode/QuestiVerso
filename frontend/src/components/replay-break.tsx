@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import * as Y from "yjs";
-import { EMPTY_CHAT, chatSnapshot, type ChatSnapshot } from "@/lib/lab-chat";
+import { EMPTY_CHAT, chatAt, type ChatSnapshot } from "@/lib/lab-chat";
 import { loadEvents } from "@/lib/lab-events";
 import { timeline } from "@/lib/lab-replay";
 import { compress } from "@/lib/replay-preview";
@@ -36,7 +35,6 @@ export function ReplayBreak({ lab }: { lab: Lab }) {
     }
     let frame = 0;
     let cancelled = false;
-    const doc = new Y.Doc();
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) {
@@ -50,8 +48,7 @@ export function ReplayBreak({ lab }: { lab: Lab }) {
             }
             const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             if (still || records.length === 0) {
-              Y.transact(doc, () => records.forEach((record) => Y.applyUpdate(doc, record.payload)));
-              setChat(chatSnapshot(doc));
+              setChat(chatAt(records));
               setPhase("done");
               return;
             }
@@ -66,8 +63,7 @@ export function ReplayBreak({ lab }: { lab: Lab }) {
                 applied += 1;
               }
               if (applied > start) {
-                Y.transact(doc, () => records.slice(start, applied).forEach((record) => Y.applyUpdate(doc, record.payload)));
-                setChat(chatSnapshot(doc));
+                setChat(chatAt(records, applied));
               }
               if (applied < records.length) {
                 frame = requestAnimationFrame(tick);
@@ -87,7 +83,6 @@ export function ReplayBreak({ lab }: { lab: Lab }) {
       cancelled = true;
       observer.disconnect();
       cancelAnimationFrame(frame);
-      doc.destroy();
     };
   }, [lab.id, run]);
 
@@ -119,7 +114,7 @@ export function ReplayBreak({ lab }: { lab: Lab }) {
         })}
         {phase === "waiting" && <span className={styles.boardNote}>Carregando a conversa...</span>}
         {phase === "failed" && <span className={styles.boardNote}>Não foi possível carregar a conversa.</span>}
-        {phase === "done" && chat.messages.length === 0 && <span className={styles.boardNote}>Este laboratório foi feito no formato antigo.</span>}
+        {phase === "done" && chat.messages.length === 0 && <span className={styles.boardNote}>Nenhuma mensagem ficou nesta conversa.</span>}
         {phase === "done" && chat.messages.length > 0 && (
           <button type="button" className={styles.again} onClick={() => setRun((value) => value + 1)} aria-label="Ver a conversa acontecendo de novo">
             <Icon name="play" />

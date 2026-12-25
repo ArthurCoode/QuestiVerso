@@ -3,10 +3,13 @@ package com.questiverso.lab;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,10 +21,16 @@ import com.questiverso.config.InvalidFieldException;
 import com.questiverso.config.NotFoundException;
 import com.questiverso.moderation.ModerationLog;
 import com.questiverso.notification.Notifications;
+import com.questiverso.settings.Setting;
+import com.questiverso.settings.SettingChanged;
+import com.questiverso.settings.SiteSettings;
 import com.questiverso.user.Audience;
 import com.questiverso.user.AuthorResponse;
 import com.questiverso.user.User;
 import com.questiverso.user.UserRepository;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 class LabService {
@@ -62,8 +71,14 @@ class LabService {
 
 	private final Clock clock;
 
+	private final SiteSettings settings;
+
+	private final JsonMapper json;
+
 	LabService(LabRepository labs, LabRooms rooms, Blocks blocks, UserRepository users, ModerationLog log,
-			Notifications notifications, Clock clock) {
+			Notifications notifications, Clock clock, SiteSettings settings, JsonMapper json) {
+		this.settings = settings;
+		this.json = json;
 		this.notifications = notifications;
 		this.labs = labs;
 		this.rooms = rooms;
@@ -75,6 +90,7 @@ class LabService {
 
 	@Transactional
 	LabResponse create(UUID hostId, CreateLabRequest request) {
+		requireLabsOn();
 		if (!labs.isQuestVisible(request.questId())) {
 			throw new NotFoundException("Quest não encontrada");
 		}
@@ -97,7 +113,7 @@ class LabService {
 			if (request.from().seq() > labs.totals(source.id()).lastSeq()) {
 				throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "from", "Esse ponto não existe no replay");
 			}
-			seed = decode("seed", request.seed());
+			seed = seedAt(source.id(), request.from().seq());
 		}
 		UUID id;
 		try {
@@ -138,6 +154,7 @@ class LabService {
 
 	@Transactional
 	LabResponse start(UUID userId, UUID labId) {
+		requireLabsOn();
 		LabResponse lab = labs.find(labId).orElseThrow(LabService::notFound);
 		if (!lab.host().id().equals(userId)) {
 			throw new ForbiddenException("Só quem agendou o laboratório pode abri-lo");
@@ -268,7 +285,11 @@ class LabService {
 		if (request.seq() > labs.totals(labId).lastSeq()) {
 			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "seq", "Esse ponto não existe no replay");
 		}
-		if (!rooms.inject(labId, actorId, decode("update", request.update()))) {
+		Map<String, Object> event = new LinkedHashMap<>();
+		event.put("t", "revert");
+		event.put("to", request.seq());
+		event.put("by", actorId.toString());
+		if (!rooms.inject(labId, actorId, event)) {
 			throw new InvalidFieldException(HttpStatus.CONFLICT, "lab",
 					"A conversa chegou ao limite de mensagens. Encerre e continue num laboratório novo");
 		}
@@ -310,21 +331,45 @@ class LabService {
 		return users.findById(userId).map(User::isModerator).orElse(false);
 	}
 
-	private static byte[] decode(String field, String value) {
-		if (value == null || value.isBlank()) {
-			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, field, "Falta o estado da conversa");
+	@EventListener
+	void onSettingChanged(SettingChanged change) {
+		if (change.setting() == Setting.LABS && !change.enabled()) {
+			labs.endAllLive().forEach(rooms::close);
 		}
-		byte[] bytes;
-		try {
-			bytes = Base64.getDecoder().decode(value);
+	}
+
+	private void requireLabsOn() {
+		if (!settings.on(Setting.LABS)) {
+			throw new InvalidFieldException(HttpStatus.SERVICE_UNAVAILABLE, "lab", SiteSettings.LABS_OFF);
 		}
-		catch (IllegalArgumentException ex) {
-			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, field, "Estado da conversa inválido");
+	}
+
+	private byte[] seedAt(UUID labId, long seq) {
+		List<LabChat.Recorded> recorded = new ArrayList<>();
+		long after = 0;
+		while (after < seq) {
+			List<LabEvent> page = labs.findEvents(labId, after, EVENTS_PAGE);
+			for (LabEvent event : page) {
+				if (event.seq() > seq) {
+					break;
+				}
+				try {
+					recorded.add(new LabChat.Recorded(event.seq(), event.at().toEpochMilli(), json.readTree(event.payload())));
+				}
+				catch (JacksonException ex) {
+					continue;
+				}
+			}
+			if (page.size() < EVENTS_PAGE) {
+				break;
+			}
+			after = page.getLast().seq();
 		}
-		if (bytes.length == 0 || bytes.length > MAX_SEED_BYTES) {
-			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, field, "Estado da conversa inválido");
+		byte[] seed = json.writeValueAsBytes(LabChat.fold(recorded).seed());
+		if (seed.length > MAX_SEED_BYTES) {
+			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "from", "Esta conversa é grande demais para continuar");
 		}
-		return bytes;
+		return seed;
 	}
 
 	private static InvalidFieldException alreadyLive() {

@@ -34,6 +34,8 @@ import com.questiverso.config.TooManyRequestsException;
 import com.questiverso.guardian.MinorAccess;
 import com.questiverso.moderation.BlockedFiles;
 import com.questiverso.storage.BlobStore;
+import com.questiverso.settings.Setting;
+import com.questiverso.settings.SiteSettings;
 
 import jakarta.persistence.EntityManager;
 
@@ -72,8 +74,11 @@ public class VideoService implements DisposableBean {
 
 	private final MinorAccess minors;
 
+	private final SiteSettings settings;
+
 	VideoService(VideoRepository videos, VideoProcessor processor, BlobStore store, EntityManager entities, Clock clock,
-			BlockedFiles blocked, MinorAccess minors, @Value("${questiverso.video.workers:1}") int workers) {
+			BlockedFiles blocked, MinorAccess minors, SiteSettings settings, @Value("${questiverso.video.workers:1}") int workers) {
+		this.settings = settings;
 		this.slots = new Semaphore(Math.max(1, workers));
 		this.blocked = blocked;
 		this.minors = minors;
@@ -89,7 +94,7 @@ public class VideoService implements DisposableBean {
 	}
 
 	VideoConfigResponse config() {
-		return new VideoConfigResponse(enabled(), MAX_BYTES, MAX_SECONDS, TYPES);
+		return new VideoConfigResponse(enabled() && settings.on(Setting.VIDEOS), MAX_BYTES, MAX_SECONDS, TYPES);
 	}
 
 	VideoUpload create(UUID ownerId, CreateVideoRequest request) {
@@ -104,7 +109,7 @@ public class VideoService implements DisposableBean {
 		if (videos.countSince(ownerId, clock.instant().minus(DAY)) >= DAILY_LIMIT) {
 			throw new TooManyRequestsException("Você chegou ao limite de vídeos de hoje", DAY);
 		}
-		UUID id = videos.create(ownerId, type, request.size(), minors.isMinor(ownerId));
+		UUID id = videos.create(ownerId, type, request.size(), minors.isMinor(ownerId) || settings.on(Setting.REVIEW_MEDIA));
 		BlobStore.Upload upload = store.prepareUpload(VideoRepository.originalKey(id), type, request.size(), UPLOAD_VALIDITY);
 		String url = upload.direct() ? upload.url().toString() : "/api/videos/" + id + "/file";
 		return new VideoUpload(id, url, upload.headers(), upload.direct(), MAX_BYTES, MAX_SECONDS);
@@ -294,6 +299,9 @@ public class VideoService implements DisposableBean {
 	private void requireEnabled() {
 		if (!enabled()) {
 			throw new InvalidFieldException(HttpStatus.SERVICE_UNAVAILABLE, "file", "Envio de vídeo ainda não está disponível");
+		}
+		if (!settings.on(Setting.VIDEOS)) {
+			throw new InvalidFieldException(HttpStatus.SERVICE_UNAVAILABLE, "file", SiteSettings.VIDEOS_OFF);
 		}
 	}
 

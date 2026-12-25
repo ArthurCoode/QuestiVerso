@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import * as Y from "yjs";
 import { apiSend } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-error";
 import { loadEvents } from "@/lib/lab-events";
-import { toBase64, type LabRecord } from "@/lib/lab-protocol";
+import type { LabRecord } from "@/lib/lab-protocol";
 import { clock, timeline } from "@/lib/lab-replay";
-import { chatSnapshot } from "@/lib/lab-chat";
-import { revertUpdate } from "@/lib/lab-revert";
+import { chatAt } from "@/lib/lab-chat";
 import { useLabPeople } from "@/lib/use-lab-people";
 import type { Author, Lab } from "@/lib/types";
 import sheet from "./answers-sheet.module.css";
@@ -116,39 +114,13 @@ function RevertPicker({ lab, records, onDone }: { lab: Lab; records: LabRecord[]
   const people = useLabPeople(lab);
   const line = useMemo(() => timeline(records.map((record) => record.at)), [records]);
   const [keep, setKeep] = useState(Math.max(0, records.length - 1));
-  const [board, setBoard] = useState(() => ({ doc: new Y.Doc(), applied: 0 }));
   const [state, setState] = useState<{ pending: boolean; error?: string }>({ pending: false });
-  const applied = useRef(board);
-
-  useEffect(() => {
-    let current = applied.current;
-    if (keep < current.applied) {
-      current.doc.destroy();
-      current = { doc: new Y.Doc(), applied: 0 };
-    }
-    if (keep > current.applied) {
-      const { doc } = current;
-      Y.transact(doc, () => records.slice(current.applied, keep).forEach((record) => Y.applyUpdate(doc, record.payload)));
-      current = { doc, applied: keep };
-    }
-    if (current !== applied.current) {
-      applied.current = current;
-      setBoard(current);
-    }
-  }, [keep, records]);
+  const chat = useMemo(() => chatAt(records, keep), [records, keep]);
 
   async function revert() {
-    const update = revertUpdate(
-      records.map((record) => record.payload),
-      keep,
-    );
-    if (!update) {
-      setState({ pending: false, error: "Nesse ponto a conversa já está como agora." });
-      return;
-    }
     setState({ pending: true });
     try {
-      await apiSend("POST", `/api/labs/${lab.id}/revert`, { seq: records[keep - 1]?.seq ?? 0, update: toBase64(update) });
+      await apiSend("POST", `/api/labs/${lab.id}/revert`, { seq: records[keep - 1]?.seq ?? 0 });
       onDone("A conversa voltou ao ponto escolhido.");
     } catch (error) {
       setState({ pending: false, error: error instanceof ApiError ? error.message : "Não foi possível voltar a conversa." });
@@ -161,7 +133,7 @@ function RevertPicker({ lab, records, onDone }: { lab: Lab; records: LabRecord[]
     <>
       <div className={styles.preview}>
         <LabChat
-          chat={chatSnapshot(board.doc)}
+          chat={chat}
           people={people}
           hostId={lab.host.id}
           me={null}
