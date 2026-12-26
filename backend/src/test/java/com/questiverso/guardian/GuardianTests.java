@@ -52,11 +52,11 @@ class GuardianTests {
 		assertThat(JsonPath.<Boolean>read(rules, "$.ageVerification")).isTrue();
 
 		String name = name();
-		String birth = LocalDate.now().minusYears(17).toString();
+		String birth = LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusYears(17).toString();
 		HttpResponse<String> noGuardian = visitor.post("/api/auth/register", register(name, birth, null, null));
 		assertThat(JsonPath.<String>read(noGuardian.body(), "$.errors.guardianName")).contains("responsável");
 		HttpResponse<String> tooYoung = visitor.post("/api/auth/register",
-				register(name, LocalDate.now().minusYears(15).toString(), "Rita", "rita@example.com"));
+				register(name, LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusYears(15).toString(), "Rita", "rita@example.com"));
 		assertThat(JsonPath.<String>read(tooYoung.body(), "$.errors.birthDate")).contains("16 anos");
 
 		String guardianEmail = name + "-mae@example.com";
@@ -181,7 +181,7 @@ class GuardianTests {
 	void theLinkEndsAtEighteenAndGuardiansCanEraseTheAccount() {
 		Family grown = family();
 		jdbc.sql("UPDATE users SET birth_date = ? WHERE username = ?")
-			.param(LocalDate.now().minusYears(18).minusDays(1))
+			.param(LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusYears(18).minusDays(1))
 			.param(grown.teenName())
 			.update();
 		guardians.releaseAdults();
@@ -206,7 +206,7 @@ class GuardianTests {
 		ApiClient visitor = new ApiClient(port).fetchCsrf();
 		String guardianEmail = teenName + "-pai@example.com";
 		visitor.post("/api/auth/register",
-				register(teenName, LocalDate.now().minusYears(16).toString(), "Rui", guardianEmail));
+				register(teenName, LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusYears(16).toString(), "Rui", guardianEmail));
 		String token = mailer.last(guardianEmail)
 			.orElseThrow()
 			.text()

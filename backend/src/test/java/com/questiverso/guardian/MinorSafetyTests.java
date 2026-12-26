@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -140,7 +141,7 @@ class MinorSafetyTests {
 		ApiClient client = ApiClient.loggedIn(port, name);
 		ApiClient guardian = ApiClient.loggedIn(port, name());
 		UUID teenId = idOf(name);
-		jdbc.sql("UPDATE users SET birth_date = ? WHERE id = ?").param(LocalDate.now().minusYears(16)).param(teenId).update();
+		jdbc.sql("UPDATE users SET birth_date = ? WHERE id = ?").param(LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusYears(16)).param(teenId).update();
 		jdbc.sql("""
 				INSERT INTO guardian_links (minor_id, guardian_id, rest_from, rest_until, approve_followers)
 				SELECT ?, id, NULL, NULL, false FROM users WHERE username = ?

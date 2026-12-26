@@ -1,6 +1,7 @@
 package com.questiverso;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
@@ -37,7 +38,7 @@ class E2eSupportController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void becomeTeenager(@AuthenticationPrincipal AuthenticatedUser user, @RequestParam String guardianEmail) {
 		jdbc.sql("UPDATE users SET birth_date = ?, private_profile = true WHERE id = ?")
-			.param(LocalDate.now().minusYears(16))
+			.param(LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusYears(16))
 			.param(user.getId())
 			.update();
 		String name = jdbc.sql("SELECT display_name FROM users WHERE id = ?").param(user.getId()).query(String.class).single();
