@@ -47,8 +47,8 @@ class TransparencyReport {
 			throw new InvalidFieldException(HttpStatus.BAD_REQUEST, "from", "Escolha um período de até um ano");
 		}
 		List<Row> rows = new ArrayList<>();
-		String period = "created_at >= (CAST(:from AS date) AT TIME ZONE 'America/Sao_Paulo') "
-				+ "AND created_at < ((CAST(:to AS date) + 1) AT TIME ZONE 'America/Sao_Paulo')";
+		String period = "created_at >= (CAST(:from AS date)::timestamp AT TIME ZONE 'America/Sao_Paulo') "
+				+ "AND created_at < ((CAST(:to AS date) + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo')";
 		grouped(rows, "Denúncias recebidas", "SELECT reason, count(*) FROM reports WHERE " + period + " GROUP BY reason ORDER BY reason", from, to);
 		grouped(rows, "Denúncias encerradas", """
 				SELECT status, count(*) FROM reports WHERE status IN ('resolved', 'dismissed') AND %s GROUP BY status ORDER BY status
