@@ -178,7 +178,7 @@ Docker, JDK 25 e Node.js 20.9 ou mais novo. Portas usadas: PostgreSQL **5432**, 
 ### Subindo
 
 ```bash
-# 0. Configuração: copie o modelo e preencha pelo menos POSTGRES_DB, POSTGRES_USER e POSTGRES_PASSWORD
+# 0. Configuração: copie o modelo e preencha POSTGRES_PASSWORD
 cp .env.example .env
 
 # 1. PostgreSQL
