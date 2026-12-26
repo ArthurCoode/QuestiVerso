@@ -7,6 +7,7 @@ import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -74,6 +75,16 @@ final class LabSocketClient implements WebSocket.Listener, AutoCloseable {
 
 	void send(byte kind, byte[] payload) {
 		socket.sendBinary(ByteBuffer.allocate(1 + payload.length).put(kind).put(payload).flip(), true).join();
+	}
+
+	boolean trySend(byte kind, byte[] payload) {
+		try {
+			send(kind, payload);
+			return true;
+		}
+		catch (CompletionException ex) {
+			return false;
+		}
 	}
 
 	String nextText(String type) {

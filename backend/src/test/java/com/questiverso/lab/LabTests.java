@@ -299,8 +299,9 @@ class LabTests {
 		String lab = openLab(ana);
 		try (LabSocketClient anaSocket = LabSocketClient.connect(port, lab, ana.sessionCookie())) {
 			anaSocket.nextText("ready");
-			for (int i = 0; i < 400; i++) {
-				anaSocket.send(LabRooms.UPDATE, say("x"));
+			int sent = 0;
+			while (sent < 400 && anaSocket.trySend(LabRooms.UPDATE, say("x"))) {
+				sent++;
 			}
 			assertThat(anaSocket.closeCode()).isEqualTo(1008);
 		}
