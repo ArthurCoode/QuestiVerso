@@ -49,8 +49,8 @@ A mesma pergunta recebe quem nunca estudou física e quem já sabe tudo: as resp
 **Superfície** (com analogias) ao **Abismo** (para especialistas, com fontes obrigatórias).
 
 > [!IMPORTANT]
-> **Projeto em preparação para o lançamento.** O código está completo e testado; falta colocar no ar (hospedagem,
-> domínio e e-mail de produção). O cadastro de menores de 18 anos existe, mas fica desligado até a revisão jurídica.
+> **Projeto de estudo e portfólio.** Não está no ar. O cadastro de menores de 18 anos existe no código, mas fica
+> desligado: ligá-lo exigiria revisão jurídica e um fornecedor real de verificação de idade.
 
 ## 2. Destaques
 
@@ -65,7 +65,7 @@ A mesma pergunta recebe quem nunca estudou física e quem já sabe tudo: as resp
 | **Mídia que passa pela moderação**     | Imagens sem metadados, vídeos convertidos com ffmpeg para MP4 H.264, links assinados do Cloudflare R2 e bloqueio de arquivo por SHA-256. O servidor só entrega o que foi aprovado.                                                         |
 | **Leve para um servidor pequeno**      | Virtual threads, até 5 conexões com o banco, cache de 30 s da situação da conta, uma conversão de vídeo por vez com prioridade baixa e arquivos servidos direto do R2.                                                                     |
 | **Observabilidade pronta**             | Painel do Grafana com 38 painéis e 14 alertas por e-mail (site fora do ar, erros 5xx, backup atrasado, denúncia esperando a moderação), código de pedido em toda resposta e logs em JSON.                                                 |
-| **LGPD e ECA Digital desde o começo**  | Aceite de termos com versão, exportar dados, excluir conta, faxina de textos apagados, perfil privado, painel do responsável com limite de tempo e menores invisíveis para desconhecidos.                                               |
+| **Pensado para a LGPD e o ECA Digital** | Aceite de termos com versão, exportar dados, excluir conta, faxina de textos apagados, perfil privado, painel do responsável com limite de tempo e menores invisíveis para desconhecidos.                                               |
 
 ## 3. Telas
 
@@ -217,8 +217,8 @@ cd frontend && npm run e2e                                        # navegador: s
 | **Frontend**     | Montagem da conversa, replay, feed, idade, fórmulas e dados estruturados (Vitest)                                            |
 | **Navegador**    | Fluxos completos no Chrome, no computador e no celular (Pixel 7), incluindo acessibilidade com axe                         |
 
-São 232 testes no backend (42 classes), 118 testes unitários no frontend e 121 cenários de navegador. O backend dos
-testes de navegador sobe com banco descartável (`TestQuestiVersoApplication`), sem tocar em nenhum banco real.
+Os três grupos rodam no CI a cada push (selo no topo). O backend dos testes de navegador sobe com banco descartável
+(`TestQuestiVersoApplication`), sem tocar em nenhum banco real.
 
 ## 10. CI
 
@@ -276,7 +276,7 @@ Os valores vazios servem para o ambiente local. Modelo completo e comentado em [
 
 ## 13. Limitações conhecidas
 
-- **Ainda não está no ar.** Falta hospedagem, domínio e o domínio verificado no Resend.
+- **Não está no ar.** Publicar exigiria hospedagem, domínio e o domínio verificado no Resend.
 - **Menores desligados.** O fluxo com responsável está pronto e testado, mas só liga depois da revisão jurídica e de
   um fornecedor real de verificação de idade.
 - **Laboratórios do formato antigo.** Os primeiros laboratórios usavam um quadro com desenho (Yjs); eles ficam fora

@@ -58,7 +58,6 @@ test("explore shows the chosen area and ignores unknown ones", async ({ page }) 
 });
 
 test("forms keep their size while typing and the feed stops at its end", async ({ page, browser }, info) => {
-  test.slow();
   await register(page, newAccount("Lia"));
   await createQuest(page, "Por que o mar é salgado e os rios não?");
   await page.getByRole("button", { name: "Responder na Superfície" }).click();
@@ -88,10 +87,11 @@ test("forms keep their size while typing and the feed stops at its end", async (
 
   await page.goto("/");
   const end = page.getByRole("heading", { name: "Você chegou ao fim." });
+  const bottom = page.getByText("Carregando mais quests...").or(end);
   await expect(async () => {
-    await page.getByRole("article").last().scrollIntoViewIfNeeded();
-    await expect(end).toBeAttached({ timeout: 1000 });
-  }).toPass({ timeout: 110_000 });
+    await bottom.scrollIntoViewIfNeeded();
+    await expect(end).toBeAttached({ timeout: 300 });
+  }).toPass({ intervals: [100], timeout: 30_000 });
   const blank = await page.evaluate(async () => {
     const end = [...document.querySelectorAll("h2")].find((element) => element.textContent?.includes("Você chegou ao fim"))?.parentElement;
     const scroller = [...document.querySelectorAll("*")].find((element) => ["auto", "scroll"].includes(getComputedStyle(element).overflowY) && element.contains(end ?? null));

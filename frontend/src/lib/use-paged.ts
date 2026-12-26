@@ -7,6 +7,15 @@ import type { Page } from "./types";
 
 type State = { loading: boolean; error?: string };
 
+function scrollerOf(element: HTMLElement): HTMLElement | null {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (["auto", "scroll"].includes(getComputedStyle(parent).overflowY)) {
+      return parent;
+    }
+  }
+  return null;
+}
+
 export function usePaged<T, R = T>(
   firstPage: Page<T>,
   pathFor: (cursor: string) => string,
@@ -48,7 +57,10 @@ export function usePaged<T, R = T>(
     if (!sentinel || state.error || !page.nextCursor) {
       return;
     }
-    const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && loadMoreRef.current(), { rootMargin: "600px" });
+    const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && loadMoreRef.current(), {
+      root: scrollerOf(sentinel),
+      rootMargin: "600px",
+    });
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [state.error, page.nextCursor]);
